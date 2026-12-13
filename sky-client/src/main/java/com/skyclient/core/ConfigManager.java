@@ -1,0 +1,305 @@
+package com.skyclient.core;
+
+import com.google.gson.*;
+import com.skyclient.core.setting.Setting;
+import com.skyclient.hud.HudElement;
+import com.skyclient.hud.HudManager;
+import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+public final class ConfigManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger("SkyClient");
+    private static final ConfigManager INSTANCE = new ConfigManager();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final int CONFIG_VERSION = 2;
+    private static final Set<String> LEGACY_PREMADE_PROFILES = Set.of(
+            "minimal", "potpvp", "classic pvp", "boxing", "smp"
+    );
+
+    private final Path configDir;
+    private final Path profilesDir;
+    private final Path mainConfigFile;
+
+    private String activeProfile = "Default";
+    private boolean dirty = false;
+    private long lastDirtyMs = 0L;
+
+    private ConfigManager() {
+        this.configDir = FabricLoader.getInstance().getConfigDir().resolve("skyclient");
+        this.profilesDir = configDir.resolve("profiles");
+        this.mainConfigFile = configDir.resolve("config.json");
+    }
+
+    public static ConfigManager getInstance() {
+        return INSTANCE;
+    }
+
+    public String getActiveProfile() {
+        return activeProfile;
+    }
+
+    public Path getConfigDir() {
+        return configDir;
+    }
+
+    public void markDirty() {
+        dirty = true;
+        lastDirtyMs = System.currentTimeMillis();
+    }
+
+    public void tickAutoSave() {
+        if (dirty && System.currentTimeMillis() - lastDirtyMs >= 750L) {
+            save();
+        }
+    }
+
+    public void load() {
+        try {
+            Files.createDirectories(profilesDir);
+        } catch (IOException e) {
+            LOGGER.warn("Failed to create Sky Client config directories", e);
+        }
+
+        if (!Files.exists(mainConfigFile)) {
+            resetToSingleDefaultProfile();
+            return;
+        }
+
+        try (Reader reader = Files.newBufferedReader(mainConfigFile, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            int version = root.has("configVersion") ? root.get("configVersion").getAsInt() : 1;
+            if (version < CONFIG_VERSION) {
+                // Clean up legacy premade & stale profiles and promote user's Default layout
+                resetToSingleDefaultProfile();
+                return;
+            }
+
+            pruneLegacyProfileFiles();
+
+            if (root.has("activeProfile")) {
+                activeProfile = root.get("activeProfile").getAsString();
+            }
+            if (activeProfile == null || activeProfile.isBlank()
+                    || LEGACY_PREMADE_PROFILES.contains(activeProfile.toLowerCase())) {
+                activeProfile = "Default";
+            }
+            applyJsonConfig(root);
+        } catch (Exception e) {
+            LOGGER.error("Failed to load Sky Client config, falling back to Default layout", e);
+            resetToSingleDefaultProfile();
+        }
+        dirty = false;
+    }
+
+    private void resetToSingleDefaultProfile() {
+        clearAllProfileFiles();
+        this.activeProfile = "Default";
+        HudManager.getInstance().applyPreset(HudPreset.DEFAULT);
+        saveProfile("Default");
+        save();
+        dirty = false;
+    }
+
+    private void clearAllProfileFiles() {
+        if (!Files.isDirectory(profilesDir)) return;
+        try (Stream<Path> stream = Files.list(profilesDir)) {
+            stream.filter(p -> p.toString().endsWith(".json")).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                }
+            });
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void pruneLegacyProfileFiles() {
+        if (!Files.isDirectory(profilesDir)) return;
+        try (Stream<Path> stream = Files.list(profilesDir)) {
+            stream.filter(p -> p.toString().endsWith(".json")).forEach(p -> {
+                String fn = p.getFileName().toString();
+                String base = fn.substring(0, fn.length() - 5).toLowerCase();
+                if (LEGACY_PREMADE_PROFILES.contains(base)) {
+                    try {
+                        Files.deleteIfExists(p);
+                    } catch (IOException ignored) {
+                    }
+                }
+            });
+        } catch (IOException ignored) {
+        }
+    }
+
+    public void save() {
+        dirty = false;
+        try {
+            Files.createDirectories(profilesDir);
+            JsonObject root = serializeCurrentConfig();
+            try (Writer writer = Files.newBufferedWriter(mainConfigFile, StandardCharsets.UTF_8)) {
+                GSON.toJson(root, writer);
+            }
+        } catch (IOException e) {
+            LOGGER.error("Failed to save Sky Client config", e);
+        }
+    }
+
+    public void saveProfile(String profileName) {
+        if (profileName == null || profileName.isBlank()) return;
+        String safe = sanitizeName(profileName);
+        this.activeProfile = profileName;
+        try {
+            Files.createDirectories(profilesDir);
+            JsonObject root = serializeCurrentConfig();
+            root.addProperty("activeProfile", profileName);
+            Path file = profilesDir.resolve(safe + ".json");
+            try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+                GSON.toJson(root, writer);
+            }
+            save();
+        } catch (IOException e) {
+            LOGGER.error("Failed to save profile {}", profileName, e);
+        }
+    }
+
+    public boolean loadProfile(String profileName) {
+        if (profileName == null || profileName.isBlank()) return false;
+        String safe = sanitizeName(profileName);
+        Path file = profilesDir.resolve(safe + ".json");
+        if (!Files.exists(file)) {
+            if ("Default".equalsIgnoreCase(profileName)) {
+                this.activeProfile = "Default";
+                HudManager.getInstance().applyPreset(HudPreset.DEFAULT);
+                saveProfile("Default");
+                return true;
+            }
+            return false;
+        }
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            this.activeProfile = profileName;
+            applyJsonConfig(root);
+            save();
+            return true;
+        } catch (Exception e) {
+            LOGGER.error("Failed to load profile {}", profileName, e);
+            return false;
+        }
+    }
+
+    public boolean deleteProfile(String profileName) {
+        if (profileName == null || "Default".equalsIgnoreCase(profileName)) return false;
+        Path file = profilesDir.resolve(sanitizeName(profileName) + ".json");
+        try {
+            boolean deleted = Files.deleteIfExists(file);
+            if (deleted && profileName.equalsIgnoreCase(activeProfile)) {
+                loadProfile("Default");
+            }
+            return deleted;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public List<String> listProfiles() {
+        List<String> list = new ArrayList<>();
+        list.add("Default");
+        if (Files.isDirectory(profilesDir)) {
+            try (Stream<Path> stream = Files.list(profilesDir)) {
+                stream.filter(p -> p.toString().endsWith(".json")).sorted().forEach(p -> {
+                    String fn = p.getFileName().toString();
+                    String base = fn.substring(0, fn.length() - 5);
+                    if (LEGACY_PREMADE_PROFILES.contains(base.toLowerCase())) return;
+                    try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
+                        JsonObject obj = JsonParser.parseReader(r).getAsJsonObject();
+                        String display = obj.has("activeProfile") ? obj.get("activeProfile").getAsString() : base;
+                        if (!LEGACY_PREMADE_PROFILES.contains(display.toLowerCase())
+                                && list.stream().noneMatch(existing -> existing.equalsIgnoreCase(display))) {
+                            list.add(display);
+                        }
+                    } catch (Exception ignored) {
+                        if (list.stream().noneMatch(existing -> existing.equalsIgnoreCase(base))) {
+                            list.add(base);
+                        }
+                    }
+                });
+            } catch (IOException ignored) {
+            }
+        }
+        return list;
+    }
+
+    private JsonObject serializeCurrentConfig() {
+        JsonObject root = new JsonObject();
+        root.addProperty("configVersion", CONFIG_VERSION);
+        root.addProperty("activeProfile", activeProfile);
+
+        JsonObject modulesObj = new JsonObject();
+        for (Module m : ModuleManager.getInstance().getAll()) {
+            JsonObject mObj = new JsonObject();
+            mObj.addProperty("enabled", m.isEnabled());
+            JsonObject settingsObj = new JsonObject();
+            for (Setting<?> s : m.getSettings()) {
+                settingsObj.add(s.getId(), s.toJson());
+            }
+            mObj.add("settings", settingsObj);
+            modulesObj.add(m.getId(), mObj);
+        }
+        root.add("modules", modulesObj);
+
+        JsonObject hudObj = new JsonObject();
+        for (HudElement el : HudManager.getInstance().getElements()) {
+            hudObj.add(el.getId(), el.toJson());
+        }
+        root.add("hudElements", hudObj);
+        return root;
+    }
+
+    private void applyJsonConfig(JsonObject root) {
+        if (root.has("modules") && root.get("modules").isJsonObject()) {
+            JsonObject modulesObj = root.getAsJsonObject("modules");
+            for (Module m : ModuleManager.getInstance().getAll()) {
+                if (modulesObj.has(m.getId()) && modulesObj.get(m.getId()).isJsonObject()) {
+                    JsonObject mObj = modulesObj.getAsJsonObject(m.getId());
+                    if (mObj.has("enabled")) {
+                        m.setEnabled(mObj.get("enabled").getAsBoolean());
+                    }
+                    if (mObj.has("settings") && mObj.get("settings").isJsonObject()) {
+                        JsonObject sObj = mObj.getAsJsonObject("settings");
+                        for (Setting<?> s : m.getSettings()) {
+                            if (sObj.has(s.getId())) {
+                                s.fromJson(sObj.get(s.getId()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (root.has("hudElements") && root.get("hudElements").isJsonObject()) {
+            JsonObject hudObj = root.getAsJsonObject("hudElements");
+            for (HudElement el : HudManager.getInstance().getElements()) {
+                if (hudObj.has(el.getId()) && hudObj.get(el.getId()).isJsonObject()) {
+                    el.fromJson(hudObj.getAsJsonObject(el.getId()));
+                }
+            }
+        }
+        ModuleManager.getInstance().rebuildEnabledCache();
+        HudManager.getInstance().markAllDirty();
+        KeybindManager.getInstance().syncToVanillaBindings();
+    }
+
+    private String sanitizeName(String name) {
+        return name.replaceAll("[^a-zA-Z0-9._ -]", "_").trim();
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.skyclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GameRendererMixin",
+    "CameraMixin",
+    "EntityMixin",
+    "MouseMixin",
+    "InGameHudMixin",
+    "ChatHudMixin",
+    "LightmapTextureManagerMixin",
+    "DebugRendererMixin",
+    "EntityHitboxDebugRendererMixin",
+    "ClientWorldPropertiesMixin",
+    "InactivityFpsLimiterMixin",
+    "ScreenshotRecorderMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

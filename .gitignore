@@ -1,0 +1,11 @@
+node_modules/
+sky-launcher/node_modules/
+sky-launcher/dist/
+sky-launcher/src-tauri/target/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example

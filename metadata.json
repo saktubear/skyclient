@@ -1,0 +1,6 @@
+{
+  "name": "Sky Client",
+  "description": "Lightweight, event-driven Minecraft 1.21.11 Fabric PvP client mod with modular cached HUD, custom crosshair studio, and drag-and-drop HUD editor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

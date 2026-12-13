@@ -1,0 +1,392 @@
+{
+  "activeProfile": "PotPvP",
+  "modules": {
+    "fps": {
+      "enabled": true,
+      "settings": {
+        "brackets": false
+      }
+    },
+    "cps": {
+      "enabled": true,
+      "settings": {
+        "showRmb": true
+      }
+    },
+    "ping": {
+      "enabled": true,
+      "settings": {}
+    },
+    "coordinates": {
+      "enabled": true,
+      "settings": {
+        "showNether": true,
+        "showFacing": true
+      }
+    },
+    "armor": {
+      "enabled": true,
+      "settings": {
+        "showHeld": true,
+        "percent": false,
+        "horizontal": false
+      }
+    },
+    "potions": {
+      "enabled": true,
+      "settings": {
+        "showName": true,
+        "compact": false
+      }
+    },
+    "keystrokes": {
+      "enabled": true,
+      "settings": {
+        "mouse": true,
+        "space": true,
+        "shiftSprint": true
+      }
+    },
+    "compass": {
+      "enabled": false,
+      "settings": {}
+    },
+    "reach": {
+      "enabled": true,
+      "settings": {}
+    },
+    "combo": {
+      "enabled": false,
+      "settings": {}
+    },
+    "health": {
+      "enabled": false,
+      "settings": {
+        "showBar": true
+      }
+    },
+    "hunger": {
+      "enabled": false,
+      "settings": {
+        "showSat": true
+      }
+    },
+    "clock": {
+      "enabled": false,
+      "settings": {
+        "24h": false,
+        "mcTime": false
+      }
+    },
+    "memory": {
+      "enabled": false,
+      "settings": {
+        "showMb": true
+      }
+    },
+    "biome": {
+      "enabled": false,
+      "settings": {}
+    },
+    "freelook": {
+      "enabled": true,
+      "settings": {
+        "mode": "HOLD",
+        "invertY": false,
+        "thirdPerson": true
+      }
+    },
+    "zoom": {
+      "enabled": true,
+      "settings": {
+        "magnification": 3.5,
+        "smooth": true,
+        "scrollAdjust": true,
+        "lowerSens": true
+      }
+    },
+    "toggle_sprint": {
+      "enabled": true,
+      "settings": {
+        "defaultOn": true
+      }
+    },
+    "toggle_sneak": {
+      "enabled": false,
+      "settings": {
+        "disableInGui": true
+      }
+    },
+    "crosshair": {
+      "enabled": false,
+      "settings": {
+        "style": "CROSS",
+        "size": 5,
+        "gap": 3,
+        "outline": true,
+        "dynamicSpread": true,
+        "color": "#38BDF8"
+      }
+    },
+    "fullbright": {
+      "enabled": true,
+      "settings": {
+        "gamma": 12
+      }
+    },
+    "hitboxes": {
+      "enabled": true,
+      "settings": {
+        "playersOnly": false,
+        "eyeLine": true,
+        "lookVector": true,
+        "boxColor": "#38BDF8"
+      }
+    },
+    "damage_tint": {
+      "enabled": true,
+      "settings": {
+        "intensity": 0.35,
+        "reduceTilt": false
+      }
+    },
+    "low_health": {
+      "enabled": false,
+      "settings": {
+        "threshold": 6
+      }
+    },
+    "potion_alert": {
+      "enabled": false,
+      "settings": {
+        "warnSeconds": 10
+      }
+    },
+    "performance_mode": {
+      "enabled": true,
+      "settings": {
+        "hudRefreshMs": 300,
+        "disableShadows": false,
+        "disableAnim": true
+      }
+    },
+    "unfocused_fps": {
+      "enabled": true,
+      "settings": {
+        "fpsCap": 15
+      }
+    },
+    "scoreboard_pos": {
+      "enabled": false,
+      "settings": {
+        "offsetX": 0,
+        "offsetY": 0,
+        "hide": false
+      }
+    },
+    "chat_pos": {
+      "enabled": false,
+      "settings": {
+        "offsetX": 0,
+        "offsetY": 0
+      }
+    },
+    "time_changer": {
+      "enabled": false,
+      "settings": {
+        "time": "NOON",
+        "clearWeather": true
+      }
+    },
+    "client_theme": {
+      "enabled": true,
+      "settings": {
+        "theme": "FROST_GLASS",
+        "accent": "#A78BFA",
+        "snapGrid": true
+      }
+    }
+  },
+  "hudElements": {
+    "fps": {
+      "anchorX": 0.015,
+      "anchorY": 0.02,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "cps": {
+      "anchorX": 0.441,
+      "anchorY": 0.02,
+      "scaleX": 1,
+      "scaleY": 0.95,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "ping": {
+      "anchorX": 0.015,
+      "anchorY": 0.064,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "coordinates": {
+      "anchorX": 0.02,
+      "anchorY": 0.27,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "reach": {
+      "anchorX": 0.426,
+      "anchorY": 0.364,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "combo": {
+      "anchorX": 0.02,
+      "anchorY": 0.48,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": false,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "potions": {
+      "anchorX": 0.821,
+      "anchorY": 0.02,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "LEFT",
+      "fontStyle": "SHADOW"
+    },
+    "compass": {
+      "anchorX": 0.39,
+      "anchorY": 0.03,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": false,
+      "alignment": "CENTER",
+      "fontStyle": "SHADOW"
+    },
+    "armor": {
+      "anchorX": 0.89,
+      "anchorY": 0.836,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.48,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "RIGHT",
+      "fontStyle": "SHADOW"
+    },
+    "keystrokes": {
+      "anchorX": 0.89,
+      "anchorY": 0.45,
+      "scaleX": 1,
+      "scaleY": 1,
+      "textSize": 1,
+      "opacity": 1,
+      "showBackground": true,
+      "backgroundColor": "#FF0B0F17",
+      "backgroundOpacity": 0.55,
+      "showBorder": false,
+      "borderColor": "#FF38BDF8",
+      "cornerRadius": 4,
+      "textColor": "#FFE2E8F0",
+      "visible": true,
+      "alignment": "CENTER",
+      "fontStyle": "SHADOW"
+    }
+  }
+}

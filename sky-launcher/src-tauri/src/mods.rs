@@ -1,0 +1,637 @@
+use crate::config::instance_dir;
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use sha1::{Digest, Sha1};
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherContentItem {
+    pub slug: String,
+    pub name: String,
+    pub summary: String,
+    pub category: String,
+    pub content_type: String, // "mod" | "resourcepack" | "shader"
+    pub icon_url: Option<String>,
+    pub pinned: bool,
+    pub enabled: bool,
+    pub installed_version: Option<String>,
+    pub file_name: Option<String>,
+    pub modrinth_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModrinthSearchResult {
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub author: String,
+    pub downloads: u64,
+    pub icon_url: Option<String>,
+    pub project_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModrinthSearchPage {
+    pub hits: Vec<ModrinthSearchResult>,
+    pub total_hits: u64,
+    pub offset: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct InstalledContentManifest {
+    items: HashMap<String, InstalledContentEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledContentEntry {
+    slug: String,
+    name: String,
+    summary: String,
+    content_type: String, // "mod" | "resourcepack" | "shader"
+    icon_url: Option<String>,
+    version_number: String,
+    file_name: String,
+    sha1: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthVersion {
+    version_number: String,
+    files: Vec<ModrinthFile>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthFile {
+    url: String,
+    filename: String,
+    primary: bool,
+    hashes: HashMap<String, String>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthProject {
+    slug: String,
+    title: String,
+    description: String,
+    icon_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthSearchResponse {
+    hits: Vec<ModrinthHit>,
+    total_hits: u64,
+}
+
+#[derive(Deserialize)]
+struct ModrinthHit {
+    slug: String,
+    title: String,
+    description: String,
+    author: Option<String>,
+    downloads: u64,
+    icon_url: Option<String>,
+    project_type: Option<String>,
+}
+
+struct CuratedModDef {
+    slug: &'static str,
+    name: &'static str,
+    summary: &'static str,
+    category: &'static str,
+    pinned: bool,
+    default_icon: Option<&'static str>,
+}
+
+const CURATED_MODS: &[CuratedModDef] = &[
+    CuratedModDef {
+        slug: "sky-client",
+        name: "Sky Client",
+        summary: "Core PvP HUD, Keystrokes, Freelook, Zoom, Crosshair Studio & clean performance tweaks.",
+        category: "Client",
+        pinned: true,
+        default_icon: Some("/icon.png"),
+    },
+    CuratedModDef {
+        slug: "fabric-api",
+        name: "Fabric API",
+        summary: "Lightweight hooks library required by Sky Client and Fabric mods.",
+        category: "Core",
+        pinned: false,
+        default_icon: None,
+    },
+    CuratedModDef {
+        slug: "sodium",
+        name: "Sodium",
+        summary: "Modern OpenGL rendering engine replacement for higher FPS.",
+        category: "Performance",
+        pinned: false,
+        default_icon: None,
+    },
+    CuratedModDef {
+        slug: "lithium",
+        name: "Lithium",
+        summary: "General-purpose physics, AI, and chunk ticking optimizer.",
+        category: "Performance",
+        pinned: false,
+        default_icon: None,
+    },
+    CuratedModDef {
+        slug: "ferrite-core",
+        name: "FerriteCore",
+        summary: "Reduces Minecraft JVM memory usage across client and world state.",
+        category: "Memory",
+        pinned: false,
+        default_icon: None,
+    },
+    CuratedModDef {
+        slug: "immediatelyfast",
+        name: "ImmediatelyFast",
+        summary: "Speeds up HUD, font, container, and immediate-mode rendering.",
+        category: "Performance",
+        pinned: false,
+        default_icon: None,
+    },
+    CuratedModDef {
+        slug: "iris",
+        name: "Iris Shaders",
+        summary: "Optional modern shaderpack loader built for Sodium.",
+        category: "Visuals",
+        pinned: false,
+        default_icon: None,
+    },
+];
+
+fn subfolder_for_type(inst_dir: &Path, content_type: &str) -> PathBuf {
+    match content_type {
+        "resourcepack" => inst_dir.join("resourcepacks"),
+        "shader" => inst_dir.join("shaderpacks"),
+        _ => inst_dir.join("mods"),
+    }
+}
+
+fn load_manifest(inst_dir: &Path) -> InstalledContentManifest {
+    let path = inst_dir.join("sky_content.json");
+    let Ok(raw) = fs::read_to_string(path) else {
+        return InstalledContentManifest::default();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn save_manifest(inst_dir: &Path, manifest: &InstalledContentManifest) -> Result<(), String> {
+    let path = inst_dir.join("sky_content.json");
+    let raw = serde_json::to_string_pretty(manifest)
+        .map_err(|e| format!("Failed serializing instance content manifest: {e}"))?;
+    fs::write(path, raw).map_err(|e| format!("Failed saving instance content manifest: {e}"))
+}
+
+pub fn list_instance_content(
+    instance_id: &str,
+    enabled_mods: &[String],
+    include_sky_client: bool,
+) -> Result<Vec<LauncherContentItem>, String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let manifest = load_manifest(&inst_dir);
+    let mut items: Vec<LauncherContentItem> = Vec::new();
+
+    for def in CURATED_MODS {
+        if include_sky_client {
+            // Sky Client preset lists curated Sky Client + optimization stack
+        } else if def.slug != "fabric-api" && def.slug != "sodium" {
+            continue;
+        }
+        let entry = manifest.items.get(def.slug);
+        let target_dir = subfolder_for_type(&inst_dir, "mod");
+        let is_pinned = include_sky_client && def.pinned;
+        let enabled = is_pinned || enabled_mods.iter().any(|s| s == def.slug);
+        let file_name = entry.map(|e| e.file_name.clone()).filter(|fname| {
+            target_dir.join(fname).exists()
+                || target_dir.join(format!("{fname}.disabled")).exists()
+        });
+        let icon_url = entry
+            .and_then(|e| e.icon_url.clone())
+            .or_else(|| def.default_icon.map(|s| s.to_string()));
+        items.push(LauncherContentItem {
+            slug: def.slug.to_string(),
+            name: def.name.to_string(),
+            summary: def.summary.to_string(),
+            category: def.category.to_string(),
+            content_type: "mod".to_string(),
+            icon_url,
+            pinned: is_pinned,
+            enabled,
+            installed_version: entry.map(|e| e.version_number.clone()),
+            file_name,
+            modrinth_url: format!("https://modrinth.com/mod/{}", def.slug),
+        });
+    }
+
+    for (slug, entry) in &manifest.items {
+        let already_listed = if include_sky_client {
+            CURATED_MODS.iter().any(|c| c.slug == slug)
+        } else {
+            slug == "fabric-api" || slug == "sodium"
+        };
+        if already_listed {
+            continue;
+        }
+        let target_dir = subfolder_for_type(&inst_dir, &entry.content_type);
+        let enabled = enabled_mods.iter().any(|s| s == slug)
+            || target_dir.join(&entry.file_name).exists();
+        let url_segment = match entry.content_type.as_str() {
+            "resourcepack" => "resourcepack",
+            "shader" => "shader",
+            _ => "mod",
+        };
+        let category = match entry.content_type.as_str() {
+            "resourcepack" => "Resource Pack",
+            "shader" => "Shader Pack",
+            _ => "Mod",
+        };
+        items.push(LauncherContentItem {
+            slug: slug.clone(),
+            name: entry.name.clone(),
+            summary: entry.summary.clone(),
+            category: category.to_string(),
+            content_type: entry.content_type.clone(),
+            icon_url: entry.icon_url.clone(),
+            pinned: false,
+            enabled,
+            installed_version: Some(entry.version_number.clone()),
+            file_name: Some(entry.file_name.clone()),
+            modrinth_url: format!("https://modrinth.com/{url_segment}/{slug}"),
+        });
+    }
+
+    Ok(items)
+}
+
+pub fn toggle_content_file(instance_id: &str, slug: &str, enabled: bool) -> Result<(), String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let manifest = load_manifest(&inst_dir);
+
+    if let Some(entry) = manifest.items.get(slug) {
+        let dir = subfolder_for_type(&inst_dir, &entry.content_type);
+        let active_path = dir.join(&entry.file_name);
+        let disabled_path = dir.join(format!("{}.disabled", entry.file_name));
+        if enabled && disabled_path.exists() {
+            fs::rename(&disabled_path, &active_path)
+                .map_err(|e| format!("Failed enabling {}: {e}", entry.file_name))?;
+        } else if !enabled && active_path.exists() {
+            fs::rename(&active_path, &disabled_path)
+                .map_err(|e| format!("Failed disabling {}: {e}", entry.file_name))?;
+        }
+    }
+    Ok(())
+}
+
+pub fn remove_content_file(instance_id: &str, slug: &str) -> Result<(), String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let mut manifest = load_manifest(&inst_dir);
+    if let Some(entry) = manifest.items.remove(slug) {
+        let dir = subfolder_for_type(&inst_dir, &entry.content_type);
+        let active_path = dir.join(&entry.file_name);
+        let disabled_path = dir.join(format!("{}.disabled", entry.file_name));
+        if active_path.exists() {
+            let _ = fs::remove_file(active_path);
+        }
+        if disabled_path.exists() {
+            let _ = fs::remove_file(disabled_path);
+        }
+        save_manifest(&inst_dir, &manifest)?;
+    }
+    Ok(())
+}
+
+async fn fetch_modrinth_project_meta(client: &Client, slug: &str) -> Option<ModrinthProject> {
+    let url = format!("https://api.modrinth.com/v2/project/{}", urlencoding::encode(slug));
+    let resp = client.get(&url).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    resp.json::<ModrinthProject>().await.ok()
+}
+
+pub async fn sync_instance_mods(
+    client: &Client,
+    instance_id: &str,
+    mc_version: &str,
+    enabled_mods: &[String],
+    include_curated: bool,
+    auto_update_sky_client: bool,
+) -> Result<Vec<LauncherContentItem>, String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let mut manifest = load_manifest(&inst_dir);
+
+    let mut targets: Vec<(String, String, String, String, Option<String>)> = Vec::new();
+    for def in CURATED_MODS {
+        if !include_curated && def.slug != "fabric-api" && def.slug != "sodium" {
+            continue;
+        }
+        let is_pinned = include_curated && def.pinned;
+        if is_pinned || enabled_mods.iter().any(|s| s == def.slug) {
+            targets.push((
+                def.slug.to_string(),
+                def.name.to_string(),
+                def.summary.to_string(),
+                "mod".to_string(),
+                def.default_icon.map(|s| s.to_string()),
+            ));
+        }
+    }
+
+    for slug in enabled_mods {
+        if !targets.iter().any(|(s, _, _, _, _)| s == slug) {
+            if let Some(entry) = manifest.items.get(slug) {
+                targets.push((
+                    slug.clone(),
+                    entry.name.clone(),
+                    entry.summary.clone(),
+                    entry.content_type.clone(),
+                    entry.icon_url.clone(),
+                ));
+            }
+        }
+    }
+
+    for (slug, display_name, summary, content_type, default_icon) in targets {
+        let dir = subfolder_for_type(&inst_dir, &content_type);
+        if let Some(existing) = manifest.items.get(&slug) {
+            let active = dir.join(&existing.file_name);
+            let disabled = dir.join(format!("{}.disabled", existing.file_name));
+            if !active.exists() && disabled.exists() {
+                let _ = fs::rename(&disabled, &active);
+            }
+            if slug != "sky-client" && active.exists() {
+                continue;
+            }
+            if slug == "sky-client" && !auto_update_sky_client && active.exists() {
+                continue;
+            }
+        }
+
+        if let Err(err) = install_or_update_content(
+            client,
+            mc_version,
+            &inst_dir,
+            &mut manifest,
+            &slug,
+            &display_name,
+            &summary,
+            &content_type,
+            default_icon,
+        )
+        .await
+        {
+            let has_local = manifest
+                .items
+                .get(&slug)
+                .map(|e| dir.join(&e.file_name).exists())
+                .unwrap_or(false);
+            if !has_local && slug == "sky-client" {
+                return Err(err);
+            }
+        }
+    }
+
+    // Disable toggled-off files
+    for (slug, entry) in &manifest.items {
+        let is_pinned = include_curated && CURATED_MODS.iter().any(|c| c.slug == slug && c.pinned);
+        let is_enabled = is_pinned || enabled_mods.iter().any(|s| s == slug);
+        if !is_enabled {
+            let dir = subfolder_for_type(&inst_dir, &entry.content_type);
+            let active = dir.join(&entry.file_name);
+            let disabled = dir.join(format!("{}.disabled", entry.file_name));
+            if active.exists() {
+                let _ = fs::rename(&active, &disabled);
+            }
+        }
+    }
+
+    save_manifest(&inst_dir, &manifest)?;
+    list_instance_content(instance_id, enabled_mods, include_curated)
+}
+
+pub async fn install_custom_content(
+    client: &Client,
+    instance_id: &str,
+    mc_version: &str,
+    slug: &str,
+    title: &str,
+    summary: &str,
+    content_type: &str,
+    icon_url: Option<String>,
+) -> Result<(), String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let mut manifest = load_manifest(&inst_dir);
+    install_or_update_content(
+        client,
+        mc_version,
+        &inst_dir,
+        &mut manifest,
+        slug,
+        title,
+        summary,
+        content_type,
+        icon_url,
+    )
+    .await?;
+    save_manifest(&inst_dir, &manifest)
+}
+
+async fn install_or_update_content(
+    client: &Client,
+    mc_version: &str,
+    inst_dir: &Path,
+    manifest: &mut InstalledContentManifest,
+    slug: &str,
+    display_name: &str,
+    summary: &str,
+    content_type: &str,
+    fallback_icon: Option<String>,
+) -> Result<(), String> {
+    let meta = fetch_modrinth_project_meta(client, slug).await;
+    let resolved_name = meta
+        .as_ref()
+        .map(|m| m.title.clone())
+        .unwrap_or_else(|| display_name.to_string());
+    let resolved_summary = meta
+        .as_ref()
+        .map(|m| m.description.clone())
+        .unwrap_or_else(|| summary.to_string());
+    let resolved_icon = meta
+        .and_then(|m| m.icon_url)
+        .or(fallback_icon);
+
+    let url = match content_type {
+        "resourcepack" => format!(
+            "https://api.modrinth.com/v2/project/{}/version?game_versions=%5B%22{}%22%5D",
+            urlencoding::encode(slug),
+            urlencoding::encode(mc_version)
+        ),
+        "shader" => format!(
+            "https://api.modrinth.com/v2/project/{}/version?loaders=%5B%22iris%22,%22optifine%22%5D&game_versions=%5B%22{}%22%5D",
+            urlencoding::encode(slug),
+            urlencoding::encode(mc_version)
+        ),
+        _ => format!(
+            "https://api.modrinth.com/v2/project/{}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%22{}%22%5D",
+            urlencoding::encode(slug),
+            urlencoding::encode(mc_version)
+        ),
+    };
+
+    let mut versions = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Failed querying Modrinth for {slug}: {e}"))?
+        .json::<Vec<ModrinthVersion>>()
+        .await
+        .unwrap_or_default();
+
+    // Resource packs & shaders are frequently compatible across minor versions; fallback to latest release if strict match is empty
+    if versions.is_empty() && (content_type == "resourcepack" || content_type == "shader") {
+        let fallback_url = format!(
+            "https://api.modrinth.com/v2/project/{}/version",
+            urlencoding::encode(slug)
+        );
+        versions = client
+            .get(&fallback_url)
+            .send()
+            .await
+            .map_err(|e| format!("Failed querying Modrinth fallback for {slug}: {e}"))?
+            .json::<Vec<ModrinthVersion>>()
+            .await
+            .unwrap_or_default();
+    }
+
+    let Some(latest) = versions.into_iter().next() else {
+        return Err(format!("No compatible {mc_version} file found on Modrinth for {slug}"));
+    };
+
+    let file = latest
+        .files
+        .iter()
+        .find(|f| f.primary)
+        .or_else(|| latest.files.first())
+        .ok_or_else(|| format!("No downloadable file found for {slug}"))?;
+
+    let target_dir = subfolder_for_type(inst_dir, content_type);
+    let target_path = target_dir.join(&file.filename);
+    if let Some(prev) = manifest.items.get(slug) {
+        if prev.version_number == latest.version_number && target_path.exists() {
+            return Ok(());
+        }
+        let old_path = target_dir.join(&prev.file_name);
+        let old_disabled = target_dir.join(format!("{}.disabled", prev.file_name));
+        if old_path.exists() && prev.file_name != file.filename {
+            let _ = fs::remove_file(old_path);
+        }
+        if old_disabled.exists() {
+            let _ = fs::remove_file(old_disabled);
+        }
+    }
+
+    let bytes = client
+        .get(&file.url)
+        .send()
+        .await
+        .map_err(|e| format!("Failed downloading {}: {e}", file.filename))?
+        .bytes()
+        .await
+        .map_err(|e| format!("Failed reading {}: {e}", file.filename))?;
+
+    if let Some(expected_sha1) = file.hashes.get("sha1") {
+        let mut hasher = Sha1::new();
+        hasher.update(&bytes);
+        let actual = format!("{:x}", hasher.finalize());
+        if &actual != expected_sha1 {
+            return Err(format!("Checksum mismatch for {}", file.filename));
+        }
+    }
+
+    fs::write(&target_path, &bytes)
+        .map_err(|e| format!("Failed saving {}: {e}", file.filename))?;
+
+    manifest.items.insert(
+        slug.to_string(),
+        InstalledContentEntry {
+            slug: slug.to_string(),
+            name: resolved_name,
+            summary: resolved_summary,
+            content_type: content_type.to_string(),
+            icon_url: resolved_icon,
+            version_number: latest.version_number,
+            file_name: file.filename.clone(),
+            sha1: file.hashes.get("sha1").cloned(),
+        },
+    );
+
+    Ok(())
+}
+
+pub async fn search_modrinth(
+    client: &Client,
+    query: &str,
+    project_type: &str,
+    mc_version: &str,
+    offset: u32,
+    filter_version: bool,
+) -> Result<ModrinthSearchPage, String> {
+    let facets = match (project_type, filter_version) {
+        ("resourcepack", true) => format!("[[\"project_type:resourcepack\"],[\"versions:{mc_version}\"]]"),
+        ("resourcepack", false) => "[[\"project_type:resourcepack\"]]".to_string(),
+        ("shader", true) => format!("[[\"project_type:shader\"],[\"versions:{mc_version}\"]]"),
+        ("shader", false) => "[[\"project_type:shader\"]]".to_string(),
+        (_, true) => format!("[[\"categories:fabric\"],[\"versions:{mc_version}\"],[\"project_type:mod\"]]"),
+        (_, false) => "[[\"categories:fabric\"],[\"project_type:mod\"]]".to_string(),
+    };
+    let url = format!(
+        "https://api.modrinth.com/v2/search?query={}&facets={}&limit=20&offset={}&index=downloads",
+        urlencoding::encode(query.trim()),
+        urlencoding::encode(&facets),
+        offset
+    );
+
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Modrinth search failed: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Modrinth search error: {}", resp.status()));
+    }
+
+    let parsed = resp
+        .json::<ModrinthSearchResponse>()
+        .await
+        .map_err(|e| format!("Invalid search payload: {e}"))?;
+
+    let hits = parsed
+        .hits
+        .into_iter()
+        .map(|h| ModrinthSearchResult {
+            slug: h.slug,
+            title: h.title,
+            description: h.description,
+            author: h.author.unwrap_or_else(|| "Modrinth".to_string()),
+            downloads: h.downloads,
+            icon_url: h.icon_url,
+            project_type: h.project_type.unwrap_or_else(|| project_type.to_string()),
+        })
+        .collect();
+
+    Ok(ModrinthSearchPage {
+        hits,
+        total_hits: parsed.total_hits,
+        offset,
+    })
+}
