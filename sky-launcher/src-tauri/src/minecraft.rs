@@ -480,7 +480,11 @@ fn rules_allow_current_os(rules: Option<&Vec<OsRule>>) -> bool {
 }
 
 fn maven_coords_to_path(coords: &str) -> Option<(String, String)> {
-    let parts: Vec<&str> = coords.split(':').collect();
+    let (base_coords, ext) = match coords.split_once('@') {
+        Some((b, e)) => (b, e),
+        None => (coords, "jar"),
+    };
+    let parts: Vec<&str> = base_coords.split(':').collect();
     if parts.len() < 3 {
         return None;
     }
@@ -489,7 +493,7 @@ fn maven_coords_to_path(coords: &str) -> Option<(String, String)> {
     let artifact = parts[1];
     let version = parts[2];
     let classifier = parts.get(3).map(|c| format!("-{c}")).unwrap_or_default();
-    let rel = format!("{group_path}/{artifact}/{version}/{artifact}-{version}{classifier}.jar");
+    let rel = format!("{group_path}/{artifact}/{version}/{artifact}-{version}{classifier}.{ext}");
     Some((group_key, rel))
 }
 
@@ -665,8 +669,10 @@ pub async fn prepare_fabric_launch(
             }
             if let Some(classifiers) = &downloads.classifiers {
                 if let Some(natives_map) = &vlib.natives {
-                    if let Some(cls_key) = natives_map.get(os_name) {
-                        if let Some(nat_art) = classifiers.get(cls_key) {
+                    if let Some(raw_cls_key) = natives_map.get(os_name) {
+                        let arch_bits = if cfg!(target_pointer_width = "64") { "64" } else { "32" };
+                        let cls_key = raw_cls_key.replace("${arch}", arch_bits);
+                        if let Some(nat_art) = classifiers.get(&cls_key) {
                             let rel = nat_art
                                 .path
                                 .clone()
@@ -753,6 +759,9 @@ pub async fn prepare_fabric_launch(
 
     let mut missing_assets: Vec<(String, PathBuf, String)> = Vec::new();
     for obj in asset_index_file.objects.values() {
+        if obj.hash.len() < 2 {
+            continue;
+        }
         let prefix = &obj.hash[..2];
         let obj_path = assets_root.join("objects").join(prefix).join(&obj.hash);
         if !obj_path.exists() {

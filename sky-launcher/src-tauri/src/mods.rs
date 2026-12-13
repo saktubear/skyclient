@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const BUNDLED_SKY_CLIENT_JAR: &[u8] = include_bytes!("../resources/sky-client.jar");
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherContentItem {
@@ -202,7 +204,12 @@ pub fn list_instance_content(
 
     for def in CURATED_MODS {
         if include_sky_client {
-            // Sky Client preset lists curated Sky Client + optimization stack
+            if def.slug == "iris"
+                && !enabled_mods.iter().any(|s| s == "iris")
+                && !manifest.items.contains_key("iris")
+            {
+                continue;
+            }
         } else if def.slug != "fabric-api" && def.slug != "sodium" {
             continue;
         }
@@ -487,14 +494,51 @@ async fn install_or_update_content(
         ),
     };
 
-    let mut versions = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed querying Modrinth for {slug}: {e}"))?
-        .json::<Vec<ModrinthVersion>>()
-        .await
-        .unwrap_or_default();
+    let mut versions = match client.get(&url).send().await {
+        Ok(resp) if resp.status().is_success() => resp.json::<Vec<ModrinthVersion>>().await.unwrap_or_default(),
+        _ => Vec::new(),
+    };
+
+    // Sky Client mod supports all versions: fall back to latest Fabric release on Modrinth, then bundled universal JAR
+    if versions.is_empty() && slug == "sky-client" {
+        let any_mc_url = "https://api.modrinth.com/v2/project/sky-client/version?loaders=%5B%22fabric%22%5D";
+        if let Ok(resp) = client.get(any_mc_url).send().await {
+            if resp.status().is_success() {
+                versions = resp.json::<Vec<ModrinthVersion>>().await.unwrap_or_default();
+            }
+        }
+        if versions.is_empty() {
+            let target_dir = subfolder_for_type(inst_dir, content_type);
+            let bundled_name = "sky-client-universal.jar".to_string();
+            let target_path = target_dir.join(&bundled_name);
+            if let Some(prev) = manifest.items.get(slug) {
+                let old_path = target_dir.join(&prev.file_name);
+                let old_disabled = target_dir.join(format!("{}.disabled", prev.file_name));
+                if old_path.exists() && prev.file_name != bundled_name {
+                    let _ = fs::remove_file(old_path);
+                }
+                if old_disabled.exists() {
+                    let _ = fs::remove_file(old_disabled);
+                }
+            }
+            fs::write(&target_path, BUNDLED_SKY_CLIENT_JAR)
+                .map_err(|e| format!("Failed writing bundled Sky Client jar: {e}"))?;
+            manifest.items.insert(
+                slug.to_string(),
+                InstalledContentEntry {
+                    slug: slug.to_string(),
+                    name: resolved_name,
+                    summary: resolved_summary,
+                    content_type: content_type.to_string(),
+                    icon_url: resolved_icon,
+                    version_number: "1.0.0+universal".to_string(),
+                    file_name: bundled_name,
+                    sha1: None,
+                },
+            );
+            return Ok(());
+        }
+    }
 
     // Resource packs & shaders are frequently compatible across minor versions; fallback to latest release if strict match is empty
     if versions.is_empty() && (content_type == "resourcepack" || content_type == "shader") {
@@ -502,14 +546,11 @@ async fn install_or_update_content(
             "https://api.modrinth.com/v2/project/{}/version",
             urlencoding::encode(slug)
         );
-        versions = client
-            .get(&fallback_url)
-            .send()
-            .await
-            .map_err(|e| format!("Failed querying Modrinth fallback for {slug}: {e}"))?
-            .json::<Vec<ModrinthVersion>>()
-            .await
-            .unwrap_or_default();
+        if let Ok(resp) = client.get(&fallback_url).send().await {
+            if resp.status().is_success() {
+                versions = resp.json::<Vec<ModrinthVersion>>().await.unwrap_or_default();
+            }
+        }
     }
 
     let Some(latest) = versions.into_iter().next() else {

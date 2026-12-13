@@ -97,6 +97,11 @@ export interface LaunchProgress {
   percent: number;
 }
 
+export interface GameExitEvent {
+  instanceId: string;
+  exitCode: number;
+}
+
 export const BUILTIN_MINECRAFT_VERSIONS: string[] = [
   '26.3',
   '26.2',
@@ -261,19 +266,6 @@ const DEFAULT_SKY_MODS: LauncherContentItem[] = [
     installedVersion: null,
     fileName: null,
     modrinthUrl: 'https://modrinth.com/mod/immediatelyfast',
-  },
-  {
-    slug: 'iris',
-    name: 'Iris Shaders',
-    summary: 'Optional modern shaderpack loader built for Sodium.',
-    category: 'Visuals',
-    contentType: 'mod',
-    iconUrl: null,
-    pinned: false,
-    enabled: false,
-    installedVersion: null,
-    fileName: null,
-    modrinthUrl: 'https://modrinth.com/mod/iris',
   },
 ];
 
@@ -722,11 +714,13 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
       ];
       for (const s of stages) {
         emitPreviewEvent('launch-progress', s);
-        await new Promise((r) => setTimeout(r, 380));
+        await new Promise((r) => setTimeout(r, 320));
       }
-      throw new Error(
-        'Browser UI preview only — run "npm run tauri build" inside sky-launcher/ on Windows or Linux to launch Minecraft.',
-      );
+      emitPreviewEvent('game-started', instanceId);
+      window.setTimeout(() => {
+        emitPreviewEvent<GameExitEvent>('game-exited', { instanceId, exitCode: 0 });
+      }, 4500);
+      return undefined as T;
     }
     default:
       return state as T;

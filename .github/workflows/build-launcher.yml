@@ -6,6 +6,7 @@ on:
     tags:
       - 'launcher-v*'
     paths:
+      - 'sky-client/**'
       - 'sky-launcher/**'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
@@ -36,6 +37,39 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build Universal Sky Client Mod (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        working-directory: sky-client
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+          MOD_JAR=$(find build/libs -maxdepth 1 -name "sky-client-*.jar" ! -name "*-sources*" ! -name "*-dev*" | head -n 1)
+          test -n "$MOD_JAR"
+          cp "$MOD_JAR" ../sky-launcher/src-tauri/resources/sky-client.jar
+
+      - name: Build Universal Sky Client Mod (Windows)
+        if: matrix.platform == 'windows-latest'
+        working-directory: sky-client
+        run: |
+          .\gradlew.bat build --no-daemon
+          $modJar = Get-ChildItem build\libs\sky-client-*.jar | Where-Object { $_.Name -notlike "*-sources*" -and $_.Name -notlike "*-dev*" } | Select-Object -First 1
+          if (-not $modJar) { throw "Compiled sky-client JAR not found" }
+          Copy-Item $modJar.FullName ..\sky-launcher\src-tauri\resources\sky-client.jar -Force
+
+      - name: Upload Universal Sky Client Mod JAR
+        if: matrix.platform == 'ubuntu-22.04'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sky-Client-Mod-Universal
+          path: sky-launcher/src-tauri/resources/sky-client.jar
+          if-no-files-found: error
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -85,5 +119,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/launcher-v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.bundle_paths }}
+          files: |
+            ${{ matrix.bundle_paths }}
+            sky-launcher/src-tauri/resources/sky-client.jar
           draft: false

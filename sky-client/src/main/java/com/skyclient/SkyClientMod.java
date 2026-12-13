@@ -17,10 +17,9 @@ import com.skyclient.modules.settings.ClientThemeModule;
 import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
@@ -76,35 +75,8 @@ public class SkyClientMod implements ClientModInitializer {
         // Load saved configuration & active profile
         ConfigManager.getInstance().load();
 
-        // Register custom HUD layer using 1.21.11 HudElementRegistry
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.MISC_OVERLAYS,
-                Identifier.of(MOD_ID, "hud"),
-                (context, tickCounter) -> {
-                    MinecraftClient mc = MinecraftClient.getInstance();
-                    DamageTintModule dmg = mods.get(DamageTintModule.class);
-                    if (dmg != null) dmg.renderOverlay(context, mc);
-                    LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);
-                    if (lowHp != null) lowHp.renderOverlay(context, mc);
-                    PotionAlertModule potAlert = mods.get(PotionAlertModule.class);
-                    if (potAlert != null) potAlert.renderOverlay(context, mc);
-
-                    HudManager.getInstance().renderHud(context);
-                }
-        );
-
-        // Replace vanilla crosshair cleanly when Crosshair Studio is enabled
-        HudElementRegistry.replaceElement(
-                VanillaHudElements.CROSSHAIR,
-                vanilla -> (context, tickCounter) -> {
-                    CrosshairModule crosshair = mods.get(CrosshairModule.class);
-                    if (crosshair != null && crosshair.isEnabled()) {
-                        crosshair.renderCustomCrosshair(context);
-                    } else {
-                        vanilla.render(context, tickCounter);
-                    }
-                }
-        );
+        // Register custom HUD layer (HudElementRegistry on 1.21.6+, reflective HudRenderCallback fallback on older Fabric API)
+        registerHudLayers(mods);
 
         // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
@@ -147,6 +119,64 @@ public class SkyClientMod implements ClientModInitializer {
             ConfigManager.getInstance().tickAutoSave();
         });
 
-        LOGGER.info("Sky Client initialized for Minecraft 1.21.11");
+        LOGGER.info("Sky Client universal Fabric client initialized");
+    }
+
+    private static void renderSkyOverlaysAndHud(DrawContext context, ModuleManager mods) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        DamageTintModule dmg = mods.get(DamageTintModule.class);
+        if (dmg != null) dmg.renderOverlay(context, mc);
+        LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);
+        if (lowHp != null) lowHp.renderOverlay(context, mc);
+        PotionAlertModule potAlert = mods.get(PotionAlertModule.class);
+        if (potAlert != null) potAlert.renderOverlay(context, mc);
+
+        HudManager.getInstance().renderHud(context);
+    }
+
+    private static void registerHudLayers(ModuleManager mods) {
+        try {
+            ModernHudBridge.register(mods);
+        } catch (Throwable modernErr) {
+            LOGGER.warn("HudElementRegistry unavailable ({}); trying legacy HudRenderCallback fallback.", modernErr.getMessage());
+            try {
+                Class<?> callbackClass = Class.forName("net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback");
+                Object eventObj = callbackClass.getField("EVENT").get(null);
+                Object proxy = java.lang.reflect.Proxy.newProxyInstance(
+                        SkyClientMod.class.getClassLoader(),
+                        new Class<?>[]{callbackClass},
+                        (p, method, args) -> {
+                            if (args != null && args.length >= 1 && args[0] instanceof DrawContext ctx) {
+                                renderSkyOverlaysAndHud(ctx, mods);
+                            }
+                            return null;
+                        }
+                );
+                eventObj.getClass().getMethod("register", Object.class).invoke(eventObj, proxy);
+            } catch (Throwable legacyErr) {
+                LOGGER.error("Failed registering HUD renderer on this Fabric API version", legacyErr);
+            }
+        }
+    }
+
+    private static final class ModernHudBridge {
+        static void register(ModuleManager mods) {
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
+                    net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.MISC_OVERLAYS,
+                    Identifier.of(MOD_ID, "hud"),
+                    (context, tickCounter) -> renderSkyOverlaysAndHud(context, mods)
+            );
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(
+                    net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
+                    vanilla -> (context, tickCounter) -> {
+                        CrosshairModule crosshair = mods.get(CrosshairModule.class);
+                        if (crosshair != null && crosshair.isEnabled()) {
+                            crosshair.renderCustomCrosshair(context);
+                        } else {
+                            vanilla.render(context, tickCounter);
+                        }
+                    }
+            );
+        }
     }
 }

@@ -1,7 +1,15 @@
 use crate::config::{instance_dir, InstanceProfile, LauncherSettings, MinecraftAccount};
 use crate::minecraft::PreparedLaunch;
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::process::Command;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameExitEvent {
+    pub instance_id: String,
+    pub exit_code: i32,
+}
 
 pub async fn spawn_minecraft(
     app: AppHandle,
@@ -56,6 +64,9 @@ pub async fn spawn_minecraft(
         .spawn()
         .map_err(|e| format!("Failed starting Minecraft JVM: {e}"))?;
 
+    let instance_id = instance.id.clone();
+    let _ = app.emit("game-started", instance_id.clone());
+
     if settings.close_on_launch {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.minimize();
@@ -68,7 +79,13 @@ pub async fn spawn_minecraft(
             Ok(status) => status.code().unwrap_or(0),
             Err(_) => -1,
         };
-        let _ = app_handle.emit("game-exited", exit_code);
+        let _ = app_handle.emit(
+            "game-exited",
+            GameExitEvent {
+                instance_id,
+                exit_code,
+            },
+        );
         if settings.close_on_launch {
             if let Some(window) = app_handle.get_webview_window("main") {
                 let _ = window.show();

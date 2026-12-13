@@ -3,12 +3,12 @@
   "id": "skyclient",
   "version": "${version}",
   "name": "Sky Client",
-  "description": "Lightweight, event-driven PvP client mod for Minecraft 1.21.11 with modular cached HUD, custom crosshair studio, and drag-and-drop HUD editor.",
+  "description": "Lightweight, event-driven PvP client mod for Minecraft Fabric with modular cached HUD, custom crosshair studio, and drag-and-drop HUD editor.",
   "authors": [
     "Sky Client Team"
   ],
   "contact": {
-    "homepage": "https://skyclient.dev"
+    "homepage": "https://modrinth.com/mod/sky-client"
   },
   "license": "Apache-2.0",
   "icon": "assets/skyclient/icon.png",
@@ -22,8 +22,8 @@
     "skyclient.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.18.0",
-    "minecraft": "~1.21.11",
+    "fabricloader": ">=0.15.0",
+    "minecraft": "*",
     "java": ">=21",
     "fabric-api": "*"
   }

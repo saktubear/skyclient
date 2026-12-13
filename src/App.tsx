@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   ChevronDown,
@@ -6,9 +6,12 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
-  Image as ImageIcon,
+  Laptop,
   Maximize2,
+  Monitor,
+  Package,
   Search,
+  Terminal,
   X,
 } from 'lucide-react';
 import {
@@ -17,6 +20,11 @@ import {
   EMBEDDED_JAR_SIZE,
 } from './data/embeddedModJar';
 import { INITIAL_MODULES, ModuleCategory } from './data/skyClientData';
+
+const GITHUB_REPO = 'saktubear/skyclient';
+const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+const GITHUB_ACTIONS_URL = `https://github.com/${GITHUB_REPO}/actions/workflows/build-launcher.yml`;
+const MODRINTH_MOD_URL = 'https://modrinth.com/mod/sky-client';
 
 function ModrinthIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -89,31 +97,116 @@ async function downloadVerifiedJar() {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-const INGAME_SCREENSHOTS = [
+type PreviewCategory = 'launcher' | 'ingame';
+
+interface PreviewItem {
+  id: string;
+  category: PreviewCategory;
+  title: string;
+  subtitle: string;
+  src?: string;
+  launcherView?: 'home' | 'discover' | 'instances';
+}
+
+const PREVIEW_ITEMS: PreviewItem[] = [
   {
-    id: 'menu',
+    id: 'launcher-home',
+    category: 'launcher',
+    launcherView: 'home',
+    title: 'Sky Launcher — Home & Launch',
+    subtitle: 'Instant profile launcher with Microsoft & Offline accounts and live Modrinth stack status.',
+  },
+  {
+    id: 'launcher-discover',
+    category: 'launcher',
+    launcherView: 'discover',
+    title: 'Sky Launcher — Modrinth Browser',
+    subtitle: 'Infinite-scroll Modrinth catalog for Fabric mods, resource packs, and shader packs.',
+  },
+  {
+    id: 'launcher-instances',
+    category: 'launcher',
+    launcherView: 'instances',
+    title: 'Sky Launcher — Profiles & Running Status',
+    subtitle: 'Create Sky Client or clean Vanilla profiles across Minecraft versions up to 26.3.',
+  },
+  {
+    id: 'ingame-menu',
+    category: 'ingame',
     src: '/assets/aistudio/image_f30790e8_clean.png',
-    title: 'Modular Client Menu',
+    title: 'In-Game — Modular Client Menu',
     subtitle: 'Category filters, instant search, Default profile, and per-module settings.',
   },
   {
-    id: 'hud-editor',
+    id: 'ingame-hud-editor',
+    category: 'ingame',
     src: '/assets/aistudio/image_f309348d.png',
-    title: 'Drag & Drop HUD Editor',
+    title: 'In-Game — Drag & Drop HUD Editor',
     subtitle: 'Snap-grid layout customization for Keystrokes, FPS, Ping, Potion Effects, and Armor Status.',
   },
   {
-    id: 'hitboxes',
+    id: 'ingame-hitboxes',
+    category: 'ingame',
     src: '/assets/aistudio/image_8884be0d.png',
-    title: 'Clean Entity Hitboxes',
+    title: 'In-Game — Clean Entity Hitboxes',
     subtitle: 'Crisp custom-colored Gizmo hitboxes with distracting eye lines disabled by default.',
   },
 ];
 
+function ScaledLauncherFrame({ view }: { view: 'home' | 'discover' | 'instances' }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(0.32);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        setScale(width / 1040);
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative w-full aspect-[16/10] bg-[#080A0F] overflow-hidden">
+      <iframe
+        src={`/launcher.html?embed=1&view=${view}`}
+        title={`Sky Launcher ${view} preview`}
+        loading="lazy"
+        tabIndex={-1}
+        style={{
+          width: 1040,
+          height: 650,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+        className="border-0 pointer-events-none select-none"
+      />
+    </div>
+  );
+}
+
+interface ReleaseAssets {
+  tagName: string | null;
+  windowsExe: string | null;
+  windowsMsi: string | null;
+  linuxAppImage: string | null;
+  linuxDeb: string | null;
+}
+
 const FAQS = [
   {
+    q: 'What is included in Sky Launcher?',
+    a: 'Sky Launcher is a lightweight desktop launcher for Windows and Linux built specifically around Sky Client. It supports Microsoft sign-in and Offline accounts, Fabric profiles from 1.7.10 up to 26.3, and direct infinite-scroll Modrinth installation for mods, resource packs, and shaders.',
+  },
+  {
     q: 'Is Sky Client allowed on Hypixel, MinemenClub, and public SMP servers?',
-    a: 'Yes, 100%. Sky Client is strictly a client-side visual, HUD, and quality-of-life mod. It gives no unfair movement advantages, automation, or packets that violate server rules. Reach and CPS simply display your local client melee metrics, and hitboxes use Minecraft’s built-in 1.21.11 GizmoDrawing API.',
+    a: 'Yes, 100%. Sky Client is strictly a client-side visual, HUD, and quality-of-life mod. It gives no unfair movement advantages, automation, or packets that violate server rules.',
   },
   {
     q: 'Does it work alongside Sodium, Lithium, and Iris Shaders?',
@@ -127,26 +220,25 @@ const FAQS = [
     q: 'How does the Screenshot Copy feature work?',
     a: 'Whenever you take a screenshot (F2), Sky Client automatically appends an interactive [Copy] button to the chat message. Clicking it immediately copies the raw PNG image directly to your OS clipboard (tested on Windows, macOS, and Linux wl-copy/xclip) so you can paste it straight into Discord.',
   },
-  {
-    q: 'Why is the JAR file so tiny (289 KB) compared to other clients?',
-    a: 'Sky Client is built as a pure Fabric mod without bundling Chromium, embedded Node runtimes, webviews, telemetry trackers, or external launchers. It utilizes Minecraft’s native DrawContext and yarn mappings directly.',
-  },
 ];
 
 const NAV_LINKS = [
   { id: 'overview', label: 'Overview' },
-  { id: 'gallery', label: 'Screenshots' },
+  { id: 'gallery', label: 'Preview' },
   { id: 'modules', label: 'Modules' },
   { id: 'install', label: 'Installation' },
   { id: 'faq', label: 'FAQ' },
 ];
 
 export default function App() {
+  const [previewFilter, setPreviewFilter] = useState<'all' | PreviewCategory>('all');
   const [activeShotIndex, setActiveShotIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [releaseAssets, setReleaseAssets] = useState<ReleaseAssets | null>(null);
   const [tableFilter, setTableFilter] = useState<'ALL' | ModuleCategory>('ALL');
   const [tableQuery, setTableQuery] = useState('');
-  const [activeInstallTab, setActiveInstallTab] = useState<'modrinth' | 'prism' | 'curseforge' | 'vanilla'>('modrinth');
+  const [activeInstallTab, setActiveInstallTab] = useState<'launcher' | 'modrinth' | 'prism' | 'vanilla'>('launcher');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -165,15 +257,64 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!downloadModalOpen || releaseAssets) return;
+    fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { tag_name?: string; assets?: Array<{ name: string; browser_download_url: string }> } | null) => {
+        if (!data?.assets) {
+          setReleaseAssets({
+            tagName: null,
+            windowsExe: null,
+            windowsMsi: null,
+            linuxAppImage: null,
+            linuxDeb: null,
+          });
+          return;
+        }
+        const assets = data.assets;
+        setReleaseAssets({
+          tagName: data.tag_name ?? null,
+          windowsExe: assets.find((a) => a.name.endsWith('.exe'))?.browser_download_url ?? null,
+          windowsMsi: assets.find((a) => a.name.endsWith('.msi'))?.browser_download_url ?? null,
+          linuxAppImage: assets.find((a) => a.name.endsWith('.AppImage'))?.browser_download_url ?? null,
+          linuxDeb: assets.find((a) => a.name.endsWith('.deb'))?.browser_download_url ?? null,
+        });
+      })
+      .catch(() => {
+        setReleaseAssets({
+          tagName: null,
+          windowsExe: null,
+          windowsMsi: null,
+          linuxAppImage: null,
+          linuxDeb: null,
+        });
+      });
+  }, [downloadModalOpen, releaseAssets]);
+
+  const visiblePreviews = useMemo(() => {
+    if (previewFilter === 'all') return PREVIEW_ITEMS;
+    return PREVIEW_ITEMS.filter((item) => item.category === previewFilter);
+  }, [previewFilter]);
+
+  useEffect(() => {
     if (!lightboxOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxOpen(false);
-      else if (e.key === 'ArrowRight') setActiveShotIndex((i) => (i + 1) % INGAME_SCREENSHOTS.length);
-      else if (e.key === 'ArrowLeft') setActiveShotIndex((i) => (i - 1 + INGAME_SCREENSHOTS.length) % INGAME_SCREENSHOTS.length);
+      else if (e.key === 'ArrowRight') setActiveShotIndex((i) => (i + 1) % PREVIEW_ITEMS.length);
+      else if (e.key === 'ArrowLeft') setActiveShotIndex((i) => (i - 1 + PREVIEW_ITEMS.length) % PREVIEW_ITEMS.length);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxOpen]);
+
+  useEffect(() => {
+    if (!downloadModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDownloadModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [downloadModalOpen]);
 
   const scrollTo = (id: string) => {
     const el = document.getElementById(id);
@@ -191,7 +332,8 @@ export default function App() {
     });
   }, [tableFilter, tableQuery]);
 
-  const activeShot = INGAME_SCREENSHOTS[activeShotIndex];
+  const activeShot = PREVIEW_ITEMS[activeShotIndex];
+  const fallbackReleaseOrActions = releaseAssets?.tagName ? GITHUB_RELEASES_URL : GITHUB_ACTIONS_URL;
 
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)] selection:bg-[#00AF5C]/30 selection:text-white">
@@ -242,9 +384,9 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={downloadVerifiedJar}
+              onClick={() => setDownloadModalOpen(true)}
               className="btn-primary !min-h-[36px] !px-3.5 !text-xs group"
-              title="Download standalone Fabric mod JAR"
+              title="Download Sky Launcher for Windows & Linux"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download</span>
@@ -266,22 +408,9 @@ export default function App() {
                 className="w-full h-full rounded-2xl object-cover"
               />
             </div>
-            <div className="space-y-2">
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-ink)]">
-                Sky Client
-              </h1>
-              <div className="pt-1 flex justify-center">
-                <a
-                  href="https://modrinth.com/mod/sky-client"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center p-2 rounded-xl border border-[#00AF5C]/40 bg-[#00AF5C]/10 hover:bg-[#00AF5C]/20 text-[#1BD96A] transition-all group shadow-sm shadow-[#00AF5C]/10 hover:-translate-y-0.5"
-                  title="View on Modrinth"
-                >
-                  <ModrinthIcon className="w-6 h-6 text-[#00AF5C]" />
-                </a>
-              </div>
-            </div>
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-ink)]">
+              Sky Client
+            </h1>
           </div>
 
           {/* Value Proposition Statement */}
@@ -290,8 +419,7 @@ export default function App() {
               Lightweight. Event-driven. Zero bloat.
             </h2>
             <p className="text-sm sm:text-base text-[var(--color-secondary)] leading-relaxed">
-              A standalone 289 KB client-side mod for Minecraft 1.21.11 Fabric. Engineered with native yarn mappings,
-              smooth eclyptical corner HUDs, instant clipboard screenshot copying, and clean vanilla-faithful Gizmo hitboxes.
+              Launch effortlessly with Sky Launcher on Windows &amp; Linux or drop the standalone Sky Client Fabric mod directly into your mods folder.
             </p>
           </div>
 
@@ -299,76 +427,114 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={downloadVerifiedJar}
+              onClick={() => setDownloadModalOpen(true)}
               className="btn-primary group"
             >
               <Download className="w-4 h-4" />
-              <span>Download</span>
+              <span>Download Launcher</span>
             </button>
             <a
-              href="https://modrinth.com/mod/sky-client"
+              href={MODRINTH_MOD_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-modrinth group"
             >
               <ModrinthIcon className="w-4 h-4" />
-              <span>Modrinth</span>
+              <span>Sky Client Mod</span>
               <ExternalLink className="w-3.5 h-3.5 opacity-80 group-hover:opacity-100 transition-opacity" />
             </a>
-            <button
-              type="button"
-              onClick={() => scrollTo('gallery')}
-              className="btn-secondary group"
-            >
-              <ImageIcon className="w-4 h-4 text-[var(--color-quiet)]" />
-              <span>In-Game Preview</span>
-            </button>
           </div>
         </section>
 
-        {/* IN-GAME SCREENSHOTS GALLERY (#gallery) - Horizontal 3-Column Row */}
+        {/* PREVIEW GALLERY (#gallery) — Launcher + In-Game */}
         <section id="gallery" className="space-y-5 pt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-3">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-ink)]">
-              In-Game Screenshots
-            </h2>
-            <span className="font-mono text-xs text-[#00AF5C]">
-              Click any screenshot to expand
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-baseline gap-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-ink)]">
+                Preview
+              </h2>
+              <span className="font-mono text-xs text-[#00AF5C] hidden sm:inline">
+                Click any card to expand
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0E131E] border border-white/10">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'launcher', label: 'Launcher' },
+                  { id: 'ingame', label: 'In-Game' },
+                ] as const
+              ).map((tab) => {
+                const active = previewFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPreviewFilter(tab.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white/15 text-white font-semibold'
+                        : 'text-[var(--color-secondary)] hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {INGAME_SCREENSHOTS.map((shot, idx) => (
-              <button
-                key={shot.id}
-                type="button"
-                onClick={() => {
-                  setActiveShotIndex(idx);
-                  setLightboxOpen(true);
-                }}
-                className="client-card client-card-interactive overflow-hidden text-left group cursor-pointer flex flex-col"
-              >
-                <div className="relative aspect-video bg-[#05070B] overflow-hidden border-b border-white/10">
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                  <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/70 border border-white/15 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Maximize2 className="w-3.5 h-3.5" />
+            {visiblePreviews.map((shot) => {
+              const globalIndex = PREVIEW_ITEMS.findIndex((item) => item.id === shot.id);
+              return (
+                <button
+                  key={shot.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveShotIndex(globalIndex);
+                    setLightboxOpen(true);
+                  }}
+                  className="client-card client-card-interactive overflow-hidden text-left group cursor-pointer flex flex-col"
+                >
+                  <div className="relative aspect-[16/10] bg-[#05070B] overflow-hidden border-b border-white/10">
+                    {shot.category === 'launcher' && shot.launcherView ? (
+                      <ScaledLauncherFrame view={shot.launcherView} />
+                    ) : (
+                      <img
+                        src={shot.src}
+                        alt={shot.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      />
+                    )}
+                    <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/75 border border-white/15 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </div>
                   </div>
-                </div>
-                <div className="p-3.5 space-y-1 flex-1">
-                  <h3 className="font-display text-sm font-bold text-[var(--color-ink)] group-hover:text-white transition-colors">
-                    {shot.title}
-                  </h3>
-                  <p className="text-xs text-[var(--color-secondary)] leading-relaxed">
-                    {shot.subtitle}
-                  </p>
-                </div>
-              </button>
-            ))}
+                  <div className="p-3.5 space-y-1 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold text-[var(--color-ink)] group-hover:text-white transition-colors truncate">
+                        {shot.title}
+                      </h3>
+                      <span
+                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${
+                          shot.category === 'launcher'
+                            ? 'text-sky-300 bg-sky-500/10 border-sky-400/25'
+                            : 'text-[#1BD96A] bg-[#00AF5C]/10 border-[#00AF5C]/25'
+                        }`}
+                      >
+                        {shot.category === 'launcher' ? 'Launcher' : 'In-Game'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--color-secondary)] leading-relaxed">
+                      {shot.subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -457,17 +623,17 @@ export default function App() {
               Installation Guide
             </h2>
             <span className="font-mono text-xs text-[var(--color-quiet)]">
-              Minecraft 1.21.11 · Fabric Loader 0.16+
+              Sky Launcher · Fabric Loader 0.15+
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#0E131E] border border-white/10">
             {(
               [
+                { id: 'launcher', label: 'Sky Launcher' },
                 { id: 'modrinth', label: 'Modrinth App' },
                 { id: 'prism', label: 'Prism Launcher' },
-                { id: 'curseforge', label: 'CurseForge' },
-                { id: 'vanilla', label: 'Vanilla Launcher' },
+                { id: 'vanilla', label: 'Vanilla Mods Folder' },
               ] as const
             ).map((tab) => {
               const active = activeInstallTab === tab.id;
@@ -489,20 +655,34 @@ export default function App() {
           </div>
 
           <div className="client-card p-5 space-y-4">
+            {activeInstallTab === 'launcher' && (
+              <div className="space-y-3 text-xs sm:text-sm text-[var(--color-secondary)]">
+                <p>
+                  <strong className="text-[var(--color-ink)]">1.</strong> Download <strong className="text-white">Sky Launcher</strong> for Windows (.exe / .msi) or Linux (.AppImage / .deb).
+                </p>
+                <p>
+                  <strong className="text-[var(--color-ink)]">2.</strong> Sign in with Microsoft or add an Offline account, then pick any Minecraft version up to <code className="font-mono text-sky-300">26.3</code>.
+                </p>
+                <p>
+                  <strong className="text-[var(--color-ink)]">3.</strong> Click <strong className="text-white">Launch</strong> — Sky Launcher automatically configures Fabric, optimization mods, and Sky Client.
+                </p>
+              </div>
+            )}
+
             {activeInstallTab === 'modrinth' && (
               <div className="space-y-3 text-xs sm:text-sm text-[var(--color-secondary)]">
                 <p>
-                  <strong className="text-[var(--color-ink)]">1.</strong> Open the Modrinth App and create or select your 1.21.11 Fabric profile.
+                  <strong className="text-[var(--color-ink)]">1.</strong> Open the Modrinth App and create or select your Fabric profile.
                 </p>
                 <p>
                   <strong className="text-[var(--color-ink)]">2.</strong> Search for <code className="font-mono text-[#1BD96A]">Sky Client</code> or visit{' '}
                   <a
-                    href="https://modrinth.com/mod/sky-client"
+                    href={MODRINTH_MOD_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#1BD96A] underline hover:text-[#00C668]"
                   >
-                    https://modrinth.com/mod/sky-client
+                    {MODRINTH_MOD_URL}
                   </a>{' '}
                   to install with 1-click.
                 </p>
@@ -515,10 +695,10 @@ export default function App() {
             {activeInstallTab === 'prism' && (
               <div className="space-y-3 text-xs sm:text-sm text-[var(--color-secondary)]">
                 <p>
-                  <strong className="text-[var(--color-ink)]">1.</strong> Create or open a Minecraft 1.21.11 instance with Fabric Loader (0.16.5 or later).
+                  <strong className="text-[var(--color-ink)]">1.</strong> Create or open a Minecraft Fabric instance with Fabric Loader (0.15+).
                 </p>
                 <p>
-                  <strong className="text-[var(--color-ink)]">2.</strong> Click <span className="text-[var(--color-ink)] font-mono">Edit Instance &gt; Mods &gt; Add</span> and select the downloaded <code className="font-mono text-[var(--color-ink)]">sky-client-1.0.0+1.21.11.jar</code>.
+                  <strong className="text-[var(--color-ink)]">2.</strong> Click <span className="text-[var(--color-ink)] font-mono">Edit Instance &gt; Mods &gt; Add</span> and select the Sky Client mod JAR.
                 </p>
                 <p>
                   <strong className="text-[var(--color-ink)]">3.</strong> Launch the game. Press <code className="font-mono text-[var(--color-ink)]">Right Shift</code> in-game to customize your HUD layout.
@@ -526,30 +706,16 @@ export default function App() {
               </div>
             )}
 
-            {activeInstallTab === 'curseforge' && (
-              <div className="space-y-3 text-xs sm:text-sm text-[var(--color-secondary)]">
-                <p>
-                  <strong className="text-[var(--color-ink)]">1.</strong> Open your CurseForge Minecraft 1.21.11 Fabric profile.
-                </p>
-                <p>
-                  <strong className="text-[var(--color-ink)]">2.</strong> Select <span className="text-[var(--color-ink)] font-mono">Open Folder</span> and copy the mod into the <code className="font-mono text-[var(--color-ink)]">mods/</code> directory.
-                </p>
-                <p>
-                  <strong className="text-[var(--color-ink)]">3.</strong> Launch the game and access the HUD Editor with <code className="font-mono text-[var(--color-ink)]">Right Shift</code>.
-                </p>
-              </div>
-            )}
-
             {activeInstallTab === 'vanilla' && (
               <div className="space-y-3 text-xs sm:text-sm text-[var(--color-secondary)]">
                 <p>
-                  <strong className="text-[var(--color-ink)]">1.</strong> Install the official Fabric Installer from fabricmc.net for 1.21.11.
+                  <strong className="text-[var(--color-ink)]">1.</strong> Install the official Fabric Loader from fabricmc.net for your target version.
                 </p>
                 <p>
-                  <strong className="text-[var(--color-ink)]">2.</strong> Navigate to your <code className="font-mono text-[var(--color-ink)]">.minecraft/mods</code> folder (Windows: <code className="font-mono text-neutral-400">%appdata%/.minecraft/mods</code>; macOS: <code className="font-mono text-neutral-400">~/Library/Application Support/minecraft/mods</code>).
+                  <strong className="text-[var(--color-ink)]">2.</strong> Open your <code className="font-mono text-[var(--color-ink)]">.minecraft/mods</code> folder (Windows: <code className="font-mono text-neutral-400">%appdata%/.minecraft/mods</code>; Linux: <code className="font-mono text-neutral-400">~/.minecraft/mods</code>).
                 </p>
                 <p>
-                  <strong className="text-[var(--color-ink)]">3.</strong> Drop <code className="font-mono text-[var(--color-ink)]">sky-client-1.0.0+1.21.11.jar</code> and <code className="font-mono text-[var(--color-ink)]">fabric-api.jar</code> into the mods folder.
+                  <strong className="text-[var(--color-ink)]">3.</strong> Drop the universal Sky Client JAR and <code className="font-mono text-[var(--color-ink)]">fabric-api.jar</code> directly into the mods folder.
                 </p>
               </div>
             )}
@@ -557,22 +723,30 @@ export default function App() {
             <div className="pt-2 flex flex-wrap items-center gap-3 border-t border-white/10">
               <button
                 type="button"
-                onClick={downloadVerifiedJar}
+                onClick={() => setDownloadModalOpen(true)}
                 className="btn-primary !min-h-[38px] !text-xs"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download</span>
+                <span>Download Launcher</span>
               </button>
               <a
-                href="https://modrinth.com/mod/sky-client"
+                href={MODRINTH_MOD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-modrinth !min-h-[38px] !text-xs"
               >
                 <ModrinthIcon className="w-3.5 h-3.5" />
-                <span>Modrinth</span>
+                <span>Sky Client Mod</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
+              <button
+                type="button"
+                onClick={downloadVerifiedJar}
+                className="btn-secondary !min-h-[38px] !text-xs"
+              >
+                <Package className="w-3.5 h-3.5" />
+                <span>Mod JAR</span>
+              </button>
             </div>
           </div>
         </section>
@@ -584,7 +758,7 @@ export default function App() {
               Frequently Asked Questions
             </h2>
             <span className="font-mono text-xs text-[var(--color-quiet)]">
-              Safety, Rules &amp; Performance
+              Launcher, Safety &amp; Performance
             </span>
           </div>
 
@@ -627,7 +801,128 @@ export default function App() {
         </footer>
       </main>
 
-      {/* Lightbox Modal for Full-Resolution Screenshot Inspection */}
+      {/* Download Sky Launcher Modal (Windows & Linux) */}
+      {downloadModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setDownloadModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-[#0E131E] border border-white/15 p-5 sm:p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-bold text-white">
+                  Download Sky Launcher
+                </h3>
+                <p className="text-xs text-[var(--color-secondary)]">
+                  Choose your operating system installer for Windows or Linux.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDownloadModalOpen(false)}
+                aria-label="Close download modal"
+                className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Windows card */}
+              <div className="rounded-xl bg-[#090C12] border border-white/10 p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-white font-display font-bold text-sm">
+                    <Monitor className="w-4 h-4 text-sky-400" />
+                    <span>Windows</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--color-secondary)]">
+                    Windows 10 / 11 (x64) · NSIS `.exe` &amp; `.msi`
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href={releaseAssets?.windowsExe ?? fallbackReleaseOrActions}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary w-full !min-h-[36px] !text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{releaseAssets?.windowsExe ? 'Download .exe' : 'Get Windows Build'}</span>
+                  </a>
+                  {releaseAssets?.windowsMsi && (
+                    <a
+                      href={releaseAssets.windowsMsi}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-center text-[11px] font-mono text-sky-300 hover:underline"
+                    >
+                      Download .msi installer
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Linux card */}
+              <div className="rounded-xl bg-[#090C12] border border-white/10 p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-white font-display font-bold text-sm">
+                    <Terminal className="w-4 h-4 text-[#1BD96A]" />
+                    <span>Linux</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--color-secondary)]">
+                    Ubuntu / Debian / Arch · `.AppImage` &amp; `.deb`
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href={releaseAssets?.linuxAppImage ?? fallbackReleaseOrActions}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-modrinth w-full !min-h-[36px] !text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{releaseAssets?.linuxAppImage ? 'Download .AppImage' : 'Get Linux Build'}</span>
+                  </a>
+                  {releaseAssets?.linuxDeb && (
+                    <a
+                      href={releaseAssets.linuxDeb}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-center text-[11px] font-mono text-[#1BD96A] hover:underline"
+                    >
+                      Download .deb package
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <a
+                href="/launcher.html"
+                className="inline-flex items-center gap-1.5 text-sky-300 hover:text-sky-200 font-medium"
+              >
+                <Laptop className="w-3.5 h-3.5" />
+                <span>Open Interactive Launcher Preview</span>
+              </a>
+              <a
+                href={GITHUB_ACTIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--color-secondary)] hover:text-white font-mono"
+              >
+                <span>GitHub Builds</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox Modal for Full-Resolution Preview Inspection */}
       {lightboxOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8"
@@ -642,27 +937,46 @@ export default function App() {
                 <h3 className="font-display text-base sm:text-lg font-bold">{activeShot.title}</h3>
                 <p className="text-xs text-slate-400">{activeShot.subtitle}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(false)}
-                aria-label="Close preview"
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {activeShot.category === 'launcher' && activeShot.launcherView && (
+                  <a
+                    href={`/launcher.html?view=${activeShot.launcherView}`}
+                    className="h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white inline-flex items-center gap-1.5"
+                  >
+                    <span>Open Full View</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  aria-label="Close preview"
+                  className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
             <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
-              <img
-                src={activeShot.src}
-                alt={activeShot.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-auto object-contain max-h-[80vh]"
-              />
+              {activeShot.category === 'launcher' && activeShot.launcherView ? (
+                <iframe
+                  src={`/launcher.html?embed=1&view=${activeShot.launcherView}`}
+                  title={activeShot.title}
+                  className="w-full aspect-[16/10] max-h-[80vh] border-0 bg-[#080A0F]"
+                />
+              ) : (
+                <img
+                  src={activeShot.src}
+                  alt={activeShot.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-auto object-contain max-h-[80vh]"
+                />
+              )}
               <button
                 type="button"
-                aria-label="Previous screenshot"
+                aria-label="Previous preview"
                 onClick={() =>
-                  setActiveShotIndex((i) => (i - 1 + INGAME_SCREENSHOTS.length) % INGAME_SCREENSHOTS.length)
+                  setActiveShotIndex((i) => (i - 1 + PREVIEW_ITEMS.length) % PREVIEW_ITEMS.length)
                 }
                 className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-black/70 hover:bg-black/95 border border-white/20 text-white flex items-center justify-center cursor-pointer"
               >
@@ -670,8 +984,8 @@ export default function App() {
               </button>
               <button
                 type="button"
-                aria-label="Next screenshot"
-                onClick={() => setActiveShotIndex((i) => (i + 1) % INGAME_SCREENSHOTS.length)}
+                aria-label="Next preview"
+                onClick={() => setActiveShotIndex((i) => (i + 1) % PREVIEW_ITEMS.length)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-black/70 hover:bg-black/95 border border-white/20 text-white flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />

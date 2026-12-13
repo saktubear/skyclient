@@ -31,16 +31,16 @@ export default defineConfig(() => {
         name: 'sky-launcher-preview-route',
         configureServer(server) {
           server.middlewares.use((req, _res, next) => {
-            if (req.url === '/launcher' || req.url === '/launcher/') {
-              req.url = '/launcher.html';
+            if (req.url && /^\/launcher\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/launcher\/?(\?|$)/, '/launcher.html$1');
             }
             next();
           });
         },
         configurePreviewServer(server) {
           server.middlewares.use((req, _res, next) => {
-            if (req.url === '/launcher' || req.url === '/launcher/') {
-              req.url = '/launcher.html';
+            if (req.url && /^\/launcher\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/launcher\/?(\?|$)/, '/launcher.html$1');
             }
             next();
           });

@@ -33,6 +33,7 @@ import {
   type ContentType,
   type DeviceCodeResponse,
   fetchAllMinecraftVersions,
+  type GameExitEvent,
   hydrateModrinthIcons,
   invokeCommand,
   isTauriRuntime,
@@ -48,6 +49,18 @@ import {
 
 type MainSection = 'home' | 'instances' | 'instance-detail' | 'discover' | 'settings';
 type AuthModalTab = 'offline' | 'microsoft';
+
+function getInitialSection(): MainSection {
+  try {
+    const view = new URLSearchParams(window.location.search).get('view');
+    if (view === 'home' || view === 'instances' || view === 'discover' || view === 'settings') {
+      return view;
+    }
+  } catch {
+    // Ignore search param errors
+  }
+  return 'home';
+}
 
 const RESOLUTION_PRESETS = [
   { label: '720p', width: 1280, height: 720 },
@@ -95,6 +108,10 @@ function ProjectIcon({
 }) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [iconUrl]);
+
   if (!iconUrl || failed) {
     return (
       <div
@@ -128,6 +145,10 @@ function ProjectIcon({
 function PlayerAvatar({ username, size = 28, bust = false }: { username: string; size?: number; bust?: boolean }) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [username]);
+
   if (failed) {
     return (
       <span
@@ -157,15 +178,15 @@ function PlayerAvatar({ username, size = 28, bust = false }: { username: string;
 }
 
 export default function App() {
-  const [section, setSection] = useState<MainSection>('home');
+  const [section, setSection] = useState<MainSection>(getInitialSection);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('sky-client-1.21.11');
   const [profileContentTab, setProfileContentTab] = useState<ContentType>('mod');
 
   const [snapshot, setSnapshot] = useState<LauncherSnapshot | null>(null);
   const [draftSettings, setDraftSettings] = useState<LauncherSettings | null>(null);
   const [mcVersions, setMcVersions] = useState<string[]>(BUILTIN_MINECRAFT_VERSIONS);
-  const [launching, setLaunching] = useState(false);
-  const [running, setRunning] = useState(false);
+  const [launchingInstanceId, setLaunchingInstanceId] = useState<string | null>(null);
+  const [runningInstanceIds, setRunningInstanceIds] = useState<string[]>([]);
   const [progress, setProgress] = useState<LaunchProgress | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -224,6 +245,7 @@ export default function App() {
     fetchAllMinecraftVersions().then((vers) => setMcVersions(vers));
 
     let unlistenProgress = () => {};
+    let unlistenStarted = () => {};
     let unlistenExit = () => {};
 
     listenEvent<LaunchProgress>('launch-progress', (payload) => {
@@ -232,9 +254,25 @@ export default function App() {
       unlistenProgress = fn;
     });
 
-    listenEvent<number>('game-exited', () => {
-      setRunning(false);
-      setLaunching(false);
+    listenEvent<string>('game-started', (startedId) => {
+      if (startedId) {
+        setLaunchingInstanceId((curr) => (curr === startedId ? null : curr));
+        setRunningInstanceIds((prev) => (prev.includes(startedId) ? prev : [...prev, startedId]));
+      }
+      setProgress(null);
+    }).then((fn) => {
+      unlistenStarted = fn;
+    });
+
+    listenEvent<GameExitEvent | number>('game-exited', (payload) => {
+      if (typeof payload === 'object' && payload !== null && 'instanceId' in payload) {
+        const exitedId = payload.instanceId;
+        setRunningInstanceIds((prev) => prev.filter((id) => id !== exitedId));
+        setLaunchingInstanceId((curr) => (curr === exitedId ? null : curr));
+      } else {
+        setRunningInstanceIds([]);
+        setLaunchingInstanceId(null);
+      }
       setProgress(null);
     }).then((fn) => {
       unlistenExit = fn;
@@ -242,6 +280,7 @@ export default function App() {
 
     return () => {
       unlistenProgress();
+      unlistenStarted();
       unlistenExit();
       if (pollTimerRef.current) window.clearInterval(pollTimerRef.current);
     };
@@ -430,15 +469,16 @@ export default function App() {
   };
 
   const handleLaunch = async (targetInstanceId?: string) => {
-    if (launching || running) return;
+    const instId = targetInstanceId ?? activeInstance?.id;
+    if (!instId) return;
+    if (launchingInstanceId !== null || runningInstanceIds.includes(instId)) return;
     if (!activeAccount) {
       setAuthTab('offline');
       setAccountModalOpen(true);
       return;
     }
-    const instId = targetInstanceId ?? activeInstance?.id;
     setErrorMsg(null);
-    setLaunching(true);
+    setLaunchingInstanceId(instId);
     setProgress({
       stage: 'init',
       message: 'Preparing launch...',
@@ -448,12 +488,12 @@ export default function App() {
     });
     try {
       await invokeCommand('launch_game', { instanceId: instId });
-      setLaunching(false);
-      setRunning(true);
+      setLaunchingInstanceId((curr) => (curr === instId ? null : curr));
+      setRunningInstanceIds((prev) => (prev.includes(instId) ? prev : [...prev, instId]));
       setProgress(null);
     } catch (err) {
-      setLaunching(false);
-      setRunning(false);
+      setLaunchingInstanceId((curr) => (curr === instId ? null : curr));
+      setRunningInstanceIds((prev) => prev.filter((id) => id !== instId));
       setProgress(null);
       setErrorMsg(String(err));
     }
@@ -814,7 +854,7 @@ export default function App() {
                 </div>
 
                 <div className="relative z-10 flex items-center gap-2.5">
-                  {launching && progress ? (
+                  {launchingInstanceId === activeInstance.id && progress ? (
                     <div className="w-72 rounded-xl bg-[#0F131C]/95 backdrop-blur border border-white/[0.12] p-3.5">
                       <div className="flex items-center justify-between text-xs mb-2">
                         <span className="text-slate-100 font-medium truncate pr-2">
@@ -840,19 +880,32 @@ export default function App() {
                       >
                         Manage Profile
                       </button>
-                      <button
-                        type="button"
-                        disabled={running}
-                        onClick={() => handleLaunch(activeInstance.id)}
-                        className="h-11 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:bg-[#1B1F27] text-white text-sm font-bold flex items-center gap-2 shadow-[0_10px_30px_rgba(14,165,233,0.35)] transition-all cursor-pointer whitespace-nowrap"
-                      >
-                        {running ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Play className="w-4 h-4 fill-current" />
-                        )}
-                        <span>{running ? 'Running' : 'Launch'}</span>
-                      </button>
+                      {runningInstanceIds.includes(activeInstance.id) ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="h-11 px-7 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-sm font-bold flex items-center gap-2.5 cursor-default whitespace-nowrap"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                          <span>Running</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={launchingInstanceId !== null}
+                          onClick={() => handleLaunch(activeInstance.id)}
+                          className="h-11 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white text-sm font-bold flex items-center gap-2 shadow-[0_10px_30px_rgba(14,165,233,0.35)] transition-all cursor-pointer whitespace-nowrap"
+                        >
+                          {launchingInstanceId === activeInstance.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Play className="w-4 h-4 fill-current" />
+                          )}
+                          <span>
+                            {launchingInstanceId === activeInstance.id ? 'Launching...' : 'Launch'}
+                          </span>
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -881,6 +934,8 @@ export default function App() {
                   {snapshot.instances.map((inst) => {
                     const count = (snapshot.contentByInstance[inst.id] ?? []).length;
                     const isSelected = inst.id === activeInstance.id;
+                    const isInstLaunching = launchingInstanceId === inst.id;
+                    const isInstRunning = runningInstanceIds.includes(inst.id);
                     return (
                       <div
                         key={inst.id}
@@ -910,14 +965,26 @@ export default function App() {
                           </div>
                         </button>
 
-                        <button
-                          type="button"
-                          aria-label={`Play ${inst.name}`}
-                          onClick={() => handleLaunch(inst.id)}
-                          className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-sky-500 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                        >
-                          <Play className="w-4 h-4 fill-current" />
-                        </button>
+                        {isInstRunning ? (
+                          <span className="h-8 px-2.5 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span>Running</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={launchingInstanceId !== null}
+                            aria-label={isInstLaunching ? `Launching ${inst.name}` : `Play ${inst.name}`}
+                            onClick={() => handleLaunch(inst.id)}
+                            className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-sky-500 disabled:opacity-60 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                          >
+                            {isInstLaunching ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
+                            ) : (
+                              <Play className="w-4 h-4 fill-current" />
+                            )}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -1073,14 +1140,37 @@ export default function App() {
                         >
                           Open Profile
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleLaunch(inst.id)}
-                          className="h-8 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>Play</span>
-                        </button>
+                        {(() => {
+                          const isInstLaunching = launchingInstanceId === inst.id;
+                          const isInstRunning = runningInstanceIds.includes(inst.id);
+                          if (isInstRunning) {
+                            return (
+                              <button
+                                type="button"
+                                disabled
+                                className="h-8 px-4 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-xs font-bold flex items-center gap-2 cursor-default whitespace-nowrap"
+                              >
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                <span>Running</span>
+                              </button>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              disabled={launchingInstanceId !== null}
+                              onClick={() => handleLaunch(inst.id)}
+                              className="h-8 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              {isInstLaunching ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                              )}
+                              <span>{isInstLaunching ? 'Launching...' : 'Play'}</span>
+                            </button>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -1143,15 +1233,32 @@ export default function App() {
                     <span>{modSyncing ? 'Syncing...' : 'Sync Modrinth'}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={running || launching}
-                    onClick={() => handleLaunch(viewedInstance.id)}
-                    className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer transition-all"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Play</span>
-                  </button>
+                  {runningInstanceIds.includes(viewedInstance.id) ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="h-9 px-4 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-xs font-bold text-emerald-300 flex items-center gap-2 cursor-default whitespace-nowrap"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>Running</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={launchingInstanceId !== null}
+                      onClick={() => handleLaunch(viewedInstance.id)}
+                      className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
+                    >
+                      {launchingInstanceId === viewedInstance.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                      )}
+                      <span>
+                        {launchingInstanceId === viewedInstance.id ? 'Launching...' : 'Play'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
 

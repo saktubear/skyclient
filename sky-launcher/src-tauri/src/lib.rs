@@ -158,7 +158,9 @@ async fn delete_instance(
     }
     cfg.instances.retain(|i| i.id != instance_id);
     if cfg.active_instance_id == instance_id {
-        cfg.active_instance_id = cfg.instances[0].id.clone();
+        if let Some(first) = cfg.instances.first() {
+            cfg.active_instance_id = first.id.clone();
+        }
     }
     if let Ok(dir) = instance_dir(&instance_id) {
         let _ = fs::remove_dir_all(dir);
