@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  Maximize2,
   Minus,
   Package,
   Play,
@@ -50,22 +51,96 @@ import {
 type MainSection = 'home' | 'instances' | 'instance-detail' | 'discover' | 'settings';
 type AuthModalTab = 'offline' | 'microsoft';
 
-function getInitialSection(): MainSection {
+function getPreviewParams(): { initialSection: MainSection; isEmbed: boolean } {
   try {
-    const view = new URLSearchParams(window.location.search).get('view');
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get('view');
+    const isEmbed = params.get('embed') === '1';
     if (view === 'home' || view === 'instances' || view === 'discover' || view === 'settings') {
-      return view;
+      return { initialSection: view, isEmbed };
     }
+    return { initialSection: 'home', isEmbed };
   } catch {
-    // Ignore search param errors
+    return { initialSection: 'home', isEmbed: false };
   }
-  return 'home';
 }
 
 const RESOLUTION_PRESETS = [
   { label: '720p', width: 1280, height: 720 },
   { label: '1080p', width: 1920, height: 1080 },
   { label: '1440p', width: 2560, height: 1440 },
+];
+
+const RAM_PRESETS = [2048, 4096, 6144, 8192];
+
+type ShowcaseFilter = 'all' | 'launcher' | 'client';
+
+interface ShowcaseItem {
+  id: string;
+  category: 'launcher' | 'client';
+  kicker: string;
+  title: string;
+  caption: string;
+  image: string;
+  actionLabel?: string;
+  actionTarget?: 'create-profile' | 'discover' | 'account';
+}
+
+const SHOWCASE_ITEMS: ShowcaseItem[] = [
+  {
+    id: 'launcher-versions',
+    category: 'launcher',
+    kicker: 'Launcher · New',
+    title: 'Minecraft 1.7.10 – 26.3 Support',
+    caption: 'Create Sky Client or clean Vanilla profiles across every release up to 26.3.',
+    image: '/assets/showcase/launcher_universal_versions_1797265661673.jpg',
+    actionLabel: 'Create Profile',
+    actionTarget: 'create-profile',
+  },
+  {
+    id: 'launcher-modrinth',
+    category: 'launcher',
+    kicker: 'Launcher · New',
+    title: 'Integrated Modrinth Browser',
+    caption: 'Infinite-scroll catalog for Fabric mods, resource packs, and shader packs.',
+    image: '/assets/showcase/launcher_modrinth_mods_1797265662495.jpg',
+    actionLabel: 'Browse Modrinth',
+    actionTarget: 'discover',
+  },
+  {
+    id: 'launcher-skin',
+    category: 'launcher',
+    kicker: 'Launcher · New',
+    title: 'Live Skin & Nametag Stage',
+    caption: 'Posed player skin preview with instant Offline and Microsoft account switching.',
+    image: '/assets/showcase/launcher_skin_profiles_1797265663881.jpg',
+    actionLabel: 'Switch Account',
+    actionTarget: 'account',
+  },
+  {
+    id: 'client-menu',
+    category: 'client',
+    kicker: 'In-Game Client',
+    title: 'Modular Client Menu',
+    caption: 'Category filters, instant search, Default profile, and per-module settings.',
+    image: '/assets/showcase/image_f30790e8_clean.png',
+  },
+  {
+    id: 'client-hud',
+    category: 'client',
+    kicker: 'In-Game Client',
+    title: 'Drag & Drop HUD Editor',
+    caption: 'Snap-grid customization for Keystrokes, FPS, Ping, Potion Effects, and Armor.',
+    image: '/assets/showcase/image_f309348d.png',
+  },
+  {
+    id: 'client-hitboxes',
+    category: 'client',
+    kicker: 'In-Game Client',
+    title: 'Clean Entity Hitboxes',
+    caption: 'Crisp custom-colored Gizmo hitboxes with distracting eye lines off by default.',
+    image: '/assets/showcase/image_8884be0d.png',
+  },
 ];
 
 function formatDownloads(num: number): string {
@@ -116,7 +191,7 @@ function ProjectIcon({
     return (
       <div
         style={{ width: size, height: size }}
-        className="rounded-lg bg-[#161E22] border border-[#1BD96A]/25 flex items-center justify-center text-[#1BD96A] shrink-0"
+        className="rounded-lg bg-[#232730] border border-white/[0.08] flex items-center justify-center text-[#1BD96A] shrink-0"
       >
         {contentType === 'resourcepack' ? (
           <ImageIcon className="w-4 h-4" />
@@ -137,7 +212,7 @@ function ProjectIcon({
       height={size}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="rounded-lg object-cover bg-[#181D24] border border-white/[0.1] shrink-0"
+      className="rounded-lg object-cover bg-[#232730] border border-white/[0.08] shrink-0"
     />
   );
 }
@@ -153,7 +228,7 @@ function PlayerAvatar({ username, size = 28, bust = false }: { username: string;
     return (
       <span
         style={{ width: size, height: size }}
-        className="inline-flex items-center justify-center rounded-md bg-sky-500/20 border border-sky-400/25 text-xs font-bold text-sky-200 shrink-0"
+        className="inline-flex items-center justify-center rounded-md bg-white/20 text-xs font-bold text-white shrink-0"
       >
         {username.slice(0, 1).toUpperCase()}
       </span>
@@ -177,10 +252,47 @@ function PlayerAvatar({ username, size = 28, bust = false }: { username: string;
   );
 }
 
+function PlayerSkinModel({ username }: { username: string }) {
+  const cleanName = username.trim() || 'Steve';
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+
+  useEffect(() => {
+    setStage(0);
+  }, [cleanName]);
+
+  const src =
+    stage === 0
+      ? `https://vzge.me/full/384/${encodeURIComponent(cleanName)}`
+      : stage === 1
+      ? 'https://visage.surgeplay.com/full/384/X-Steve'
+      : 'https://mc-heads.net/body/MHF_Steve/240';
+
+  return (
+    <div className="relative flex flex-col items-center justify-end select-none sky-skin-float">
+      {/* Minecraft-style floating nametag */}
+      <div className="mb-1 px-2.5 py-0.5 rounded bg-black/70 backdrop-blur-sm border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide shadow-md whitespace-nowrap">
+        {cleanName}
+      </div>
+      <img
+        src={src}
+        alt={`${cleanName} Minecraft skin`}
+        referrerPolicy="no-referrer"
+        onError={() => {
+          setStage((prev) => (prev < 2 ? ((prev + 1) as 0 | 1 | 2) : prev));
+        }}
+        className="h-[118px] sm:h-[132px] w-auto object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.68)]"
+      />
+    </div>
+  );
+}
+
 export default function App() {
-  const [section, setSection] = useState<MainSection>(getInitialSection);
+  const [{ initialSection, isEmbed }] = useState(getPreviewParams);
+  const [section, setSection] = useState<MainSection>(initialSection);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('sky-client-1.21.11');
   const [profileContentTab, setProfileContentTab] = useState<ContentType>('mod');
+  const [showcaseFilter, setShowcaseFilter] = useState<ShowcaseFilter>('all');
+  const [lightboxItem, setLightboxItem] = useState<ShowcaseItem | null>(null);
 
   const [snapshot, setSnapshot] = useState<LauncherSnapshot | null>(null);
   const [draftSettings, setDraftSettings] = useState<LauncherSettings | null>(null);
@@ -360,7 +472,6 @@ export default function App() {
     [viewedInstance, submittedQuery, discoverType, filterByInstanceVersion],
   );
 
-  // Initial / filter reset fetch when opening Discover or switching type/query/version
   useEffect(() => {
     if (section !== 'discover') return;
     if (discoverScrollRef.current) {
@@ -369,7 +480,6 @@ export default function App() {
     fetchDiscoverPage(0, false);
   }, [section, discoverType, submittedQuery, filterByInstanceVersion, viewedInstance?.mcVersion, fetchDiscoverPage]);
 
-  // Infinite scroll IntersectionObserver for Modrinth catalog
   useEffect(() => {
     if (section !== 'discover') return;
     const sentinel = sentinelRef.current;
@@ -414,6 +524,16 @@ export default function App() {
     }
   };
 
+  const selectActiveInstance = async (instanceId: string) => {
+    setSelectedInstanceId(instanceId);
+    try {
+      const updated = await invokeCommand<LauncherSnapshot>('select_instance', { instanceId });
+      setSnapshot(updated);
+    } catch {
+      // Keep UI responsive
+    }
+  };
+
   const openProfile = async (instanceId: string) => {
     setSelectedInstanceId(instanceId);
     setProfileContentTab('mod');
@@ -426,7 +546,8 @@ export default function App() {
     }
   };
 
-  const openDiscoverForProfile = (type: ContentType) => {
+  const openDiscoverForProfile = (type: ContentType, targetId?: string) => {
+    if (targetId) setSelectedInstanceId(targetId);
     setDiscoverType(type);
     setSearchQuery('');
     setSubmittedQuery('');
@@ -610,13 +731,14 @@ export default function App() {
     setSubmittedQuery(searchQuery);
   };
 
-  const handleInstallContent = async (hit: ModrinthSearchResult) => {
-    if (!viewedInstance) return;
+  const handleInstallContent = async (hit: ModrinthSearchResult, targetId?: string) => {
+    const instanceId = targetId ?? viewedInstance?.id;
+    if (!instanceId) return;
     setInstallingSlug(hit.slug);
     setErrorMsg(null);
     try {
       const updated = await invokeCommand<LauncherSnapshot>('install_modrinth_content', {
-        instanceId: viewedInstance.id,
+        instanceId,
         slug: hit.slug,
         title: hit.title,
         summary: hit.description,
@@ -643,34 +765,66 @@ export default function App() {
 
   if (!snapshot || !draftSettings || !activeInstance || !viewedInstance) {
     return (
-      <div className="h-full w-full bg-[#080A0F] flex items-center justify-center text-slate-400 text-sm">
-        <Loader2 className="w-5 h-5 animate-spin text-sky-400" />
+      <div className="h-full w-full sky-textured-canvas flex items-center justify-center text-zinc-400 text-sm">
+        <Loader2 className="w-5 h-5 animate-spin text-[#16B85C]" />
       </div>
     );
   }
 
   const filteredProfileItems = viewedContent.filter((item) => item.contentType === profileContentTab);
+  const filteredShowcase =
+    showcaseFilter === 'all'
+      ? SHOWCASE_ITEMS
+      : SHOWCASE_ITEMS.filter((item) => item.category === showcaseFilter);
+
+  const navItems: Array<{ id: MainSection; label: string; icon: typeof Home }> = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'instances', label: 'Profiles', icon: Layers },
+    { id: 'discover', label: 'Modrinth', icon: Compass },
+  ];
+
+  const sectionLabel =
+    section === 'home'
+      ? 'Overview'
+      : section === 'instances'
+      ? 'Profiles'
+      : section === 'instance-detail'
+      ? viewedInstance.name
+      : section === 'discover'
+      ? 'Discover Modrinth'
+      : 'Settings';
+
+  const isActiveLaunching = launchingInstanceId === activeInstance.id;
+  const isActiveRunning = runningInstanceIds.includes(activeInstance.id);
+
+  const runShowcaseAction = (target?: ShowcaseItem['actionTarget']) => {
+    setLightboxItem(null);
+    if (target === 'create-profile') {
+      setCreateModalOpen(true);
+    } else if (target === 'discover') {
+      openDiscoverForProfile('mod', activeInstance.id);
+    } else if (target === 'account') {
+      setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
+      setAccountModalOpen(true);
+    }
+  };
 
   return (
-    <div className="h-full w-full bg-[#080A0F] text-slate-100 flex border border-white/[0.08] overflow-hidden">
-      {/* Left Navigation Rail */}
-      <aside className="w-[64px] shrink-0 bg-[#0D1017] border-r border-white/[0.07] flex flex-col items-center justify-between py-3.5">
+    <div className="h-full w-full sky-textured-canvas text-zinc-100 flex flex-col md:flex-row overflow-hidden">
+      {/* Left Navigation Rail — Deep Obsidian Glass */}
+      <aside className="hidden md:flex w-[64px] shrink-0 sky-glass-shell border-r border-white/[0.08] flex-col items-center justify-between py-3.5 z-20">
         <div className="flex flex-col items-center gap-4 w-full">
           <button
             type="button"
             onClick={() => setSection('home')}
             title="Sky Launcher"
-            className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#171D29] to-[#10141D] hover:from-[#1D2535] hover:to-[#151A26] border border-white/[0.1] flex items-center justify-center transition-transform hover:scale-105 cursor-pointer shadow-lg shadow-black/40"
+            className="sky-btn w-10 h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] shadow-[0_6px_16px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer"
           >
             <img src="/icon.png" alt="Sky Client" className="w-6 h-6 rounded" />
           </button>
 
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2">
-            {[
-              { id: 'home' as MainSection, label: 'Home', icon: Home },
-              { id: 'discover' as MainSection, label: 'Discover Modrinth', icon: Compass },
-              { id: 'instances' as MainSection, label: 'Instances', icon: Layers },
-            ].map((item) => {
+          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Launcher navigation">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active =
                 section === item.id || (item.id === 'instances' && section === 'instance-detail');
@@ -680,70 +834,95 @@ export default function App() {
                   type="button"
                   title={item.label}
                   onClick={() => setSection(item.id)}
-                  className={`group relative w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
+                  className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
                     active
-                      ? 'bg-[#192231] text-sky-300 border border-sky-400/25 shadow-inner'
-                      : 'text-slate-500 hover:text-slate-200 hover:bg-white/[0.05]'
+                      ? 'bg-white/[0.11] text-white border border-white/[0.14] shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]'
                   }`}
                 >
-                  {active && (
-                    <span className="absolute -left-2 w-1 h-5 rounded-r-full bg-sky-400" />
-                  )}
                   <Icon className="w-[18px] h-[18px]" />
-                  <span className="pointer-events-none absolute left-12 px-2.5 py-1 rounded-md bg-[#161B26] border border-white/[0.1] text-[11px] font-medium text-white whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-40 shadow-xl">
+                  <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-40">
                     {item.label}
                   </span>
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              title="Skin & Account"
+              onClick={() => {
+                setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
+                setAccountModalOpen(true);
+              }}
+              className="sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer"
+            >
+              <User className="w-[18px] h-[18px]" />
+              <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-40">
+                Account &amp; Skin
+              </span>
+            </button>
           </nav>
         </div>
 
-        <div className="flex flex-col items-center gap-2.5 w-full px-2">
+        <div className="flex flex-col items-center gap-2 w-full px-2">
+          {!isTauriRuntime() && !isEmbed && (
+            <a
+              href="/"
+              title="Back to Website"
+              className="sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/[0.06]"
+            >
+              <ArrowLeft className="w-[18px] h-[18px]" />
+              <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-40">
+                Back to Site
+              </span>
+            </a>
+          )}
+
           <button
             type="button"
             title="Settings"
             onClick={() => setSection('settings')}
-            className={`group relative w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
+            className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
               section === 'settings'
-                ? 'bg-[#192231] text-sky-300 border border-sky-400/25'
-                : 'text-slate-500 hover:text-slate-200 hover:bg-white/[0.05]'
+                ? 'bg-white/[0.11] text-white border border-white/[0.14] shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]'
             }`}
           >
-            {section === 'settings' && (
-              <span className="absolute -left-2 w-1 h-5 rounded-r-full bg-sky-400" />
-            )}
             <SettingsIcon className="w-[18px] h-[18px]" />
-            <span className="pointer-events-none absolute left-12 px-2.5 py-1 rounded-md bg-[#161B26] border border-white/[0.1] text-[11px] font-medium text-white whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-40 shadow-xl">
+            <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-40">
               Settings
             </span>
           </button>
-          <span className="text-[10px] font-mono text-slate-600 tabular-nums">v1.0</span>
+
+          <span className="text-[10px] font-mono text-zinc-600 tabular-nums pt-0.5">v1.0</span>
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
+        {/* Clean Obsidian Glass Top Bar */}
         <header
           data-tauri-drag-region
-          className="h-14 shrink-0 px-5 bg-[#0E1118] border-b border-white/[0.07] flex items-center justify-between gap-4"
+          className="h-14 shrink-0 px-4 sm:px-6 sky-glass-shell border-b border-white/[0.08] flex items-center justify-between gap-3 z-10"
         >
           <div data-tauri-drag-region className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="text-sm font-bold tracking-tight text-white whitespace-nowrap"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
+            <img src="/icon.png" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
+            <span className="text-sm font-bold text-white whitespace-nowrap">
               Sky Launcher
             </span>
-            <span className="text-slate-700">/</span>
+            <span className="text-zinc-600 text-xs">/</span>
+            <span className="text-xs font-medium text-zinc-300 truncate">
+              {sectionLabel}
+            </span>
+            <span className="text-zinc-600 text-xs hidden sm:inline">·</span>
             <button
               type="button"
-              onClick={() => openProfile(activeInstance.id)}
-              className="px-2.5 py-1 rounded-md bg-[#141923] hover:bg-[#1B2230] border border-white/[0.07] text-xs font-medium text-slate-200 flex items-center gap-2 truncate cursor-pointer transition-colors"
+              onClick={() => selectActiveInstance(activeInstance.id)}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer truncate"
             >
               <span className="truncate">{activeInstance.name}</span>
-              <span className="text-sky-300/90 font-mono text-[11px] shrink-0">
+              <span className="font-mono text-[11px] text-[#34D399] tabular-nums">
                 {activeInstance.mcVersion}
               </span>
             </button>
@@ -756,31 +935,22 @@ export default function App() {
                 setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
                 setAccountModalOpen(true);
               }}
-              className="h-9 pl-2 pr-3 rounded-lg bg-gradient-to-r from-[#141B26] to-[#192334] hover:from-[#192230] hover:to-[#202D42] border border-white/[0.1] flex items-center gap-2.5 transition-all cursor-pointer whitespace-nowrap"
+              className="sky-btn h-8.5 pl-2 pr-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] backdrop-blur-md border border-white/[0.1] shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
               {activeAccount ? (
                 <>
-                  <PlayerAvatar username={activeAccount.username} size={24} bust />
-                  <div className="text-left leading-tight">
-                    <div className="text-[9px] font-semibold uppercase tracking-wider text-sky-300/80">
-                      {activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}
-                    </div>
-                    <div className="text-xs font-bold text-white max-w-[115px] truncate">
-                      {activeAccount.username}
-                    </div>
-                  </div>
+                  <PlayerAvatar username={activeAccount.username} size={20} />
+                  <span className="text-xs font-semibold text-white max-w-[110px] truncate">
+                    {activeAccount.username}
+                  </span>
+                  <span className="text-[10px] text-zinc-400 hidden sm:inline">
+                    · {activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}
+                  </span>
                 </>
               ) : (
                 <>
-                  <span className="w-6 h-6 rounded bg-sky-500/15 flex items-center justify-center text-sky-300">
-                    <User className="w-3.5 h-3.5" />
-                  </span>
-                  <div className="text-left leading-tight">
-                    <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Account
-                    </div>
-                    <div className="text-xs font-bold text-white">Offline / Sign In</div>
-                  </div>
+                  <User className="w-3.5 h-3.5 text-zinc-300" />
+                  <span className="text-xs font-semibold text-white">Offline / Sign In</span>
                 </>
               )}
             </button>
@@ -791,7 +961,7 @@ export default function App() {
                   type="button"
                   aria-label="Minimize window"
                   onClick={minimizeWindow}
-                  className="w-8 h-8 rounded-lg bg-[#151922] hover:bg-white/[0.08] border border-white/[0.07] flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
@@ -799,7 +969,7 @@ export default function App() {
                   type="button"
                   aria-label="Close window"
                   onClick={closeWindow}
-                  className="w-8 h-8 rounded-lg bg-[#151922] hover:bg-red-500/80 border border-white/[0.07] flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-red-600 border border-white/[0.09] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -809,7 +979,7 @@ export default function App() {
         </header>
 
         {errorMsg && (
-          <div className="mx-5 mt-3 px-3.5 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-xl sky-glass-panel border border-red-500/35 text-xs text-red-200 flex items-center justify-between gap-3 shrink-0">
             <span className="truncate">{errorMsg}</span>
             <button
               type="button"
@@ -823,70 +993,81 @@ export default function App() {
 
         {/* Active View Content */}
         <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
-          {/* HOME VIEW */}
+          {/* HOME VIEW — Full-Width Hero Banner + Jump back in + Launcher & Client Image Showcase */}
           {section === 'home' && (
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {/* Hero Banner */}
-              <section className="relative h-[196px] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#121620] flex items-center justify-between px-7 shadow-xl shadow-black/40">
-                <img
-                  src="/hero-banner.jpg"
-                  alt="Sky Client"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#080A0F]/95 via-[#080A0F]/70 to-[#080A0F]/35" />
+            <div key="view-home" className="flex-1 overflow-y-auto p-4 sm:p-6 sky-view-enter">
+              <div className="max-w-5xl mx-auto space-y-5">
+                {/* 1. Full-Width Active Profile Hero Banner */}
+                <section className="group relative rounded-2xl border border-white/[0.11] overflow-hidden bg-[#1D2027] shadow-[0_22px_50px_-14px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] min-h-[188px] sm:min-h-[208px] flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-7">
+                  <img
+                    src="/hero-banner.jpg"
+                    alt={activeInstance.name}
+                    className="absolute inset-0 w-full h-full object-cover opacity-60 transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#0F1116]/95 via-[#0F1116]/75 to-[#0F1116]/45" />
 
-                <div className="relative z-10 max-w-md space-y-2">
-                  <div className="text-[11px] font-semibold text-sky-300 tracking-wide">
-                    Active Profile · Fabric {activeInstance.mcVersion}
-                  </div>
-                  <h1
-                    className="text-3xl font-bold tracking-tight text-white"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    {activeInstance.name}
-                  </h1>
-                  <p className="text-xs text-slate-300">
-                    {activeInstance.enabledMods.length} active packages ·{' '}
-                    {activeAccount
-                      ? `${activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}: ${activeAccount.username}`
-                      : 'Choose an offline or Microsoft account'}
-                  </p>
-                </div>
-
-                <div className="relative z-10 flex items-center gap-2.5">
-                  {launchingInstanceId === activeInstance.id && progress ? (
-                    <div className="w-72 rounded-xl bg-[#0F131C]/95 backdrop-blur border border-white/[0.12] p-3.5">
-                      <div className="flex items-center justify-between text-xs mb-2">
-                        <span className="text-slate-100 font-medium truncate pr-2">
-                          {progress.message}
-                        </span>
-                        <span className="font-mono text-sky-300 tabular-nums">
-                          {progress.percent}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-200"
-                          style={{ width: `${Math.max(5, progress.percent)}%` }}
-                        />
-                      </div>
+                  {/* Left: Profile Metadata & Title */}
+                  <div className="relative z-10 min-w-0 max-w-md space-y-1.5">
+                    <div className="text-xs font-medium text-zinc-300 tabular-nums">
+                      Active Profile · Fabric {activeInstance.mcVersion}
                     </div>
-                  ) : (
-                    <>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white truncate">
+                      {activeInstance.name}
+                    </h1>
+                    <p className="text-xs text-zinc-300/90 tabular-nums truncate">
+                      {activeInstance.enabledMods.length} active packages ·{' '}
+                      {(draftSettings.ramMb / 1024).toFixed(1)} GB RAM ·{' '}
+                      {activeAccount
+                        ? `${activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}: ${activeAccount.username}`
+                        : 'Choose an offline or Microsoft account'}
+                    </p>
+                  </div>
+
+                  {/* Right Group: Posed Player Skin + Nametag & Launch Actions */}
+                  <div className="relative z-10 flex flex-wrap sm:flex-nowrap items-center gap-4 sm:gap-5 shrink-0">
+                    <button
+                      type="button"
+                      title="Click to switch account or change skin"
+                      onClick={() => {
+                        setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
+                        setAccountModalOpen(true);
+                      }}
+                      className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/[0.09] hover:border-white/[0.18] transition-all duration-200 cursor-pointer shadow-[0_12px_28px_rgba(0,0,0,0.45)]"
+                    >
+                      <PlayerSkinModel username={activeAccount?.username || 'Steve'} />
+                    </button>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => openProfile(activeInstance.id)}
-                        className="h-11 px-4 rounded-xl bg-[#141923]/90 hover:bg-[#1C2332] border border-white/[0.14] text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                        className="sky-btn h-10 px-4 rounded-xl bg-white/[0.1] hover:bg-white/[0.17] backdrop-blur-md border border-white/[0.16] text-xs font-semibold text-white shadow-[0_8px_20px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.14)] cursor-pointer whitespace-nowrap"
                       >
                         Manage Profile
                       </button>
-                      {runningInstanceIds.includes(activeInstance.id) ? (
+
+                      {isActiveLaunching && progress ? (
+                        <div className="min-w-[210px] rounded-xl bg-[#111318]/90 backdrop-blur-md border border-white/[0.12] px-3.5 py-2 shadow-lg">
+                          <div className="flex items-center justify-between text-[11px] mb-1.5 gap-3">
+                            <span className="text-zinc-200 truncate">{progress.message}</span>
+                            <span className="font-mono font-bold text-[#34D399] tabular-nums">
+                              {progress.percent}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-white/[0.1] overflow-hidden">
+                            <div
+                              className="h-full bg-[#16B85C] transition-all"
+                              style={{ width: `${Math.max(6, progress.percent)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : isActiveRunning ? (
                         <button
                           type="button"
                           disabled
-                          className="h-11 px-7 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-sm font-bold flex items-center gap-2.5 cursor-default whitespace-nowrap"
+                          className="h-10 px-5 rounded-xl bg-[#162B22]/90 backdrop-blur-md border border-[#16B85C]/45 text-[#34D399] text-xs font-bold flex items-center gap-2 cursor-default whitespace-nowrap shadow-[0_8px_22px_rgba(22,184,92,0.2)]"
                         >
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                          <Check className="w-4 h-4" />
                           <span>Running</span>
                         </button>
                       ) : (
@@ -894,273 +1075,306 @@ export default function App() {
                           type="button"
                           disabled={launchingInstanceId !== null}
                           onClick={() => handleLaunch(activeInstance.id)}
-                          className="h-11 px-7 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-white text-sm font-bold flex items-center gap-2 shadow-[0_10px_30px_rgba(14,165,233,0.35)] transition-all cursor-pointer whitespace-nowrap"
+                          className="sky-btn sky-btn-launch h-10 px-5 rounded-xl bg-[#16B85C] hover:bg-[#1AC966] disabled:opacity-55 text-white text-xs font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap"
                         >
-                          {launchingInstanceId === activeInstance.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Play className="w-4 h-4 fill-current" />
-                          )}
-                          <span>
-                            {launchingInstanceId === activeInstance.id ? 'Launching...' : 'Launch'}
-                          </span>
+                          <Play className="w-4 h-4 fill-current" />
+                          <span>Launch</span>
                         </button>
                       )}
-                    </>
-                  )}
-                </div>
-              </section>
+                    </div>
+                  </div>
+                </section>
 
-              {/* Jump Back In — Instances Strip */}
-              <section className="space-y-3 rounded-2xl bg-[#0D1017] border border-white/[0.06] p-4">
-                <div className="flex items-center justify-between">
-                  <h2
-                    className="text-sm font-bold text-white"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    Jump back in
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setSection('instances')}
-                    className="text-xs text-sky-300 hover:text-sky-200 flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>All instances</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {/* 2. Jump back in */}
+                <section className="sky-glass-panel rounded-2xl border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-bold text-white">Jump back in</h2>
+                    <button
+                      type="button"
+                      onClick={() => setSection('instances')}
+                      className="text-xs font-medium text-zinc-300 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>All instances</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
 
-                <div className="grid grid-cols-3 gap-3">
-                  {snapshot.instances.map((inst) => {
-                    const count = (snapshot.contentByInstance[inst.id] ?? []).length;
-                    const isSelected = inst.id === activeInstance.id;
-                    const isInstLaunching = launchingInstanceId === inst.id;
-                    const isInstRunning = runningInstanceIds.includes(inst.id);
-                    return (
-                      <div
-                        key={inst.id}
-                        className={`group rounded-xl border p-3.5 flex items-center justify-between gap-3 transition-all ${
-                          isSelected
-                            ? 'bg-[#141A26] border-sky-400/35'
-                            : 'bg-[#12151E] border-white/[0.07] hover:border-white/[0.16]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => openProfile(inst.id)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {snapshot.instances.map((inst) => {
+                      const count = (snapshot.contentByInstance[inst.id] ?? []).length;
+                      const isSelected = inst.id === activeInstance.id;
+                      const isInstLaunching = launchingInstanceId === inst.id;
+                      const isInstRunning = runningInstanceIds.includes(inst.id);
+
+                      return (
+                        <div
+                          key={inst.id}
+                          className={`sky-glass-card rounded-xl border p-3.5 flex items-center justify-between gap-3 ${
+                            isSelected || isInstRunning
+                              ? 'border-white/[0.24]'
+                              : 'border-white/[0.08]'
+                          }`}
                         >
-                          <img
-                            src={inst.icon}
-                            alt={inst.name}
-                            className="w-11 h-11 rounded-lg object-cover bg-[#1B1F27] shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-white truncate">
-                              {inst.name}
-                            </div>
-                            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                              Fabric {inst.mcVersion} · {count} items
-                            </div>
-                          </div>
-                        </button>
-
-                        {isInstRunning ? (
-                          <span className="h-8 px-2.5 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            <span>Running</span>
-                          </span>
-                        ) : (
                           <button
                             type="button"
-                            disabled={launchingInstanceId !== null}
-                            aria-label={isInstLaunching ? `Launching ${inst.name}` : `Play ${inst.name}`}
-                            onClick={() => handleLaunch(inst.id)}
-                            className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-sky-500 disabled:opacity-60 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            onClick={() => selectActiveInstance(inst.id)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                           >
-                            {isInstLaunching ? (
-                              <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
-                            ) : (
-                              <Play className="w-4 h-4 fill-current" />
-                            )}
+                            <img
+                              src={inst.icon}
+                              alt={inst.name}
+                              className="w-10 h-10 rounded-lg object-cover bg-[#111318] border border-white/[0.1] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-white truncate">
+                                {inst.name}
+                              </div>
+                              <div className="text-[11px] text-zinc-400 tabular-nums truncate">
+                                Fabric {inst.mcVersion} · {count} items
+                              </div>
+                            </div>
                           </button>
-                        )}
-                      </div>
-                    );
-                  })}
 
-                  <button
-                    type="button"
-                    onClick={() => setCreateModalOpen(true)}
-                    className="rounded-xl bg-[#10131B] border border-dashed border-white/[0.14] hover:border-sky-400/40 p-3.5 flex items-center justify-center gap-2 text-xs font-medium text-slate-400 hover:text-sky-300 transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create New Profile</span>
-                  </button>
-                </div>
-              </section>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              title={`Manage ${inst.name}`}
+                              onClick={() => openProfile(inst.id)}
+                              className="sky-btn w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+                            >
+                              <SettingsIcon className="w-3.5 h-3.5" />
+                            </button>
 
-              {/* Modrinth Content Preview (Green accented strictly on Modrinth items) */}
-              <section className="space-y-3 rounded-2xl bg-[#0D1114] border border-[#1BD96A]/15 p-4">
-                <div className="flex items-center justify-between">
-                  <h2
-                    className="text-sm font-bold text-white flex items-center gap-2"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    <span className="text-[#1BD96A]">
-                      <ModrinthLogo className="w-4 h-4" />
-                    </span>
-                    <span>Modrinth Stack in {activeInstance.name}</span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => openDiscoverForProfile('mod')}
-                    className="text-xs font-semibold text-[#1BD96A] hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Browse all Modrinth mods</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  {(snapshot.contentByInstance[activeInstance.id] ?? [])
-                    .slice(0, 6)
-                    .map((item) => (
-                      <button
-                        key={item.slug}
-                        type="button"
-                        onClick={() => openProfile(activeInstance.id)}
-                        className="p-2.5 rounded-xl bg-[#12171B] border border-[#1BD96A]/25 hover:border-[#1BD96A]/55 flex items-center gap-3 text-left transition-colors cursor-pointer"
-                      >
-                        <ProjectIcon
-                          iconUrl={item.iconUrl ?? hydratedIcons[item.slug] ?? null}
-                          name={item.name}
-                          contentType={item.contentType}
-                          size={36}
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-white truncate">{item.name}</div>
-                          <div className="text-[11px] text-[#1BD96A] truncate">
-                            {item.category}
+                            {isInstRunning ? (
+                              <button
+                                type="button"
+                                disabled
+                                title={`${inst.name} is running`}
+                                className="h-8 px-2.5 rounded-lg bg-[#162B22] border border-[#16B85C]/40 text-[#34D399] text-[11px] font-bold flex items-center gap-1 cursor-default"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Running</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={launchingInstanceId !== null}
+                                title={`Play ${inst.name}`}
+                                onClick={() => handleLaunch(inst.id)}
+                                className="sky-btn w-8 h-8 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] disabled:opacity-55 text-white flex items-center justify-center cursor-pointer shadow-[0_6px_14px_rgba(22,184,92,0.32)]"
+                              >
+                                {isInstLaunching ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5 fill-current" />
+                                )}
+                              </button>
+                            )}
                           </div>
+                        </div>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(true)}
+                      className="sky-btn rounded-xl border border-dashed border-white/[0.16] hover:border-white/[0.32] bg-white/[0.02] hover:bg-white/[0.06] p-3.5 flex items-center justify-center gap-2 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer min-h-[68px]"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create New Profile</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* 3. Launcher & Client Visual Showcase (Screenshots + New Feature Highlights) */}
+                <section className="sky-glass-panel rounded-2xl border border-white/[0.08] p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-white">
+                        Launcher &amp; Client Showcase
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Screenshots and new additions built into Sky Launcher &amp; Sky Client
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1 p-1 rounded-lg bg-[#111318]/85 border border-white/[0.08]">
+                        {(
+                          [
+                            { id: 'all', label: 'All' },
+                            { id: 'launcher', label: 'Launcher' },
+                            { id: 'client', label: 'In-Game' },
+                          ] as Array<{ id: ShowcaseFilter; label: string }>
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setShowcaseFilter(tab.id)}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              showcaseFilter === tab.id
+                                ? 'bg-white/[0.12] text-white'
+                                : 'text-zinc-400 hover:text-white'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => openDiscoverForProfile('mod', activeInstance.id)}
+                        className="hidden sm:flex items-center gap-1 text-xs font-medium text-[#34D399] hover:text-[#6EE7B7] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <span>Browse Modrinth</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {filteredShowcase.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setLightboxItem(item)}
+                        className="sky-glass-card group rounded-xl border border-white/[0.08] hover:border-white/[0.18] overflow-hidden text-left flex flex-col cursor-pointer"
+                      >
+                        <div className="relative aspect-[16/9] w-full bg-[#111318] overflow-hidden">
+                          <img
+                            src={item.image}
+                            alt={item.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#111215]/75 via-transparent to-transparent" />
+                          <span className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/55 backdrop-blur-md border border-white/[0.12] flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+
+                        <div className="p-3.5 space-y-1 flex-1 flex flex-col justify-between">
+                          <div>
+                            <div className="text-[11px] font-medium text-[#34D399]">
+                              {item.kicker}
+                            </div>
+                            <div className="text-xs font-bold text-white mt-0.5 truncate">
+                              {item.title}
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
+                            {item.caption}
+                          </p>
                         </div>
                       </button>
                     ))}
-                </div>
-              </section>
+                  </div>
+                </section>
+              </div>
             </div>
           )}
 
           {/* INSTANCES SECTION */}
           {section === 'instances' && (
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
-                <div>
-                  <h2
-                    className="text-base font-bold text-white"
-                    style={{ fontFamily: 'var(--font-display)' }}
+            <div key="view-instances" className="flex-1 overflow-y-auto p-4 sm:p-5 sky-view-enter">
+              <div className="max-w-5xl mx-auto space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+                  <div>
+                    <h2 className="text-base font-bold text-white">Profiles</h2>
+                    <p className="text-xs text-zinc-400">
+                      Click any profile to manage Mods, Resource Packs, and Shaders
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCreateModalOpen(true)}
+                    className="sky-btn h-9 px-4 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#111215] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
                   >
-                    Instances
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Click any profile to add Mods, Resource Packs, and Shaders from Modrinth
-                  </p>
+                    <Plus className="w-4 h-4" />
+                    <span>Create New Profile</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setCreateModalOpen(true)}
-                  className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-lg shadow-sky-500/20"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Create New Profile</span>
-                </button>
-              </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {snapshot.instances.map((inst) => {
+                    const list = snapshot.contentByInstance[inst.id] ?? [];
+                    const modsCount = list.filter((i) => i.contentType === 'mod').length;
+                    const packsCount = list.filter((i) => i.contentType === 'resourcepack').length;
+                    const shadersCount = list.filter((i) => i.contentType === 'shader').length;
+                    const isActive = inst.id === activeInstance.id;
+                    const isInstLaunching = launchingInstanceId === inst.id;
+                    const isInstRunning = runningInstanceIds.includes(inst.id);
 
-              <div className="grid grid-cols-2 gap-3.5">
-                {snapshot.instances.map((inst) => {
-                  const list = snapshot.contentByInstance[inst.id] ?? [];
-                  const modsCount = list.filter((i) => i.contentType === 'mod').length;
-                  const packsCount = list.filter((i) => i.contentType === 'resourcepack').length;
-                  const shadersCount = list.filter((i) => i.contentType === 'shader').length;
-                  const isActive = inst.id === activeInstance.id;
-
-                  return (
-                    <div
-                      key={inst.id}
-                      className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all ${
-                        isActive
-                          ? 'bg-[#131925] border-sky-400/45 shadow-lg shadow-sky-500/5'
-                          : 'bg-[#11141C] border-white/[0.08] hover:border-white/[0.18]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => openProfile(inst.id)}
-                          className="flex items-center gap-3.5 text-left flex-1 min-w-0 cursor-pointer"
-                        >
-                          <img
-                            src={inst.icon}
-                            alt={inst.name}
-                            className="w-14 h-14 rounded-xl object-cover bg-[#1B1F27] border border-white/[0.08] shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-white truncate">
-                                {inst.name}
-                              </span>
-                            </div>
-                            <div className="text-xs text-sky-300/90 mt-0.5 tabular-nums font-medium">
-                              Fabric · Minecraft {inst.mcVersion}
-                            </div>
-                            <div className="text-[11px] text-slate-400 mt-1 tabular-nums">
-                              {modsCount} mods · {packsCount} resource packs · {shadersCount} shaders
-                            </div>
-                          </div>
-                        </button>
-
-                        {!inst.pinned && (
+                    return (
+                      <div
+                        key={inst.id}
+                        className={`sky-glass-card rounded-2xl border p-4 flex flex-col justify-between gap-4 ${
+                          isActive
+                            ? 'border-white/[0.24]'
+                            : 'border-white/[0.08]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
                           <button
                             type="button"
-                            aria-label={`Delete ${inst.name}`}
-                            onClick={() => handleDeleteInstance(inst.id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-white/[0.05] cursor-pointer"
+                            onClick={() => openProfile(inst.id)}
+                            className="flex items-center gap-3.5 text-left flex-1 min-w-0 cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <img
+                              src={inst.icon}
+                              alt={inst.name}
+                              className="w-12 h-12 rounded-xl object-cover bg-[#111318] border border-white/[0.08] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <span className="text-sm font-bold text-white truncate block">
+                                {inst.name}
+                              </span>
+                              <div className="text-xs text-zinc-300 mt-0.5 tabular-nums font-medium">
+                                Fabric · Minecraft {inst.mcVersion}
+                              </div>
+                              <div className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+                                {modsCount} mods · {packsCount} packs · {shadersCount} shaders
+                              </div>
+                            </div>
                           </button>
-                        )}
-                      </div>
 
-                      <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]">
-                        <button
-                          type="button"
-                          onClick={() => openProfile(inst.id)}
-                          className="flex-1 h-8 rounded-lg bg-[#1A202C] hover:bg-[#232B3A] text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
-                        >
-                          Open Profile
-                        </button>
-                        {(() => {
-                          const isInstLaunching = launchingInstanceId === inst.id;
-                          const isInstRunning = runningInstanceIds.includes(inst.id);
-                          if (isInstRunning) {
-                            return (
-                              <button
-                                type="button"
-                                disabled
-                                className="h-8 px-4 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-xs font-bold flex items-center gap-2 cursor-default whitespace-nowrap"
-                              >
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                                <span>Running</span>
-                              </button>
-                            );
-                          }
-                          return (
+                          {!inst.pinned && (
+                            <button
+                              type="button"
+                              aria-label={`Delete ${inst.name}`}
+                              onClick={() => handleDeleteInstance(inst.id)}
+                              className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-white/[0.06] cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-3 border-t border-white/[0.07]">
+                          <button
+                            type="button"
+                            onClick={() => openProfile(inst.id)}
+                            className="sky-btn flex-1 h-8.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-semibold text-zinc-200 cursor-pointer"
+                          >
+                            Open Profile
+                          </button>
+                          {isInstRunning ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="h-8.5 px-4 rounded-lg bg-[#162B22] border border-[#16B85C]/40 text-[#34D399] text-xs font-bold flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Running</span>
+                            </button>
+                          ) : (
                             <button
                               type="button"
                               disabled={launchingInstanceId !== null}
                               onClick={() => handleLaunch(inst.id)}
-                              className="h-8 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              className="sky-btn sky-btn-launch h-8.5 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               {isInstLaunching ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1169,692 +1383,706 @@ export default function App() {
                               )}
                               <span>{isInstLaunching ? 'Launching...' : 'Play'}</span>
                             </button>
-                          );
-                        })()}
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
 
           {/* INSTANCE PROFILE DETAIL VIEW */}
           {section === 'instance-detail' && (
-            <div className="flex-1 flex flex-col min-h-0 p-5">
-              <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/[0.07] shrink-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setSection('instances')}
-                    className="w-8 h-8 rounded-lg bg-[#141822] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                  </button>
-                  <img
-                    src={viewedInstance.icon}
-                    alt={viewedInstance.name}
-                    className="w-11 h-11 rounded-xl object-cover bg-[#1B1F27] border border-white/[0.08] shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h2
-                      className="text-lg font-bold text-white truncate"
-                      style={{ fontFamily: 'var(--font-display)' }}
+            <div className="sky-view-enter flex-1 flex flex-col min-h-0 p-4 sm:p-5">
+              <div className="max-w-5xl w-full mx-auto flex-1 flex flex-col min-h-0">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/[0.08] shrink-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setSection('instances')}
+                      className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer shrink-0"
                     >
-                      {viewedInstance.name}
-                    </h2>
-                    <div className="text-xs text-sky-300/90 tabular-nums font-medium">
-                      Fabric Loader · Minecraft {viewedInstance.mcVersion}
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
+                    <img
+                      src={viewedInstance.icon}
+                      alt={viewedInstance.name}
+                      className="w-11 h-11 rounded-lg object-cover bg-[#111318] border border-white/[0.1] shrink-0 shadow-md"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold text-white truncate">
+                        {viewedInstance.name}
+                      </h2>
+                      <div className="text-xs text-zinc-400 tabular-nums font-medium">
+                        Fabric Loader · Minecraft {viewedInstance.mcVersion}
+                      </div>
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        invokeCommand('open_instance_folder', { instanceId: viewedInstance.id }).catch(
+                          () => {},
+                        )
+                      }
+                      className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Folder</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={modSyncing}
+                      onClick={() => handleSyncInstance(viewedInstance.id)}
+                      className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-semibold text-[#34D399] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${modSyncing ? 'animate-spin' : ''}`} />
+                      <span>{modSyncing ? 'Syncing...' : 'Sync Modrinth'}</span>
+                    </button>
+
+                    {runningInstanceIds.includes(viewedInstance.id) ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="h-9 px-4 rounded-lg bg-[#162B22] border border-[#16B85C]/40 text-xs font-bold text-[#34D399] flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Running</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={launchingInstanceId !== null}
+                        onClick={() => handleLaunch(viewedInstance.id)}
+                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        {launchingInstanceId === viewedInstance.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                        )}
+                        <span>
+                          {launchingInstanceId === viewedInstance.id ? 'Launching...' : 'Play'}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      invokeCommand('open_instance_folder', { instanceId: viewedInstance.id }).catch(
-                        () => {},
-                      )
-                    }
-                    className="h-9 px-3 rounded-lg bg-[#141822] hover:bg-[#1C2230] border border-white/[0.08] text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                    <span>Folder</span>
-                  </button>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-black/30 border border-white/[0.08] backdrop-blur-sm">
+                    {(
+                      [
+                        { id: 'mod', label: 'Mods' },
+                        { id: 'resourcepack', label: 'Resource Packs' },
+                        { id: 'shader', label: 'Shaders' },
+                      ] as Array<{ id: ContentType; label: string }>
+                    ).map((sub) => {
+                      const count = viewedContent.filter((i) => i.contentType === sub.id).length;
+                      const active = profileContentTab === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => setProfileContentTab(sub.id)}
+                          className={`sky-btn px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
+                            active
+                              ? 'bg-white/[0.12] text-white shadow-sm'
+                              : 'text-zinc-400 hover:text-zinc-200'
+                          }`}
+                        >
+                          {sub.label} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
 
                   <button
                     type="button"
-                    disabled={modSyncing}
-                    onClick={() => handleSyncInstance(viewedInstance.id)}
-                    className="h-9 px-3 rounded-lg bg-[#121916] hover:bg-[#1BD96A]/15 border border-[#1BD96A]/35 text-xs font-semibold text-[#1BD96A] flex items-center gap-1.5 cursor-pointer transition-colors"
+                    onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
+                    className="sky-btn sky-btn-launch h-8 px-3.5 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${modSyncing ? 'animate-spin' : ''}`} />
-                    <span>{modSyncing ? 'Syncing...' : 'Sync Modrinth'}</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>
+                      Add{' '}
+                      {profileContentTab === 'mod'
+                        ? 'Mods'
+                        : profileContentTab === 'resourcepack'
+                        ? 'Resource Packs'
+                        : 'Shaders'}{' '}
+                      from Modrinth
+                    </span>
                   </button>
-
-                  {runningInstanceIds.includes(viewedInstance.id) ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="h-9 px-4 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-xs font-bold text-emerald-300 flex items-center gap-2 cursor-default whitespace-nowrap"
-                    >
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>Running</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={launchingInstanceId !== null}
-                      onClick={() => handleLaunch(viewedInstance.id)}
-                      className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 disabled:opacity-60 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
-                    >
-                      {launchingInstanceId === viewedInstance.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                      )}
-                      <span>
-                        {launchingInstanceId === viewedInstance.id ? 'Launching...' : 'Play'}
-                      </span>
-                    </button>
-                  )}
                 </div>
-              </div>
 
-              <div className="mt-4 flex items-center justify-between gap-4 shrink-0">
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#12151E] border border-white/[0.07]">
-                  {(
-                    [
-                      { id: 'mod', label: 'Mods' },
-                      { id: 'resourcepack', label: 'Resource Packs' },
-                      { id: 'shader', label: 'Shaders' },
-                    ] as Array<{ id: ContentType; label: string }>
-                  ).map((sub) => {
-                    const count = viewedContent.filter((i) => i.contentType === sub.id).length;
-                    const active = profileContentTab === sub.id;
-                    return (
+                {/* Modrinth Content List for Profile */}
+                <div className="flex-1 overflow-y-auto mt-4 pr-1 space-y-2">
+                  {filteredProfileItems.length === 0 ? (
+                    <div className="sky-glass-panel rounded-xl p-8 text-center space-y-3">
+                      <div className="w-10 h-10 rounded-lg bg-[#162B22] text-[#34D399] flex items-center justify-center mx-auto">
+                        <ModrinthLogo className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-white">
+                          No{' '}
+                          {profileContentTab === 'mod'
+                            ? 'mods'
+                            : profileContentTab === 'resourcepack'
+                            ? 'resource packs'
+                            : 'shader packs'}{' '}
+                          installed yet
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          Browse Modrinth to install directly into {viewedInstance.name}.
+                        </p>
+                      </div>
                       <button
-                        key={sub.id}
                         type="button"
-                        onClick={() => setProfileContentTab(sub.id)}
-                        className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                          active
-                            ? 'bg-white/[0.11] text-white'
-                            : 'text-slate-400 hover:text-slate-200'
+                        onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
+                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>Browse Modrinth</span>
+                      </button>
+                    </div>
+                  ) : (
+                    filteredProfileItems.map((item) => (
+                      <div
+                        key={item.slug}
+                        className={`sky-glass-card px-3.5 py-3 rounded-xl flex items-center justify-between gap-4 ${
+                          item.enabled ? '' : 'opacity-65'
                         }`}
                       >
-                        {sub.label} ({count})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openDiscoverForProfile(profileContentTab)}
-                  className="h-8 px-3.5 rounded-lg bg-[#1BD96A] hover:bg-[#16C15D] text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>
-                    Add{' '}
-                    {profileContentTab === 'mod'
-                      ? 'Mods'
-                      : profileContentTab === 'resourcepack'
-                      ? 'Resource Packs'
-                      : 'Shaders'}{' '}
-                    from Modrinth
-                  </span>
-                </button>
-              </div>
-
-              {/* Modrinth Content List for Profile */}
-              <div className="flex-1 overflow-y-auto mt-4 pr-1 space-y-2">
-                {filteredProfileItems.length === 0 ? (
-                  <div className="rounded-xl bg-[#101518] border border-[#1BD96A]/25 p-8 text-center space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#1BD96A]/15 text-[#1BD96A] flex items-center justify-center mx-auto">
-                      <ModrinthLogo className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-white">
-                        No{' '}
-                        {profileContentTab === 'mod'
-                          ? 'mods'
-                          : profileContentTab === 'resourcepack'
-                          ? 'resource packs'
-                          : 'shader packs'}{' '}
-                        installed yet
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Browse Modrinth to install directly into {viewedInstance.name}.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openDiscoverForProfile(profileContentTab)}
-                      className="h-9 px-4 rounded-lg bg-[#1BD96A] hover:bg-[#16C15D] text-black text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Compass className="w-3.5 h-3.5" />
-                      <span>Browse Modrinth</span>
-                    </button>
-                  </div>
-                ) : (
-                  filteredProfileItems.map((item) => (
-                    <div
-                      key={item.slug}
-                      className={`px-3.5 py-3 rounded-xl bg-[#111619] border flex items-center justify-between gap-4 transition-colors ${
-                        item.enabled
-                          ? 'border-[#1BD96A]/35 hover:border-[#1BD96A]/65'
-                          : 'border-white/[0.07] opacity-75'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <ProjectIcon
-                          iconUrl={item.iconUrl}
-                          name={item.name}
-                          contentType={item.contentType}
-                          size={40}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className="font-bold text-white truncate">{item.name}</span>
-                            <span className="text-slate-600">·</span>
-                            <span className="text-slate-400">{item.category}</span>
-                            {item.installedVersion && (
-                              <>
-                                <span className="text-slate-600">·</span>
-                                <span className="font-mono text-[11px] text-[#1BD96A] tabular-nums">
-                                  {item.installedVersion}
-                                </span>
-                              </>
-                            )}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <ProjectIcon
+                            iconUrl={item.iconUrl}
+                            name={item.name}
+                            contentType={item.contentType}
+                            size={40}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="font-bold text-white truncate">{item.name}</span>
+                              <span className="text-zinc-600">·</span>
+                              <span className="text-zinc-400">{item.category}</span>
+                              {item.installedVersion && (
+                                <>
+                                  <span className="text-zinc-600 hidden sm:inline">·</span>
+                                  <span className="font-mono text-[11px] text-[#34D399] tabular-nums hidden sm:inline">
+                                    {item.installedVersion}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                              {item.summary}
+                            </p>
                           </div>
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {item.summary}
-                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <a
+                            href={item.modrinthUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Open on Modrinth"
+                            className="text-zinc-500 hover:text-[#34D399] transition-colors"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+
+                          {item.pinned ? (
+                            <span className="text-[11px] font-bold text-[#34D399] whitespace-nowrap">
+                              Core
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={item.enabled}
+                                onClick={() =>
+                                  handleToggleContent(viewedInstance.id, item.slug, !item.enabled)
+                                }
+                                className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer ${
+                                  item.enabled ? 'bg-[#16B85C]' : 'bg-white/[0.12]'
+                                }`}
+                              >
+                                <span
+                                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
+                                    item.enabled ? 'translate-x-4' : 'translate-x-0'
+                                  }`}
+                                />
+                              </button>
+
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item.name}`}
+                                onClick={() => handleRemoveContent(viewedInstance.id, item.slug)}
+                                className="p-1 text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-3 shrink-0">
-                        <a
-                          href={item.modrinthUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          title="Open on Modrinth"
-                          className="text-slate-500 hover:text-[#1BD96A] transition-colors"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-
-                        {item.pinned ? (
-                          <span className="text-[11px] font-bold text-[#1BD96A] whitespace-nowrap">
-                            Core
-                          </span>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={item.enabled}
-                              onClick={() =>
-                                handleToggleContent(viewedInstance.id, item.slug, !item.enabled)
-                              }
-                              className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer ${
-                                item.enabled ? 'bg-[#1BD96A]' : 'bg-white/[0.12]'
-                              }`}
-                            >
-                              <span
-                                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
-                                  item.enabled
-                                    ? 'translate-x-4 bg-black'
-                                    : 'translate-x-0 bg-white'
-                                }`}
-                              />
-                            </button>
-
-                            <button
-                              type="button"
-                              aria-label={`Remove ${item.name}`}
-                              onClick={() => handleRemoveContent(viewedInstance.id, item.slug)}
-                              className="p-1 text-slate-500 hover:text-red-400 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {/* DISCOVER MODRINTH SECTION WITH INFINITE SCROLL */}
           {section === 'discover' && (
-            <div className="flex-1 flex flex-col min-h-0 p-5">
-              <div className="flex items-center justify-between gap-4 pb-3 border-b border-white/[0.07] shrink-0">
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-[#1BD96A]/15 border border-[#1BD96A]/35 flex items-center justify-center text-[#1BD96A]">
-                    <ModrinthLogo className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <h2
-                      className="text-base font-bold text-white flex items-center gap-2"
-                      style={{ fontFamily: 'var(--font-display)' }}
-                    >
-                      <span>Discover Modrinth</span>
-                      {totalHits > 0 && (
-                        <span className="text-[11px] font-mono font-normal text-[#1BD96A] tabular-nums">
-                          {searchResults.length.toLocaleString()} / {totalHits.toLocaleString()}
-                        </span>
-                      )}
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Installing into{' '}
-                      <span className="text-white font-semibold">{viewedInstance.name}</span> (
-                      {viewedInstance.mcVersion}) · Scroll to load more
-                    </p>
+            <div className="sky-view-enter flex-1 flex flex-col min-h-0 p-4 sm:p-5">
+              <div className="max-w-5xl w-full mx-auto flex-1 flex flex-col min-h-0">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-white/[0.08] shrink-0">
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-lg bg-[#162B22] border border-[#16B85C]/30 flex items-center justify-center text-[#34D399] shadow-sm">
+                      <ModrinthLogo className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-base font-bold text-white flex items-center gap-2">
+                        <span>Discover Modrinth</span>
+                        {totalHits > 0 && (
+                          <span className="text-[11px] font-mono font-normal text-[#34D399] tabular-nums">
+                            {searchResults.length.toLocaleString()} / {totalHits.toLocaleString()}
+                          </span>
+                        )}
+                      </h2>
+                      <p className="text-xs text-zinc-400">
+                        Installing into{' '}
+                        <span className="text-white font-semibold">{viewedInstance.name}</span> (
+                        {viewedInstance.mcVersion}) · Scroll to load more
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setFilterByInstanceVersion((v) => !v)}
-                    className={`h-8 px-3 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      filterByInstanceVersion
-                        ? 'bg-[#1BD96A]/15 border-[#1BD96A]/45 text-[#1BD96A]'
-                        : 'bg-[#13161C] border-white/[0.1] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {filterByInstanceVersion
-                      ? `Version: ${viewedInstance.mcVersion}`
-                      : 'Version: All'}
-                  </button>
-
-                  <select
-                    value={viewedInstance.id}
-                    onChange={(e) => setSelectedInstanceId(e.target.value)}
-                    className="h-8 px-2.5 rounded-lg bg-[#13161C] border border-white/[0.1] text-xs font-medium text-white focus:outline-none focus:border-[#1BD96A]"
-                  >
-                    {snapshot.instances.map((inst) => (
-                      <option key={inst.id} value={inst.id}>
-                        {inst.name} ({inst.mcVersion})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="mt-3.5 flex items-center gap-3 shrink-0">
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#12161B] border border-white/[0.07]">
-                  {(
-                    [
-                      { id: 'mod', label: 'Mods' },
-                      { id: 'resourcepack', label: 'Resource Packs' },
-                      { id: 'shader', label: 'Shaders' },
-                    ] as Array<{ id: ContentType; label: string }>
-                  ).map((t) => (
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
-                      key={t.id}
                       type="button"
-                      onClick={() => setDiscoverType(t.id)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        discoverType === t.id
-                          ? 'bg-[#1BD96A] text-black'
-                          : 'text-slate-400 hover:text-white'
+                      onClick={() => setFilterByInstanceVersion((v) => !v)}
+                      className={`sky-btn h-8 px-3 rounded-lg border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                        filterByInstanceVersion
+                          ? 'bg-[#162B22] border-[#16B85C]/45 text-[#34D399]'
+                          : 'bg-white/[0.06] border-white/[0.09] text-zinc-300 hover:text-white'
                       }`}
                     >
-                      {t.label}
+                      {filterByInstanceVersion
+                        ? `Version: ${viewedInstance.mcVersion}`
+                        : 'Version: All'}
                     </button>
-                  ))}
+
+                    <select
+                      value={viewedInstance.id}
+                      onChange={(e) => setSelectedInstanceId(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg bg-[#111318] border border-white/[0.1] text-xs font-medium text-white focus:outline-none focus:border-white/[0.25]"
+                    >
+                      {snapshot.instances.map((inst) => (
+                        <option key={inst.id} value={inst.id}>
+                          {inst.name} ({inst.mcVersion})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                <form onSubmit={handleSearchModrinth} className="flex-1 flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={`Search all Modrinth ${discoverType === 'resourcepack' ? 'resource packs' : discoverType === 'shader' ? 'shaders' : 'Fabric mods'}...`}
-                      className="w-full h-9 pl-8 pr-3 rounded-lg bg-[#12161B] border border-white/[0.08] text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#1BD96A]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={searchingMods}
-                    className="h-9 px-4 rounded-lg bg-[#1BD96A] hover:bg-[#16C15D] text-black text-xs font-bold cursor-pointer whitespace-nowrap"
-                  >
-                    {searchingMods ? 'Searching...' : 'Search'}
-                  </button>
-                </form>
-              </div>
-
-              {/* Infinite Scrollable Results Grid */}
-              <div ref={discoverScrollRef} className="flex-1 overflow-y-auto mt-3.5 pr-1">
-                {searchingMods && searchResults.length === 0 ? (
-                  <div className="h-52 flex items-center justify-center text-xs text-slate-400 gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#1BD96A]" />
-                    <span>Loading Modrinth catalog...</span>
-                  </div>
-                ) : searchResults.length === 0 ? (
-                  <div className="h-52 flex flex-col items-center justify-center gap-3 text-xs text-slate-400">
-                    <span>
-                      No exact {viewedInstance.mcVersion} Modrinth listings matched.
-                    </span>
-                    {filterByInstanceVersion && (
+                <div className="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-black/30 border border-white/[0.08] backdrop-blur-sm">
+                    {(
+                      [
+                        { id: 'mod', label: 'Mods' },
+                        { id: 'resourcepack', label: 'Resource Packs' },
+                        { id: 'shader', label: 'Shaders' },
+                      ] as Array<{ id: ContentType; label: string }>
+                    ).map((t) => (
                       <button
+                        key={t.id}
                         type="button"
-                        onClick={() => setFilterByInstanceVersion(false)}
-                        className="h-8 px-3.5 rounded-lg bg-[#1BD96A] hover:bg-[#16C15D] text-black font-bold cursor-pointer"
+                        onClick={() => setDiscoverType(t.id)}
+                        className={`sky-btn flex-1 sm:flex-none px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                          discoverType === t.id
+                            ? 'bg-white/[0.12] text-white shadow-sm'
+                            : 'text-zinc-400 hover:text-white'
+                        }`}
                       >
-                        Show All Minecraft Versions
+                        {t.label}
                       </button>
-                    )}
+                    ))}
                   </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      {searchResults.map((hit) => {
-                        const alreadyInstalled = viewedContent.some((m) => m.slug === hit.slug);
-                        return (
-                          <div
-                            key={hit.slug}
-                            className="p-3.5 rounded-xl bg-[#101518] border border-[#1BD96A]/25 hover:border-[#1BD96A]/60 flex items-start justify-between gap-3 transition-colors"
-                          >
-                            <div className="flex items-start gap-3 min-w-0">
-                              <ProjectIcon
-                                iconUrl={hit.iconUrl}
-                                name={hit.title}
-                                contentType={hit.projectType}
-                                size={44}
-                              />
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-white truncate">
-                                  {hit.title}
-                                </div>
-                                <div className="text-[11px] text-[#1BD96A] tabular-nums mt-0.5">
-                                  by {hit.author} · {formatDownloads(hit.downloads)} downloads
-                                </div>
-                                <p className="text-[11px] text-slate-400 line-clamp-2 mt-1">
-                                  {hit.description}
-                                </p>
-                              </div>
-                            </div>
 
-                            <button
-                              type="button"
-                              disabled={alreadyInstalled || installingSlug === hit.slug}
-                              onClick={() => handleInstallContent(hit)}
-                              className="h-8 px-3 rounded-lg bg-[#1BD96A] hover:bg-[#16C15D] disabled:bg-white/[0.06] disabled:text-[#1BD96A] text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                            >
-                              {installingSlug === hit.slug ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : alreadyInstalled ? (
-                                <Check className="w-3.5 h-3.5" />
-                              ) : (
-                                <Download className="w-3.5 h-3.5" />
-                              )}
-                              <span>{alreadyInstalled ? 'Installed' : 'Install'}</span>
-                            </button>
-                          </div>
-                        );
-                      })}
+                  <form onSubmit={handleSearchModrinth} className="flex-1 flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={`Search Modrinth ${discoverType === 'resourcepack' ? 'resource packs' : discoverType === 'shader' ? 'shaders' : 'Fabric mods'}...`}
+                        className="w-full h-9 pl-8 pr-3 rounded-lg bg-black/35 border border-white/[0.09] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
+                      />
                     </div>
+                    <button
+                      type="submit"
+                      disabled={searchingMods}
+                      className="sky-btn h-9 px-4 rounded-lg bg-[#F4F4F5] hover:bg-white text-[#111215] text-xs font-bold cursor-pointer whitespace-nowrap shadow-sm"
+                    >
+                      {searchingMods ? 'Searching...' : 'Search'}
+                    </button>
+                  </form>
+                </div>
 
-                    {/* Infinite Scroll Sentinel */}
-                    <div ref={sentinelRef} className="py-5 flex items-center justify-center">
-                      {loadingMore ? (
-                        <div className="flex items-center gap-2 text-xs text-[#1BD96A]">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Loading more from Modrinth...</span>
-                        </div>
-                      ) : hasMoreResults ? (
+                {/* Infinite Scrollable Results Grid */}
+                <div ref={discoverScrollRef} className="flex-1 overflow-y-auto mt-3.5 pr-1">
+                  {searchingMods && searchResults.length === 0 ? (
+                    <div className="h-52 flex items-center justify-center text-xs text-zinc-400 gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#34D399]" />
+                      <span>Loading Modrinth catalog...</span>
+                    </div>
+                  ) : searchResults.length === 0 ? (
+                    <div className="h-52 flex flex-col items-center justify-center gap-3 text-xs text-zinc-400">
+                      <span>
+                        No exact {viewedInstance.mcVersion} Modrinth listings matched.
+                      </span>
+                      {filterByInstanceVersion && (
                         <button
                           type="button"
-                          onClick={() => fetchDiscoverPage(searchResults.length, true)}
-                          className="h-8 px-4 rounded-lg bg-[#101518] border border-[#1BD96A]/35 text-xs font-semibold text-[#1BD96A] hover:bg-[#1BD96A]/10 cursor-pointer"
+                          onClick={() => setFilterByInstanceVersion(false)}
+                          className="sky-btn h-8 px-3.5 rounded-lg bg-[#F4F4F5] hover:bg-white text-[#111215] font-bold cursor-pointer"
                         >
-                          Load more ({(totalHits - searchResults.length).toLocaleString()} remaining)
+                          Show All Minecraft Versions
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-500">
-                          All {searchResults.length.toLocaleString()} Modrinth listings loaded
-                        </span>
                       )}
                     </div>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {searchResults.map((hit) => {
+                          const alreadyInstalled = viewedContent.some((m) => m.slug === hit.slug);
+                          return (
+                            <div
+                              key={hit.slug}
+                              className="sky-glass-card p-3.5 rounded-xl flex items-start justify-between gap-3"
+                            >
+                              <div className="flex items-start gap-3 min-w-0">
+                                <ProjectIcon
+                                  iconUrl={hit.iconUrl}
+                                  name={hit.title}
+                                  contentType={hit.projectType}
+                                  size={44}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-white truncate">
+                                    {hit.title}
+                                  </div>
+                                  <div className="text-[11px] text-[#34D399] tabular-nums mt-0.5">
+                                    by {hit.author} · {formatDownloads(hit.downloads)} downloads
+                                  </div>
+                                  <p className="text-[11px] text-zinc-400 line-clamp-2 mt-1">
+                                    {hit.description}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={alreadyInstalled || installingSlug === hit.slug}
+                                onClick={() => handleInstallContent(hit)}
+                                className="sky-btn sky-btn-launch h-8 px-3 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] disabled:bg-white/[0.06] disabled:text-[#34D399] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                              >
+                                {installingSlug === hit.slug ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : alreadyInstalled ? (
+                                  <Check className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Download className="w-3.5 h-3.5" />
+                                )}
+                                <span>{alreadyInstalled ? 'Installed' : 'Install'}</span>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Infinite Scroll Sentinel */}
+                      <div ref={sentinelRef} className="py-5 flex items-center justify-center">
+                        {loadingMore ? (
+                          <div className="flex items-center gap-2 text-xs text-[#34D399]">
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Loading more from Modrinth...</span>
+                          </div>
+                        ) : hasMoreResults ? (
+                          <button
+                            type="button"
+                            onClick={() => fetchDiscoverPage(searchResults.length, true)}
+                            className="sky-btn h-8 px-4 rounded-lg bg-white/[0.06] border border-white/[0.1] text-xs font-semibold text-[#34D399] hover:bg-white/[0.12] cursor-pointer"
+                          >
+                            Load more ({(totalHits - searchResults.length).toLocaleString()} remaining)
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-zinc-500">
+                            All {searchResults.length.toLocaleString()} Modrinth listings loaded
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {/* SETTINGS VIEW */}
           {section === 'settings' && (
-            <div className="flex-1 flex flex-col min-h-0 p-5">
-              <div className="flex items-center justify-between pb-3 border-b border-white/[0.07] shrink-0">
-                <div>
-                  <h2
-                    className="text-base font-bold text-white"
-                    style={{ fontFamily: 'var(--font-display)' }}
+            <div className="sky-view-enter flex-1 overflow-y-auto p-4 sm:p-5">
+              <div className="max-w-3xl mx-auto space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+                  <div>
+                    <h2 className="text-base font-bold text-white">Launcher Settings</h2>
+                    <p className="text-xs text-zinc-400">
+                      JVM memory allocation, Java 21 runtime, and window defaults
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => applySettings(draftSettings, true)}
+                    className="sky-btn h-8 px-4 rounded-lg bg-[#F4F4F5] hover:bg-white text-xs font-bold text-[#111215] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
                   >
-                    Launcher Settings
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    JVM memory allocation, Java 21 runtime, and window defaults
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => applySettings(draftSettings, true)}
-                  className="h-8 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {savedNotice ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <SettingsIcon className="w-3.5 h-3.5" />
-                  )}
-                  <span>{savedNotice ? 'Saved' : 'Save Changes'}</span>
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto mt-4 pr-1 space-y-3.5 text-xs">
-                <div className="rounded-xl bg-[#11151E] border border-white/[0.07] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-white">Memory Allocation (RAM)</span>
-                    <span className="font-mono text-sky-300 tabular-nums">
-                      {(draftSettings.ramMb / 1024).toFixed(1)} GB ({draftSettings.ramMb} MB)
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={2048}
-                    max={16384}
-                    step={512}
-                    value={draftSettings.ramMb}
-                    onChange={(e) =>
-                      setDraftSettings({ ...draftSettings, ramMb: Number(e.target.value) })
-                    }
-                    className="w-full accent-sky-500 cursor-pointer"
-                  />
-                  <div className="flex items-center gap-2">
-                    {[2048, 4096, 6144, 8192].map((mb) => (
-                      <button
-                        key={mb}
-                        type="button"
-                        onClick={() => setDraftSettings({ ...draftSettings, ramMb: mb })}
-                        className={`px-2.5 py-1 rounded text-[11px] font-mono tabular-nums cursor-pointer transition-colors ${
-                          draftSettings.ramMb === mb
-                            ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
-                            : 'bg-[#0C0E14] text-slate-400 hover:text-slate-200 border border-white/[0.07]'
-                        }`}
-                      >
-                        {mb / 1024} GB
-                      </button>
-                    ))}
-                  </div>
+                    {savedNotice ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <SettingsIcon className="w-3.5 h-3.5" />
+                    )}
+                    <span>{savedNotice ? 'Saved' : 'Save Changes'}</span>
+                  </button>
                 </div>
 
-                <div className="rounded-xl bg-[#11151E] border border-white/[0.07] p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="font-semibold text-white">Java 21 Executable</label>
-                    <span className="text-[11px] text-slate-400">
-                      {snapshot.detectedJava
-                        ? `Detected: ${snapshot.detectedJava}`
-                        : 'Auto-downloads Adoptium JRE 21 if missing'}
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    value={draftSettings.javaPath}
-                    onChange={(e) =>
-                      setDraftSettings({ ...draftSettings, javaPath: e.target.value })
-                    }
-                    placeholder="Leave empty for automatic Java 21 detection"
-                    className="w-full h-9 px-3 rounded-lg bg-[#0B0E14] border border-white/[0.08] font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
-                  />
-                </div>
-
-                <div className="rounded-xl bg-[#11151E] border border-white/[0.07] p-4 space-y-2.5">
-                  <span className="font-semibold text-white block">Game Window Resolution</span>
-                  <div className="flex items-center gap-2">
+                <div className="space-y-3.5 text-xs">
+                  <div className="sky-glass-panel rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">Memory Allocation (RAM)</span>
+                      <span className="font-mono text-zinc-200 tabular-nums">
+                        {(draftSettings.ramMb / 1024).toFixed(1)} GB ({draftSettings.ramMb} MB)
+                      </span>
+                    </div>
                     <input
-                      type="number"
-                      min={854}
-                      value={draftSettings.width}
+                      type="range"
+                      min={2048}
+                      max={16384}
+                      step={512}
+                      value={draftSettings.ramMb}
                       onChange={(e) =>
-                        setDraftSettings({
-                          ...draftSettings,
-                          width: Math.max(854, Number(e.target.value) || 1280),
-                        })
+                        setDraftSettings({ ...draftSettings, ramMb: Number(e.target.value) })
                       }
-                      className="w-24 h-9 px-3 rounded-lg bg-[#0B0E14] border border-white/[0.08] font-mono text-slate-100 tabular-nums"
+                      className="w-full accent-[#F4F4F5] cursor-pointer"
                     />
-                    <span className="text-slate-500">×</span>
-                    <input
-                      type="number"
-                      min={480}
-                      value={draftSettings.height}
-                      onChange={(e) =>
-                        setDraftSettings({
-                          ...draftSettings,
-                          height: Math.max(480, Number(e.target.value) || 720),
-                        })
-                      }
-                      className="w-24 h-9 px-3 rounded-lg bg-[#0B0E14] border border-white/[0.08] font-mono text-slate-100 tabular-nums"
-                    />
-                    <div className="flex items-center gap-1.5 ml-2">
-                      {RESOLUTION_PRESETS.map((res) => (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {RAM_PRESETS.map((mb) => (
                         <button
-                          key={res.label}
+                          key={mb}
                           type="button"
-                          onClick={() =>
-                            setDraftSettings({
-                              ...draftSettings,
-                              width: res.width,
-                              height: res.height,
-                            })
-                          }
-                          className="h-8 px-2.5 rounded-lg bg-[#0B0E14] border border-white/[0.07] text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                          onClick={() => setDraftSettings({ ...draftSettings, ramMb: mb })}
+                          className={`sky-btn px-2.5 py-1 rounded text-[11px] font-mono tabular-nums cursor-pointer ${
+                            draftSettings.ramMb === mb
+                              ? 'bg-[#F4F4F5] text-[#111215] font-bold'
+                              : 'bg-black/35 text-zinc-400 hover:text-zinc-200 border border-white/[0.08]'
+                          }`}
                         >
-                          {res.label}
+                          {mb / 1024} GB
                         </button>
                       ))}
                     </div>
                   </div>
-                </div>
 
-                <div className="rounded-xl bg-[#11151E] border border-white/[0.07] p-4 space-y-3">
-                  <label className="flex items-center justify-between cursor-pointer">
-                    <div>
-                      <div className="font-semibold text-white">Auto-update Sky Client</div>
-                      <div className="text-[11px] text-slate-400">
-                        Fetch the newest Fabric build from Modrinth before launch
-                      </div>
+                  <div className="sky-glass-panel rounded-xl p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="font-semibold text-white">Java 21 Executable</label>
+                      <span className="text-[11px] text-zinc-400">
+                        {snapshot.detectedJava
+                          ? `Detected: ${snapshot.detectedJava}`
+                          : 'Auto-downloads Adoptium JRE 21 if missing'}
+                      </span>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={draftSettings.autoUpdateSkyClient}
-                      onChange={(e) =>
-                        setDraftSettings({
-                          ...draftSettings,
-                          autoUpdateSkyClient: e.target.checked,
-                        })
-                      }
-                      className="w-4 h-4 accent-sky-500 cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between cursor-pointer pt-2.5 border-t border-white/[0.06]">
-                    <div>
-                      <div className="font-semibold text-white">Minimize launcher on start</div>
-                      <div className="text-[11px] text-slate-400">
-                        Hide Sky Launcher while Minecraft is running and restore on exit
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={draftSettings.closeOnLaunch}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, closeOnLaunch: e.target.checked })
-                      }
-                      className="w-4 h-4 accent-sky-500 cursor-pointer"
-                    />
-                  </label>
-                </div>
-
-                <div className="rounded-xl bg-[#11151E] border border-white/[0.07] p-4 space-y-3">
-                  <div>
-                    <label className="font-semibold text-white block mb-1.5">JVM Arguments</label>
                     <input
                       type="text"
-                      value={draftSettings.jvmArgs}
+                      value={draftSettings.javaPath}
                       onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, jvmArgs: e.target.value })
+                        setDraftSettings({ ...draftSettings, javaPath: e.target.value })
                       }
-                      className="w-full h-9 px-3 rounded-lg bg-[#0B0E14] border border-white/[0.08] font-mono text-[11px] text-slate-200 focus:outline-none focus:border-sky-400/60"
+                      placeholder="Leave empty for automatic Java 21 detection"
+                      className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-[11px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-white block mb-1.5">
-                      Microsoft Azure Client ID
+
+                  <div className="sky-glass-panel rounded-xl p-4 space-y-2.5">
+                    <span className="font-semibold text-white block">Game Window Resolution</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="number"
+                        min={854}
+                        value={draftSettings.width}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            width: Math.max(854, Number(e.target.value) || 1280),
+                          })
+                        }
+                        className="w-24 h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-zinc-100 tabular-nums"
+                      />
+                      <span className="text-zinc-500">×</span>
+                      <input
+                        type="number"
+                        min={480}
+                        value={draftSettings.height}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            height: Math.max(480, Number(e.target.value) || 720),
+                          })
+                        }
+                        className="w-24 h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-zinc-100 tabular-nums"
+                      />
+                      <div className="flex items-center gap-1.5 sm:ml-2">
+                        {RESOLUTION_PRESETS.map((res) => (
+                          <button
+                            key={res.label}
+                            type="button"
+                            onClick={() =>
+                              setDraftSettings({
+                                ...draftSettings,
+                                width: res.width,
+                                height: res.height,
+                              })
+                            }
+                            className="sky-btn h-8 px-2.5 rounded-lg bg-black/35 border border-white/[0.08] text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                          >
+                            {res.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sky-glass-panel rounded-xl p-4 space-y-3">
+                    <label className="flex items-center justify-between gap-4 cursor-pointer">
+                      <div>
+                        <div className="font-semibold text-white">Auto-update Sky Client</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Fetch the newest compatible build from Modrinth before launch
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={draftSettings.autoUpdateSkyClient}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            autoUpdateSkyClient: e.target.checked,
+                          })
+                        }
+                        className="w-4 h-4 accent-[#16B85C] cursor-pointer shrink-0"
+                      />
                     </label>
-                    <input
-                      type="text"
-                      value={draftSettings.msClientId}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, msClientId: e.target.value })
-                      }
-                      className="w-full h-9 px-3 rounded-lg bg-[#0B0E14] border border-white/[0.08] font-mono text-[11px] text-slate-200 focus:outline-none focus:border-sky-400/60"
-                    />
+
+                    <label className="flex items-center justify-between gap-4 cursor-pointer pt-2.5 border-t border-white/[0.07]">
+                      <div>
+                        <div className="font-semibold text-white">Minimize launcher on start</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Hide Sky Launcher while Minecraft is running and restore on exit
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={draftSettings.closeOnLaunch}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, closeOnLaunch: e.target.checked })
+                        }
+                        className="w-4 h-4 accent-[#16B85C] cursor-pointer shrink-0"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="sky-glass-panel rounded-xl p-4 space-y-3">
+                    <div>
+                      <label className="font-semibold text-white block mb-1.5">JVM Arguments</label>
+                      <input
+                        type="text"
+                        value={draftSettings.jvmArgs}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, jvmArgs: e.target.value })
+                        }
+                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-white/[0.25]"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-white block mb-1.5">
+                        Microsoft Azure Client ID
+                      </label>
+                      <input
+                        type="text"
+                        value={draftSettings.msClientId}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, msClientId: e.target.value })
+                        }
+                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-white/[0.25]"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           )}
         </main>
+
+        {/* Mobile Bottom Navigation (< md) */}
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden h-14 shrink-0 sky-glass-shell border-t border-white/[0.08] grid grid-cols-4"
+        >
+          {[
+            ...navItems,
+            { id: 'settings' as MainSection, label: 'Settings', icon: SettingsIcon },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active =
+              section === item.id || (item.id === 'instances' && section === 'instance-detail');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                  active ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Create New Profile Modal (Sky Client vs Vanilla + All Versions up to 26.3) */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateInstance}
-            className="w-full max-w-md rounded-2xl bg-[#11151E] border border-white/[0.12] p-5 space-y-4 shadow-2xl"
+            className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3
-                className="text-base font-bold text-white"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Create New Profile
-              </h3>
+              <h3 className="text-base font-bold text-white">Create New Profile</h3>
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1862,33 +2090,33 @@ export default function App() {
 
             <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-medium text-slate-300 mb-1.5">Profile Name</label>
+                <label className="block font-medium text-zinc-300 mb-1.5">Profile Name</label>
                 <input
                   type="text"
                   required
                   value={newInstanceName}
                   onChange={(e) => setNewInstanceName(e.target.value)}
                   placeholder="e.g. Survival 26.3"
-                  className="w-full h-9 px-3 rounded-lg bg-[#0A0D12] border border-white/[0.08] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-9 px-3 rounded-lg bg-[#111318] border border-white/[0.08] text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block font-medium text-slate-300">
+                <label className="block font-medium text-zinc-300">
                   Add Sky Client or keep it Vanilla?
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setIncludeSkyClient(true)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                       includeSkyClient
-                        ? 'bg-sky-500/15 border-sky-400/50 text-white'
-                        : 'bg-[#0A0D12] border-white/[0.08] text-slate-400 hover:border-white/[0.18]'
+                        ? 'bg-[#252933] border-white/[0.32] text-white'
+                        : 'bg-[#111318] border-white/[0.07] text-zinc-400 hover:border-white/[0.16]'
                     }`}
                   >
                     <div className="font-bold text-xs text-white">Add Sky Client</div>
-                    <div className="text-[11px] text-slate-400 mt-1 leading-snug">
+                    <div className="text-[11px] text-zinc-400 mt-1 leading-snug">
                       Sky Client + Sodium, Lithium, FerriteCore, ImmediatelyFast &amp; Fabric API
                     </div>
                   </button>
@@ -1896,14 +2124,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setIncludeSkyClient(false)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                       !includeSkyClient
-                        ? 'bg-sky-500/15 border-sky-400/50 text-white'
-                        : 'bg-[#0A0D12] border-white/[0.08] text-slate-400 hover:border-white/[0.18]'
+                        ? 'bg-[#252933] border-white/[0.32] text-white'
+                        : 'bg-[#111318] border-white/[0.07] text-zinc-400 hover:border-white/[0.16]'
                     }`}
                   >
                     <div className="font-bold text-xs text-white">Keep Vanilla</div>
-                    <div className="text-[11px] text-slate-400 mt-1 leading-snug">
+                    <div className="text-[11px] text-zinc-400 mt-1 leading-snug">
                       Clean Fabric profile with only Sodium &amp; Fabric API
                     </div>
                   </button>
@@ -1912,19 +2140,19 @@ export default function App() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="font-medium text-slate-300">
+                  <label className="font-medium text-zinc-300">
                     Minecraft Version (1.7.10 – 26.3)
                   </label>
-                  <span className="font-mono text-sky-300">{newInstanceVersion}</span>
+                  <span className="font-mono text-zinc-200">{newInstanceVersion}</span>
                 </div>
                 <input
                   type="text"
                   value={versionFilter}
                   onChange={(e) => setVersionFilter(e.target.value)}
                   placeholder="Filter version (e.g. 26.3, 1.21, 1.8.9)..."
-                  className="w-full h-8 px-3 rounded-lg bg-[#0A0D12] border border-white/[0.08] text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-8 px-3 rounded-lg bg-[#111318] border border-white/[0.08] text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                 />
-                <div className="max-h-36 overflow-y-auto rounded-lg bg-[#0A0D12] border border-white/[0.08] p-1.5 grid grid-cols-4 gap-1">
+                <div className="max-h-36 overflow-y-auto rounded-lg bg-[#111318] border border-white/[0.07] p-1.5 grid grid-cols-4 gap-1">
                   {filteredVersions.map((ver) => {
                     const selected = newInstanceVersion === ver;
                     return (
@@ -1934,8 +2162,8 @@ export default function App() {
                         onClick={() => setNewInstanceVersion(ver)}
                         className={`h-7 rounded text-[11px] font-mono tabular-nums cursor-pointer transition-colors ${
                           selected
-                            ? 'bg-sky-500 text-white font-bold'
-                            : 'bg-[#131720] text-slate-300 hover:bg-[#1C2230]'
+                            ? 'bg-[#F4F4F5] text-[#111215] font-bold'
+                            : 'bg-[#1D2027] text-zinc-300 hover:bg-[#252933]'
                         }`}
                       >
                         {ver}
@@ -1950,13 +2178,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(false)}
-                className="h-9 px-4 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-xs font-medium text-slate-300 cursor-pointer"
+                className="sky-btn h-9 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-xs font-medium text-zinc-300 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-xs font-bold text-white cursor-pointer"
+                className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-xs font-bold text-white cursor-pointer"
               >
                 Create Profile
               </button>
@@ -1967,15 +2195,10 @@ export default function App() {
 
       {/* Account Switcher Modal — Offline Account & Microsoft Login */}
       {accountModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#11151E] border border-white/[0.12] p-5 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3
-                className="text-base font-bold text-white"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Minecraft Account
-              </h3>
+              <h3 className="text-base font-bold text-white">Minecraft Account</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -1984,7 +2207,7 @@ export default function App() {
                   setAuthLoading(false);
                   setAccountModalOpen(false);
                 }}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1998,10 +2221,10 @@ export default function App() {
                   return (
                     <div
                       key={acc.id}
-                      className={`px-3 py-2 rounded-lg border flex items-center justify-between ${
+                      className={`px-3 py-2 rounded-lg border flex items-center justify-between transition-colors ${
                         selected
-                          ? 'bg-sky-500/12 border-sky-400/45'
-                          : 'bg-[#0A0D12] border-white/[0.07]'
+                          ? 'bg-[#252933] border-white/[0.28]'
+                          : 'bg-[#111318] border-white/[0.07]'
                       }`}
                     >
                       <button
@@ -2014,7 +2237,7 @@ export default function App() {
                           <div className="text-xs font-semibold text-white truncate">
                             {acc.username}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-zinc-400">
                             {acc.accountType === 'msa' ? 'Microsoft Account' : 'Offline Account'}
                           </div>
                         </div>
@@ -2024,7 +2247,7 @@ export default function App() {
                         type="button"
                         aria-label={`Remove ${acc.username}`}
                         onClick={() => handleRemoveAccount(acc.id)}
-                        className="p-1.5 text-slate-500 hover:text-red-400 cursor-pointer"
+                        className="p-1.5 text-zinc-500 hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2035,14 +2258,14 @@ export default function App() {
             )}
 
             {/* Auth Mode Switcher: Offline Account vs Microsoft Account */}
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0A0D12] border border-white/[0.07]">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#111318] border border-white/[0.07]">
               <button
                 type="button"
                 onClick={() => setAuthTab('offline')}
                 className={`flex-1 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   authTab === 'offline'
-                    ? 'bg-[#192231] text-sky-300'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#252933] text-white'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -2053,8 +2276,8 @@ export default function App() {
                 onClick={() => setAuthTab('microsoft')}
                 className={`flex-1 py-1.5 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   authTab === 'microsoft'
-                    ? 'bg-[#192231] text-sky-300'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#252933] text-white'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <Shield className="w-3.5 h-3.5" />
@@ -2065,7 +2288,7 @@ export default function App() {
             {authTab === 'offline' ? (
               <form onSubmit={handleAddOffline} className="space-y-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-slate-300 block">
+                  <label className="text-xs font-medium text-zinc-300 block">
                     Play without signing in to Microsoft
                   </label>
                   <input
@@ -2075,14 +2298,14 @@ export default function App() {
                     onChange={(e) => setOfflineName(e.target.value)}
                     placeholder="Enter any Minecraft username (1–16 chars)"
                     maxLength={16}
-                    className="w-full h-9 px-3 rounded-lg bg-[#0A0D12] border border-white/[0.08] text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+                    className="w-full h-9 px-3 rounded-lg bg-[#111318] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                   />
                 </div>
 
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="h-9 px-4 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
+                    className="sky-btn h-9 px-4 rounded-lg bg-[#F4F4F5] hover:bg-white text-xs font-bold text-[#111215] cursor-pointer whitespace-nowrap"
                   >
                     Use Offline Account
                   </button>
@@ -2091,14 +2314,14 @@ export default function App() {
             ) : (
               <div className="space-y-2.5">
                 {deviceCode ? (
-                  <div className="p-3.5 rounded-lg bg-[#0A0D12] border border-white/[0.08] space-y-2.5">
-                    <div className="text-xs text-slate-300">
+                  <div className="p-3.5 rounded-lg bg-[#111318] border border-white/[0.08] space-y-2.5">
+                    <div className="text-xs text-zinc-300">
                       Open{' '}
                       <a
                         href={deviceCode.verificationUri}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-sky-300 underline"
+                        className="text-white underline"
                       >
                         {deviceCode.verificationUri}
                       </a>{' '}
@@ -2111,18 +2334,18 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleCopyCode}
-                        className="h-8 px-3 rounded bg-white/[0.06] hover:bg-white/[0.1] text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                        className="sky-btn h-8 px-3 rounded-md bg-white/[0.07] hover:bg-white/[0.12] text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer"
                       >
                         {copiedCode ? (
-                          <Check className="w-3.5 h-3.5 text-sky-300" />
+                          <Check className="w-3.5 h-3.5 text-[#34D399]" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
                         <span>{copiedCode ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                      <Loader2 className="w-3 h-3 animate-spin text-sky-400" />
+                    <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                      <Loader2 className="w-3 h-3 animate-spin text-zinc-200" />
                       <span>Waiting for Microsoft authorization...</span>
                     </div>
                   </div>
@@ -2131,14 +2354,77 @@ export default function App() {
                     type="button"
                     disabled={authLoading}
                     onClick={handleStartMsLogin}
-                    className="w-full h-9 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-xs font-bold text-white flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="sky-btn w-full h-9 rounded-lg bg-[#F4F4F5] hover:bg-white text-xs font-bold text-[#111215] flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {authLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {authLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Shield className="w-3.5 h-3.5" />
+                    )}
                     <span>Sign in with Microsoft</span>
                   </button>
                 )}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Showcase Screenshot Lightbox Modal */}
+      {lightboxItem && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setLightboxItem(null)}
+        >
+          <div
+            className="sky-glass-modal sky-modal-enter w-full max-w-3xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative bg-[#0F1115]">
+              <img
+                src={lightboxItem.image}
+                alt={lightboxItem.title}
+                referrerPolicy="no-referrer"
+                className="w-full max-h-[60vh] object-contain mx-auto"
+              />
+              <button
+                type="button"
+                aria-label="Close preview"
+                onClick={() => setLightboxItem(null)}
+                className="sky-btn absolute top-3 right-3 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/[0.14] flex items-center justify-center text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08]">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[#34D399]">
+                  {lightboxItem.kicker}
+                </div>
+                <h3 className="text-base font-bold text-white mt-0.5">{lightboxItem.title}</h3>
+                <p className="text-xs text-zinc-400 mt-1">{lightboxItem.caption}</p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {lightboxItem.actionLabel && lightboxItem.actionTarget && (
+                  <button
+                    type="button"
+                    onClick={() => runShowcaseAction(lightboxItem.actionTarget)}
+                    className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-xs font-bold text-white cursor-pointer"
+                  >
+                    {lightboxItem.actionLabel}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLightboxItem(null)}
+                  className="sky-btn h-9 px-4 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

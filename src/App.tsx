@@ -173,7 +173,7 @@ function ScaledLauncherFrame({ view }: { view: 'home' | 'discover' | 'instances'
   }, []);
 
   return (
-    <div ref={containerRef} className="relative w-full aspect-[16/10] bg-[#080A0F] overflow-hidden">
+    <div ref={containerRef} className="relative w-full aspect-[16/10] bg-[#16181D] overflow-hidden">
       <iframe
         src={`/launcher.html?embed=1&view=${view}`}
         title={`Sky Launcher ${view} preview`}
@@ -458,30 +458,40 @@ export default function App() {
               </span>
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0E131E] border border-white/10">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'launcher', label: 'Launcher' },
-                  { id: 'ingame', label: 'In-Game' },
-                ] as const
-              ).map((tab) => {
-                const active = previewFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setPreviewFilter(tab.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white/15 text-white font-semibold'
-                        : 'text-[var(--color-secondary)] hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0E131E] border border-white/10">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'launcher', label: 'Launcher' },
+                    { id: 'ingame', label: 'In-Game' },
+                  ] as const
+                ).map((tab) => {
+                  const active = previewFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setPreviewFilter(tab.id)}
+                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white/15 text-white font-semibold'
+                          : 'text-[var(--color-secondary)] hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <a
+                href="/launcher"
+                className="px-3 py-1.5 rounded-xl bg-[#0E131E] hover:bg-[#141B2A] border border-white/10 text-xs font-medium text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Laptop className="w-3.5 h-3.5" />
+                <span>Open Interactive Preview</span>
+              </a>
             </div>
           </div>
 
