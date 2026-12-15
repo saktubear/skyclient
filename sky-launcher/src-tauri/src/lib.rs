@@ -781,6 +781,7 @@ pub fn run() {
     );
     let rpc_loop = discord_rpc.clone();
     let rpc_icon = discord_rpc.clone();
+    let rpc_app_id = initial_config.settings.discord_app_id.clone();
     let http_icon = http.clone();
     let http_update = http.clone();
     let auto_update_enabled = initial_config.settings.auto_update_launcher;
@@ -793,14 +794,58 @@ pub fn run() {
         })
         .setup(move |app| {
             tauri::async_runtime::spawn(async move {
+                let app_id = if rpc_app_id.trim().is_empty() {
+                    config::DEFAULT_DISCORD_APP_ID.to_string()
+                } else {
+                    rpc_app_id.trim().to_string()
+                };
+
                 if let Ok(resp) = http_icon
-                    .get("https://api.modrinth.com/v2/project/sky-client")
+                    .get(format!(
+                        "https://discord.com/api/v10/oauth2/applications/{app_id}/assets"
+                    ))
+                    .send()
+                    .await
+                {
+                    if let Ok(assets) = resp.json::<Vec<serde_json::Value>>().await {
+                        let preferred = assets
+                            .iter()
+                            .filter_map(|a| a.get("name").and_then(|v| v.as_str()))
+                            .find(|name| {
+                                let lower = name.to_ascii_lowercase();
+                                lower.contains("sky")
+                                    || lower.contains("icon")
+                                    || lower.contains("logo")
+                            })
+                            .or_else(|| {
+                                assets
+                                    .first()
+                                    .and_then(|a| a.get("name").and_then(|v| v.as_str()))
+                            });
+                        if let Some(asset_key) = preferred {
+                            rpc_icon.set_icon_url(asset_key.to_string());
+                            return;
+                        }
+                    }
+                }
+
+                if let Ok(resp) = http_icon
+                    .get(format!(
+                        "https://discord.com/api/v10/applications/{app_id}/rpc"
+                    ))
                     .send()
                     .await
                 {
                     if let Ok(val) = resp.json::<serde_json::Value>().await {
-                        if let Some(url) = val.get("icon_url").and_then(|v| v.as_str()) {
-                            rpc_icon.set_icon_url(url.to_string());
+                        if let Some(hash) = val
+                            .get("icon")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                        {
+                            rpc_icon.set_icon_url(format!(
+                                "https://cdn.discordapp.com/app-icons/{app_id}/{hash}.png?size=512"
+                            ));
                         }
                     }
                 }

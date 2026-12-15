@@ -8,7 +8,7 @@ use uuid::Uuid;
 const SKY_CLIENT_WEBSITE_URL: &str =
     "https://ais-pre-6pierlnoes5gmvsb73pwtd-952215342183.asia-northeast1.run.app";
 const DEFAULT_ICON_URL: &str =
-    "https://ais-pre-6pierlnoes5gmvsb73pwtd-952215342183.asia-northeast1.run.app/icon.png";
+    "https://cdn.discordapp.com/app-icons/1582252277366915170/3d6c8795a56fa2d28c8246b533279582.png?size=512";
 
 enum PipeStream {
     #[cfg(unix)]
@@ -222,10 +222,19 @@ impl DiscordRpcManager {
         if trimmed.is_empty() {
             return;
         }
-        if let Ok(mut guard) = self.inner.lock() {
-            guard.icon_url = trimmed.to_string();
+        let changed = if let Ok(mut guard) = self.inner.lock() {
+            if guard.icon_url == trimmed {
+                false
+            } else {
+                guard.icon_url = trimmed.to_string();
+                true
+            }
+        } else {
+            false
+        };
+        if changed {
+            self.spawn_flush();
         }
-        self.spawn_flush();
     }
 
     pub fn update_launcher_presence(
