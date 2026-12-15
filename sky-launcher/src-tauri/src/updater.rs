@@ -87,14 +87,15 @@ async fn fetch_remote_manifest(client: &Client) -> Result<RemoteUpdateManifest, 
     let Some(repo) = update_repo() else {
         return Err("Auto-updates are active in GitHub release builds.".to_string());
     };
-    let manifest_url = format!(
-        "https://github.com/{repo}/releases/download/latest/latest-update.json"
-    );
-
-    if let Ok(resp) = client.get(&manifest_url).send().await {
-        if resp.status().is_success() {
-            if let Ok(manifest) = resp.json::<RemoteUpdateManifest>().await {
-                return Ok(manifest);
+    for manifest_url in [
+        format!("https://github.com/{repo}/releases/latest/download/latest-update.json"),
+        format!("https://github.com/{repo}/releases/download/latest/latest-update.json"),
+    ] {
+        if let Ok(resp) = client.get(&manifest_url).send().await {
+            if resp.status().is_success() {
+                if let Ok(manifest) = resp.json::<RemoteUpdateManifest>().await {
+                    return Ok(manifest);
+                }
             }
         }
     }

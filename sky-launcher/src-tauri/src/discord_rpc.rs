@@ -332,21 +332,22 @@ impl DiscordRpcManager {
         let activity_payload = build_activity_payload(&details, &state_text, &icon_url, true);
 
         let write_ok = if let Some(ref mut stream) = guard.stream {
-            match write_frame(stream, 1, &activity_payload).and_then(|_| read_frame(stream)) {
-                Ok((opcode, resp)) if opcode != 2 => {
-                    if resp.get("evt").and_then(|v| v.as_str()) == Some("ERROR") {
-                        // Retry without button if Discord client rejects custom button URLs
-                        let fallback_payload =
-                            build_activity_payload(&details, &state_text, &icon_url, false);
-                        write_frame(stream, 1, &fallback_payload)
-                            .and_then(|_| read_frame(stream))
-                            .map(|(op, _)| op != 2)
-                            .unwrap_or(false)
-                    } else {
+            if write_frame(stream, 1, &activity_payload).is_ok() {
+                match read_frame(stream) {
+                    Ok((opcode, resp)) if opcode != 2 => {
+                        if resp.get("evt").and_then(|v| v.as_str()) == Some("ERROR") {
+                            // Retry without button if Discord client rejects custom button URLs
+                            let fallback =
+                                build_activity_payload(&details, &state_text, &icon_url, false);
+                            let _ = write_frame(stream, 1, &fallback);
+                            let _ = read_frame(stream);
+                        }
                         true
                     }
+                    _ => false,
                 }
-                _ => false,
+            } else {
+                false
             }
         } else {
             false
