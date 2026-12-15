@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const DEFAULT_MC_VERSION: &str = "1.21.11";
 pub const DEFAULT_MS_CLIENT_ID: &str = "00000000402b5328";
 pub const DEFAULT_INSTANCE_ID: &str = "sky-client-1.21.11";
+pub const DEFAULT_DISCORD_APP_ID: &str = "1582252277366915170";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,6 +58,18 @@ impl InstanceProfile {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_ms_client_id() -> String {
+    DEFAULT_MS_CLIENT_ID.to_string()
+}
+
+fn default_discord_app_id() -> String {
+    DEFAULT_DISCORD_APP_ID.to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherSettings {
@@ -66,8 +79,15 @@ pub struct LauncherSettings {
     pub height: u32,
     pub jvm_args: String,
     pub close_on_launch: bool,
+    #[serde(default = "default_ms_client_id", skip_serializing)]
     pub ms_client_id: String,
     pub auto_update_sky_client: bool,
+    #[serde(default = "default_true")]
+    pub auto_update_launcher: bool,
+    #[serde(default = "default_true")]
+    pub discord_rpc_enabled: bool,
+    #[serde(default = "default_discord_app_id", skip_serializing)]
+    pub discord_app_id: String,
 }
 
 impl Default for LauncherSettings {
@@ -81,6 +101,9 @@ impl Default for LauncherSettings {
             close_on_launch: false,
             ms_client_id: DEFAULT_MS_CLIENT_ID.to_string(),
             auto_update_sky_client: true,
+            auto_update_launcher: true,
+            discord_rpc_enabled: true,
+            discord_app_id: DEFAULT_DISCORD_APP_ID.to_string(),
         }
     }
 }
@@ -180,6 +203,9 @@ pub fn load_config() -> LauncherConfig {
     }
     if !cfg.instances.iter().any(|i| i.id == cfg.active_instance_id) {
         cfg.active_instance_id = cfg.instances[0].id.clone();
+    }
+    if cfg.settings.discord_app_id.trim().is_empty() {
+        cfg.settings.discord_app_id = DEFAULT_DISCORD_APP_ID.to_string();
     }
     cfg
 }

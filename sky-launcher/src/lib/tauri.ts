@@ -27,8 +27,63 @@ export interface LauncherSettings {
   height: number;
   jvmArgs: string;
   closeOnLaunch: boolean;
-  msClientId: string;
   autoUpdateSkyClient: boolean;
+  autoUpdateLauncher: boolean;
+  discordRpcEnabled: boolean;
+}
+
+export interface ProfileSkinInfo {
+  id: string;
+  state: string;
+  url: string;
+  variant: string;
+}
+
+export interface ProfileCapeInfo {
+  id: string;
+  state: string;
+  url: string;
+  alias: string;
+}
+
+export interface MinecraftProfileDetails {
+  id: string;
+  name: string;
+  skins: ProfileSkinInfo[];
+  capes: ProfileCapeInfo[];
+}
+
+export interface ExportedProfileArchive {
+  fileName: string;
+  base64Data: string;
+}
+
+export interface ModConflictWarning {
+  id: string;
+  severity: 'error' | 'warning' | string;
+  title: string;
+  detail: string;
+  fixAction: 'disable' | 'enable' | string | null;
+  fixSlug: string | null;
+}
+
+export interface ScreenshotItem {
+  fileName: string;
+  sizeBytes: number;
+  modifiedSecs: number;
+  dataUrl: string;
+}
+
+export interface LauncherUpdateStatus {
+  currentVersion: string;
+  currentBuild: number;
+  latestVersion: string | null;
+  latestBuild: number | null;
+  updateAvailable: boolean;
+  notes: string | null;
+  canAutoInstall: boolean;
+  stage: 'idle' | 'available' | 'downloading' | 'installing' | 'up-to-date' | 'error' | string;
+  message: string | null;
 }
 
 export type ContentType = 'mod' | 'resourcepack' | 'shader';
@@ -278,8 +333,9 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
     jvmArgs:
       '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M',
     closeOnLaunch: false,
-    msClientId: '00000000402b5328',
     autoUpdateSkyClient: true,
+    autoUpdateLauncher: true,
+    discordRpcEnabled: true,
   },
   accounts: [],
   activeAccountId: null,
@@ -309,7 +365,14 @@ function readPreviewState(): LauncherSnapshot {
     if (!raw) return structuredClone(DEFAULT_PREVIEW_STATE);
     const parsed = JSON.parse(raw) as LauncherSnapshot;
     if (!parsed.instances?.length) return structuredClone(DEFAULT_PREVIEW_STATE);
-    return parsed;
+    const mergedSettings = {
+      ...DEFAULT_PREVIEW_STATE.settings,
+      ...(parsed.settings ?? {}),
+    };
+    return {
+      ...parsed,
+      settings: mergedSettings,
+    };
   } catch {
     return structuredClone(DEFAULT_PREVIEW_STATE);
   }
@@ -689,6 +752,188 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         instances,
         contentByInstance: { ...state.contentByInstance, [instanceId]: nextList },
       }) as T;
+    }
+    case 'check_profile_conflicts': {
+      const instanceId = String(args?.instanceId ?? state.activeInstanceId);
+      const inst = state.instances.find((i) => i.id === instanceId);
+      const items = state.contentByInstance[instanceId] ?? [];
+      const activeMods = items.filter((i) => i.contentType === 'mod' && i.enabled);
+      const hasMod = (slug: string) =>
+        activeMods.some((m) => m.slug.toLowerCase() === slug.toLowerCase());
+      const warnings: ModConflictWarning[] = [];
+
+      if (hasMod('sodium') && (hasMod('optifabric') || hasMod('optifine'))) {
+        const bad = hasMod('optifabric') ? 'optifabric' : 'optifine';
+        warnings.push({
+          id: 'sodium-optifine',
+          severity: 'error',
+          title: 'Sodium conflicts with OptiFabric / OptiFine',
+          detail:
+            'Sodium and OptiFine both replace rendering and will crash on launch if active together.',
+          fixAction: 'disable',
+          fixSlug: bad,
+        });
+      }
+      if (hasMod('iris') && !hasMod('sodium')) {
+        warnings.push({
+          id: 'iris-needs-sodium',
+          severity: 'error',
+          title: 'Iris Shaders requires Sodium',
+          detail: 'Iris cannot initialize shaders without Sodium enabled in this profile.',
+          fixAction: items.some((m) => m.slug === 'sodium') ? 'enable' : null,
+          fixSlug: 'sodium',
+        });
+      }
+      if (hasMod('iris') && (hasMod('canvas') || hasMod('canvas-renderer'))) {
+        const bad = hasMod('canvas') ? 'canvas' : 'canvas-renderer';
+        warnings.push({
+          id: 'iris-canvas',
+          severity: 'error',
+          title: 'Multiple shader renderers active',
+          detail: 'Iris Shaders and Canvas Renderer cannot run together.',
+          fixAction: 'disable',
+          fixSlug: bad,
+        });
+      }
+      if (activeMods.length > 0 && !hasMod('fabric-api')) {
+        if (activeMods.some((m) => m.slug !== 'fabric-api')) {
+          warnings.push({
+            id: 'missing-fabric-api',
+            severity: 'warning',
+            title: 'Fabric API is disabled or missing',
+            detail: 'Most Fabric mods including Sky Client require Fabric API to boot cleanly.',
+            fixAction: items.some((m) => m.slug === 'fabric-api') ? 'enable' : null,
+            fixSlug: 'fabric-api',
+          });
+        }
+      }
+      if (hasMod('sodium-extra') && !hasMod('sodium')) {
+        warnings.push({
+          id: 'sodium-extra-needs-sodium',
+          severity: 'warning',
+          title: 'Sodium Extra requires Sodium',
+          detail: 'Enable Sodium or disable Sodium Extra to prevent startup errors.',
+          fixAction: 'disable',
+          fixSlug: 'sodium-extra',
+        });
+      }
+      if (
+        (inst?.mcVersion.startsWith('1.20.') ||
+          inst?.mcVersion.startsWith('1.21') ||
+          inst?.mcVersion.startsWith('26.')) &&
+        hasMod('starlight')
+      ) {
+        warnings.push({
+          id: 'starlight-obsolete',
+          severity: 'warning',
+          title: 'Starlight is redundant on Minecraft 1.20+',
+          detail: 'Modern Minecraft includes the lighting engine optimization natively.',
+          fixAction: 'disable',
+          fixSlug: 'starlight',
+        });
+      }
+      return warnings as T;
+    }
+    case 'get_instance_screenshots': {
+      return [] as T;
+    }
+    case 'remove_instance_screenshot': {
+      return [] as T;
+    }
+    case 'open_instance_screenshots_folder': {
+      return undefined as T;
+    }
+    case 'import_profile_mrpack': {
+      const customName = String(args?.name ?? '').trim() || 'Imported Modpack';
+      const id = `${customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'modpack'}-${Date.now()}`;
+      const newProfile: InstanceProfile = {
+        id,
+        name: customName,
+        mcVersion: '1.21.11',
+        loader: 'fabric',
+        icon: '/icon.png',
+        pinned: false,
+        includeSkyClient: false,
+        enabledMods: ['fabric-api', 'sodium'],
+        createdAt: Math.floor(Date.now() / 1000),
+      };
+      const baseMods = DEFAULT_SKY_MODS.filter(
+        (m) => m.slug === 'fabric-api' || m.slug === 'sodium',
+      ).map((m) => ({ ...m, pinned: false, enabled: true }));
+      return writePreviewState({
+        ...state,
+        instances: [...state.instances, newProfile],
+        activeInstanceId: id,
+        contentByInstance: { ...state.contentByInstance, [id]: baseMods },
+      }) as T;
+    }
+    case 'export_profile_mrpack': {
+      const instanceId = String(args?.instanceId ?? state.activeInstanceId);
+      const inst = state.instances.find((i) => i.id === instanceId);
+      const indexObj = {
+        formatVersion: 1,
+        game: 'minecraft',
+        versionId: `sky-${inst?.mcVersion ?? '1.21.11'}`,
+        name: inst?.name ?? 'Sky Profile',
+        dependencies: {
+          minecraft: inst?.mcVersion ?? '1.21.11',
+          'fabric-loader': '0.16.14',
+        },
+        files: [],
+      };
+      const base64Data = btoa(JSON.stringify(indexObj, null, 2));
+      const safeName = (inst?.name ?? 'sky-profile')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      return {
+        fileName: `${safeName}-${inst?.mcVersion ?? '1.21.11'}.mrpack.json`,
+        base64Data,
+      } as T;
+    }
+    case 'get_minecraft_profile_details': {
+      const activeAcc = state.accounts.find((a) => a.id === state.activeAccountId);
+      if (!activeAcc || activeAcc.accountType !== 'msa') {
+        throw new Error('Sign in with Microsoft to manage official skins and capes.');
+      }
+      return {
+        id: activeAcc.uuid,
+        name: activeAcc.username,
+        skins: [],
+        capes: [],
+      } as T;
+    }
+    case 'upload_minecraft_skin_file': {
+      throw new Error('Skin uploads require the desktop Sky Launcher with a signed-in Microsoft account.');
+    }
+    case 'set_minecraft_cape': {
+      throw new Error('Cape updates require the desktop Sky Launcher with a signed-in Microsoft account.');
+    }
+    case 'check_launcher_update': {
+      return {
+        currentVersion: '1.0.0',
+        currentBuild: 0,
+        latestVersion: '1.0.0',
+        latestBuild: 0,
+        updateAvailable: false,
+        notes: null,
+        canAutoInstall: false,
+        stage: 'up-to-date',
+        message: 'You are running the latest build.',
+      } satisfies LauncherUpdateStatus as T;
+    }
+    case 'install_launcher_update': {
+      return {
+        currentVersion: '1.0.0',
+        currentBuild: 0,
+        latestVersion: '1.0.0',
+        latestBuild: 0,
+        updateAvailable: false,
+        notes: null,
+        canAutoInstall: false,
+        stage: 'up-to-date',
+        message: 'Auto-updates run automatically in the desktop launcher.',
+      } satisfies LauncherUpdateStatus as T;
     }
     case 'launch_game': {
       const instanceId = String(args?.instanceId ?? state.activeInstanceId);

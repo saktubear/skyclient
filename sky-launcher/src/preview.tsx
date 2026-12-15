@@ -5,7 +5,7 @@ import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div className="w-screen h-screen overflow-hidden bg-[#080A0F]">
+    <div className="w-screen h-screen overflow-hidden bg-[#16181D]">
       <App />
     </div>
   </StrictMode>,

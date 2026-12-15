@@ -47,6 +47,23 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Stamp Rolling Build Version
+        shell: bash
+        env:
+          BUILD_VER: 1.0.${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.BUILD_VER;
+            const confPath = "src-tauri/tauri.conf.json";
+            const conf = JSON.parse(fs.readFileSync(confPath, "utf8"));
+            conf.version = ver;
+            fs.writeFileSync(confPath, JSON.stringify(conf, null, 2) + "\n");
+            const cargoPath = "src-tauri/Cargo.toml";
+            const cargo = fs.readFileSync(cargoPath, "utf8").replace(/^version\s*=\s*"[^"]+"/m, `version = "${ver}"`);
+            fs.writeFileSync(cargoPath, cargo);
+          '
+
       - name: Install Linux system dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -67,6 +84,10 @@ jobs:
         run: npm install
 
       - name: Build Windows & Linux installers
+        env:
+          SKY_BUILD_NUMBER: ${{ github.run_number }}
+          SKY_COMMIT_SHA: ${{ github.sha }}
+          SKY_UPDATE_REPO: ${{ github.repository }}
         run: npm run tauri build -- --bundles ${{ matrix.bundles }}
 
       - name: Upload installer artifacts
@@ -76,9 +97,64 @@ jobs:
           path: ${{ matrix.bundle_paths }}
           if-no-files-found: error
 
-      - name: Publish Release (on tag push)
-        if: startsWith(github.ref, 'refs/tags/launcher-v')
+  publish_release:
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Collect installers & generate auto-update manifest
+        shell: bash
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p release-files
+          find release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.AppImage" -o -name "*.deb" \) -exec cp {} release-files/ \;
+          WIN_PATH=$(find release-files -maxdepth 1 -name "*.exe" | head -n 1 || true)
+          export WIN_EXE=${WIN_PATH:+$(basename "$WIN_PATH")}
+          LINUX_APPIMAGE_PATH=$(find release-files -maxdepth 1 -name "*.AppImage" | head -n 1 || true)
+          export LINUX_APPIMAGE=${LINUX_APPIMAGE_PATH:+$(basename "$LINUX_APPIMAGE_PATH")}
+          LINUX_DEB_PATH=$(find release-files -maxdepth 1 -name "*.deb" | head -n 1 || true)
+          export LINUX_DEB=${LINUX_DEB_PATH:+$(basename "$LINUX_DEB_PATH")}
+          node -e '
+            const fs = require("fs");
+            const baseDl = `https://github.com/${process.env.REPO}/releases/download/latest`;
+            const toUrl = (name) => (name ? `${baseDl}/${encodeURIComponent(name)}` : null);
+            const manifest = {
+              version: `1.0.${process.env.RUN_NUMBER}`,
+              buildNumber: Number(process.env.RUN_NUMBER),
+              commitSha: process.env.COMMIT_SHA || "",
+              notes: process.env.COMMIT_MSG || "Automated Sky Launcher build",
+              windowsExeUrl: toUrl(process.env.WIN_EXE),
+              linuxAppImageUrl: toUrl(process.env.LINUX_APPIMAGE),
+              linuxDebUrl: toUrl(process.env.LINUX_DEB),
+            };
+            fs.writeFileSync("release-files/latest-update.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+
+      - name: Prune previous rolling assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ASSETS=$(gh release view latest --json assets --jq '.assets[].name' 2>/dev/null || true)
+          for asset in $ASSETS; do
+            gh release delete-asset latest "$asset" --yes || true
+          done
+
+      - name: Publish rolling latest release for auto-updates
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.bundle_paths }}
+          tag_name: latest
+          name: Sky Launcher Latest Build (1.0.${{ github.run_number }})
+          make_latest: true
+          files: release-files/*
           draft: false

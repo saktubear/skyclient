@@ -363,3 +363,140 @@ pub fn create_offline_account(username: &str) -> Result<MinecraftAccount, String
         expires_at: None,
     })
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileSkinInfo {
+    pub id: String,
+    pub state: String,
+    pub url: String,
+    pub variant: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileCapeInfo {
+    pub id: String,
+    pub state: String,
+    pub url: String,
+    pub alias: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MinecraftProfileDetails {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub skins: Vec<ProfileSkinInfo>,
+    #[serde(default)]
+    pub capes: Vec<ProfileCapeInfo>,
+}
+
+pub async fn fetch_minecraft_profile(
+    client: &Client,
+    access_token: &str,
+) -> Result<MinecraftProfileDetails, String> {
+    let resp = client
+        .get("https://api.minecraftservices.com/minecraft/profile")
+        .bearer_auth(access_token)
+        .send()
+        .await
+        .map_err(|e| format!("Failed loading Minecraft profile: {e}"))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Minecraft profile error ({status}): {body}"));
+    }
+
+    resp.json::<MinecraftProfileDetails>()
+        .await
+        .map_err(|e| format!("Invalid Minecraft profile JSON: {e}"))
+}
+
+pub async fn upload_minecraft_skin(
+    client: &Client,
+    access_token: &str,
+    variant: &str,
+    png_bytes: Vec<u8>,
+) -> Result<MinecraftProfileDetails, String> {
+    if png_bytes.len() < 8 || &png_bytes[..8] != b"\x89PNG\r\n\x1a\n" {
+        return Err("Skin file must be a valid PNG image.".to_string());
+    }
+    if png_bytes.len() > 256 * 1024 {
+        return Err("Skin PNG file must be 256 KB or smaller.".to_string());
+    }
+    let clean_variant = if variant.eq_ignore_ascii_case("slim") {
+        "slim"
+    } else {
+        "classic"
+    };
+
+    let boundary = format!("----SkyLauncherBoundary{}", Uuid::new_v4().simple());
+    let mut body = Vec::with_capacity(png_bytes.len() + 512);
+    body.extend_from_slice(
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n{clean_variant}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(&png_bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+    let resp = client
+        .post("https://api.minecraftservices.com/minecraft/profile/skins")
+        .bearer_auth(access_token)
+        .header(
+            "Content-Type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("Failed uploading skin to Mojang: {e}"))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!("Skin upload failed ({status}): {text}"));
+    }
+
+    resp.json::<MinecraftProfileDetails>()
+        .await
+        .map_err(|e| format!("Invalid skin upload response: {e}"))
+}
+
+pub async fn update_minecraft_cape(
+    client: &Client,
+    access_token: &str,
+    cape_id: Option<&str>,
+) -> Result<MinecraftProfileDetails, String> {
+    let resp = match cape_id {
+        Some(id) if !id.trim().is_empty() => client
+            .put("https://api.minecraftservices.com/minecraft/profile/capes/active")
+            .bearer_auth(access_token)
+            .json(&serde_json::json!({ "capeId": id.trim() }))
+            .send()
+            .await
+            .map_err(|e| format!("Failed updating active cape: {e}"))?,
+        _ => client
+            .delete("https://api.minecraftservices.com/minecraft/profile/capes/active")
+            .bearer_auth(access_token)
+            .send()
+            .await
+            .map_err(|e| format!("Failed hiding cape: {e}"))?,
+    };
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!("Cape update failed ({status}): {text}"));
+    }
+
+    if let Ok(profile) = resp.json::<MinecraftProfileDetails>().await {
+        return Ok(profile);
+    }
+    fetch_minecraft_profile(client, access_token).await
+}
+

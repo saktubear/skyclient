@@ -46,21 +46,21 @@ pub struct ModrinthSearchPage {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-struct InstalledContentManifest {
-    items: HashMap<String, InstalledContentEntry>,
+pub(crate) struct InstalledContentManifest {
+    pub(crate) items: HashMap<String, InstalledContentEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct InstalledContentEntry {
-    slug: String,
-    name: String,
-    summary: String,
-    content_type: String, // "mod" | "resourcepack" | "shader"
-    icon_url: Option<String>,
-    version_number: String,
-    file_name: String,
-    sha1: Option<String>,
+pub(crate) struct InstalledContentEntry {
+    pub(crate) slug: String,
+    pub(crate) name: String,
+    pub(crate) summary: String,
+    pub(crate) content_type: String, // "mod" | "resourcepack" | "shader"
+    pub(crate) icon_url: Option<String>,
+    pub(crate) version_number: String,
+    pub(crate) file_name: String,
+    pub(crate) sha1: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -170,7 +170,7 @@ const CURATED_MODS: &[CuratedModDef] = &[
     },
 ];
 
-fn subfolder_for_type(inst_dir: &Path, content_type: &str) -> PathBuf {
+pub(crate) fn subfolder_for_type(inst_dir: &Path, content_type: &str) -> PathBuf {
     match content_type {
         "resourcepack" => inst_dir.join("resourcepacks"),
         "shader" => inst_dir.join("shaderpacks"),
@@ -178,7 +178,7 @@ fn subfolder_for_type(inst_dir: &Path, content_type: &str) -> PathBuf {
     }
 }
 
-fn load_manifest(inst_dir: &Path) -> InstalledContentManifest {
+pub(crate) fn load_manifest(inst_dir: &Path) -> InstalledContentManifest {
     let path = inst_dir.join("sky_content.json");
     let Ok(raw) = fs::read_to_string(path) else {
         return InstalledContentManifest::default();
@@ -186,7 +186,7 @@ fn load_manifest(inst_dir: &Path) -> InstalledContentManifest {
     serde_json::from_str(&raw).unwrap_or_default()
 }
 
-fn save_manifest(inst_dir: &Path, manifest: &InstalledContentManifest) -> Result<(), String> {
+pub(crate) fn save_manifest(inst_dir: &Path, manifest: &InstalledContentManifest) -> Result<(), String> {
     let path = inst_dir.join("sky_content.json");
     let raw = serde_json::to_string_pretty(manifest)
         .map_err(|e| format!("Failed serializing instance content manifest: {e}"))?;
@@ -676,3 +676,126 @@ pub async fn search_modrinth(
         offset,
     })
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModConflictWarning {
+    pub id: String,
+    pub severity: String, // "error" | "warning"
+    pub title: String,
+    pub detail: String,
+    pub fix_action: Option<String>, // "disable" | "enable"
+    pub fix_slug: Option<String>,
+}
+
+pub fn check_instance_conflicts(
+    instance_id: &str,
+    mc_version: &str,
+    enabled_mods: &[String],
+    include_sky_client: bool,
+) -> Result<Vec<ModConflictWarning>, String> {
+    let items = list_instance_content(instance_id, enabled_mods, include_sky_client)?;
+    let active_mods: Vec<&LauncherContentItem> = items
+        .iter()
+        .filter(|i| i.content_type == "mod" && i.enabled)
+        .collect();
+
+    let has_mod = |needle: &str| active_mods.iter().any(|m| m.slug.eq_ignore_ascii_case(needle));
+    let mut warnings = Vec::new();
+
+    if has_mod("sodium") && (has_mod("optifabric") || has_mod("optifine")) {
+        let off_slug = if has_mod("optifabric") { "optifabric" } else { "optifine" };
+        warnings.push(ModConflictWarning {
+            id: "sodium-optifine".to_string(),
+            severity: "error".to_string(),
+            title: "Sodium conflicts with OptiFabric / OptiFine".to_string(),
+            detail: "Sodium and OptiFine both replace Minecraft's rendering pipeline and will crash on launch if active together.".to_string(),
+            fix_action: Some("disable".to_string()),
+            fix_slug: Some(off_slug.to_string()),
+        });
+    }
+
+    if has_mod("iris") && !has_mod("sodium") {
+        warnings.push(ModConflictWarning {
+            id: "iris-needs-sodium".to_string(),
+            severity: "error".to_string(),
+            title: "Iris Shaders requires Sodium".to_string(),
+            detail: "Iris cannot initialize shaders without Sodium enabled in the same profile.".to_string(),
+            fix_action: if items.iter().any(|m| m.slug == "sodium") {
+                Some("enable".to_string())
+            } else {
+                None
+            },
+            fix_slug: Some("sodium".to_string()),
+        });
+    }
+
+    if has_mod("iris") && (has_mod("canvas") || has_mod("canvas-renderer")) {
+        let bad = if has_mod("canvas") { "canvas" } else { "canvas-renderer" };
+        warnings.push(ModConflictWarning {
+            id: "iris-canvas".to_string(),
+            severity: "error".to_string(),
+            title: "Multiple shader renderers active".to_string(),
+            detail: "Iris Shaders and Canvas Renderer cannot run together.".to_string(),
+            fix_action: Some("disable".to_string()),
+            fix_slug: Some(bad.to_string()),
+        });
+    }
+
+    if !active_mods.is_empty() && !has_mod("fabric-api") {
+        let needs_fapi = active_mods.iter().any(|m| m.slug != "fabric-api");
+        if needs_fapi {
+            warnings.push(ModConflictWarning {
+                id: "missing-fabric-api".to_string(),
+                severity: "warning".to_string(),
+                title: "Fabric API is disabled or missing".to_string(),
+                detail: "Most Fabric mods including Sky Client require Fabric API to boot cleanly.".to_string(),
+                fix_action: if items.iter().any(|m| m.slug == "fabric-api") {
+                    Some("enable".to_string())
+                } else {
+                    None
+                },
+                fix_slug: Some("fabric-api".to_string()),
+            });
+        }
+    }
+
+    if has_mod("sodium-extra") && !has_mod("sodium") {
+        warnings.push(ModConflictWarning {
+            id: "sodium-extra-needs-sodium".to_string(),
+            severity: "warning".to_string(),
+            title: "Sodium Extra requires Sodium".to_string(),
+            detail: "Enable Sodium or disable Sodium Extra to avoid missing-dependency startup errors.".to_string(),
+            fix_action: Some("disable".to_string()),
+            fix_slug: Some("sodium-extra".to_string()),
+        });
+    }
+
+    if has_mod("reeses-sodium-options") && !has_mod("sodium") {
+        warnings.push(ModConflictWarning {
+            id: "reeses-needs-sodium".to_string(),
+            severity: "warning".to_string(),
+            title: "Reese's Sodium Options requires Sodium".to_string(),
+            detail: "Enable Sodium or disable Reese's Sodium Options.".to_string(),
+            fix_action: Some("disable".to_string()),
+            fix_slug: Some("reeses-sodium-options".to_string()),
+        });
+    }
+
+    let is_modern_mc = mc_version.starts_with("1.20.")
+        || mc_version.starts_with("1.21")
+        || mc_version.starts_with("26.");
+    if is_modern_mc && has_mod("starlight") {
+        warnings.push(ModConflictWarning {
+            id: "starlight-obsolete".to_string(),
+            severity: "warning".to_string(),
+            title: "Starlight is redundant on Minecraft 1.20+".to_string(),
+            detail: "Modern Minecraft already includes the optimized lighting engine and Starlight may cause incompatibilities.".to_string(),
+            fix_action: Some("disable".to_string()),
+            fix_slug: Some("starlight".to_string()),
+        });
+    }
+
+    Ok(warnings)
+}
+

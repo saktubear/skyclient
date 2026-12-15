@@ -27,6 +27,3 @@ npm run tauri dev      # Run desktop launcher locally
 npm run tauri build    # Build .exe/.msi on Windows or .AppImage/.deb on Linux
 ```
 
-## Notes on Microsoft Sign-In
-
-In **Settings → Microsoft Azure Client ID**, you can supply your own registered Azure App Client ID (with `XboxLive.signin offline_access` mobile/desktop public client flow enabled) if needed.

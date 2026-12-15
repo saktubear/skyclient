@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   Compass,
   Copy,
@@ -23,6 +25,7 @@ import {
   Shield,
   Sparkles,
   Trash2,
+  Upload,
   User,
   UserCheck,
   X,
@@ -33,6 +36,7 @@ import {
   closeWindow,
   type ContentType,
   type DeviceCodeResponse,
+  type ExportedProfileArchive,
   fetchAllMinecraftVersions,
   type GameExitEvent,
   hydrateModrinthIcons,
@@ -41,14 +45,19 @@ import {
   type LauncherContentItem,
   type LauncherSettings,
   type LauncherSnapshot,
+  type LauncherUpdateStatus,
   type LaunchProgress,
   listenEvent,
+  type MinecraftProfileDetails,
   minimizeWindow,
+  type ModConflictWarning,
   type ModrinthSearchPage,
   type ModrinthSearchResult,
+  type ScreenshotItem,
 } from './lib/tauri';
 
 type MainSection = 'home' | 'instances' | 'instance-detail' | 'discover' | 'settings';
+type ProfileDetailTab = ContentType | 'screenshots';
 type AuthModalTab = 'offline' | 'microsoft';
 
 function getPreviewParams(): { initialSection: MainSection; isEmbed: boolean } {
@@ -73,53 +82,17 @@ const RESOLUTION_PRESETS = [
 
 const RAM_PRESETS = [2048, 4096, 6144, 8192];
 
-type ShowcaseFilter = 'all' | 'launcher' | 'client';
-
 interface ShowcaseItem {
   id: string;
-  category: 'launcher' | 'client';
   kicker: string;
   title: string;
   caption: string;
   image: string;
-  actionLabel?: string;
-  actionTarget?: 'create-profile' | 'discover' | 'account';
 }
 
 const SHOWCASE_ITEMS: ShowcaseItem[] = [
   {
-    id: 'launcher-versions',
-    category: 'launcher',
-    kicker: 'Launcher · New',
-    title: 'Minecraft 1.7.10 – 26.3 Support',
-    caption: 'Create Sky Client or clean Vanilla profiles across every release up to 26.3.',
-    image: '/assets/showcase/launcher_universal_versions_1797265661673.jpg',
-    actionLabel: 'Create Profile',
-    actionTarget: 'create-profile',
-  },
-  {
-    id: 'launcher-modrinth',
-    category: 'launcher',
-    kicker: 'Launcher · New',
-    title: 'Integrated Modrinth Browser',
-    caption: 'Infinite-scroll catalog for Fabric mods, resource packs, and shader packs.',
-    image: '/assets/showcase/launcher_modrinth_mods_1797265662495.jpg',
-    actionLabel: 'Browse Modrinth',
-    actionTarget: 'discover',
-  },
-  {
-    id: 'launcher-skin',
-    category: 'launcher',
-    kicker: 'Launcher · New',
-    title: 'Live Skin & Nametag Stage',
-    caption: 'Posed player skin preview with instant Offline and Microsoft account switching.',
-    image: '/assets/showcase/launcher_skin_profiles_1797265663881.jpg',
-    actionLabel: 'Switch Account',
-    actionTarget: 'account',
-  },
-  {
     id: 'client-menu',
-    category: 'client',
     kicker: 'In-Game Client',
     title: 'Modular Client Menu',
     caption: 'Category filters, instant search, Default profile, and per-module settings.',
@@ -127,7 +100,6 @@ const SHOWCASE_ITEMS: ShowcaseItem[] = [
   },
   {
     id: 'client-hud',
-    category: 'client',
     kicker: 'In-Game Client',
     title: 'Drag & Drop HUD Editor',
     caption: 'Snap-grid customization for Keystrokes, FPS, Ping, Potion Effects, and Armor.',
@@ -135,7 +107,6 @@ const SHOWCASE_ITEMS: ShowcaseItem[] = [
   },
   {
     id: 'client-hitboxes',
-    category: 'client',
     kicker: 'In-Game Client',
     title: 'Clean Entity Hitboxes',
     caption: 'Crisp custom-colored Gizmo hitboxes with distracting eye lines off by default.',
@@ -252,6 +223,14 @@ function PlayerAvatar({ username, size = 28, bust = false }: { username: string;
   );
 }
 
+function DiscordLogo({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" />
+    </svg>
+  );
+}
+
 function PlayerSkinModel({ username }: { username: string }) {
   const cleanName = username.trim() || 'Steve';
   const [stage, setStage] = useState<0 | 1 | 2>(0);
@@ -290,8 +269,7 @@ export default function App() {
   const [{ initialSection, isEmbed }] = useState(getPreviewParams);
   const [section, setSection] = useState<MainSection>(initialSection);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('sky-client-1.21.11');
-  const [profileContentTab, setProfileContentTab] = useState<ContentType>('mod');
-  const [showcaseFilter, setShowcaseFilter] = useState<ShowcaseFilter>('all');
+  const [profileContentTab, setProfileContentTab] = useState<ProfileDetailTab>('mod');
   const [lightboxItem, setLightboxItem] = useState<ShowcaseItem | null>(null);
 
   const [snapshot, setSnapshot] = useState<LauncherSnapshot | null>(null);
@@ -303,21 +281,41 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  // Create Instance modal
+  // Create Instance & Import .mrpack modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newInstanceName, setNewInstanceName] = useState('');
   const [newInstanceVersion, setNewInstanceVersion] = useState('26.3');
   const [includeSkyClient, setIncludeSkyClient] = useState(true);
   const [versionFilter, setVersionFilter] = useState('');
+  const [importingPack, setImportingPack] = useState(false);
+  const [exportingPack, setExportingPack] = useState(false);
+  const mrpackInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Account modal (Offline & Microsoft)
+  // Account, Skin & Cape modal
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [authTab, setAuthTab] = useState<AuthModalTab>('offline');
   const [offlineName, setOfflineName] = useState('');
   const [deviceCode, setDeviceCode] = useState<DeviceCodeResponse | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
+  const [profileDetails, setProfileDetails] = useState<MinecraftProfileDetails | null>(null);
+  const [skinVariant, setSkinVariant] = useState<'classic' | 'slim'>('classic');
+  const [skinFileBase64, setSkinFileBase64] = useState<string | null>(null);
+  const [skinFileName, setSkinFileName] = useState<string>('');
+  const [skinSaving, setSkinSaving] = useState(false);
+  const [skinNotice, setSkinNotice] = useState<string | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+
+  // Profile Conflicts & Screenshots
+  const [profileConflicts, setProfileConflicts] = useState<ModConflictWarning[]>([]);
+  const [screenshots, setScreenshots] = useState<ScreenshotItem[]>([]);
+  const [loadingScreenshots, setLoadingScreenshots] = useState(false);
+  const [activeScreenshot, setActiveScreenshot] = useState<ScreenshotItem | null>(null);
+
+  // Launcher Auto-Updater
+  const [updateStatus, setUpdateStatus] = useState<LauncherUpdateStatus | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
 
   // Modrinth Discover Infinite Scroll state
   const [discoverType, setDiscoverType] = useState<ContentType>('mod');
@@ -359,11 +357,23 @@ export default function App() {
     let unlistenProgress = () => {};
     let unlistenStarted = () => {};
     let unlistenExit = () => {};
+    let unlistenUpdate = () => {};
 
     listenEvent<LaunchProgress>('launch-progress', (payload) => {
       setProgress(payload);
     }).then((fn) => {
       unlistenProgress = fn;
+    });
+
+    listenEvent<LauncherUpdateStatus>('launcher-update-status', (payload) => {
+      setUpdateStatus(payload);
+      if (payload.stage === 'downloading' || payload.stage === 'installing') {
+        setInstallingUpdate(true);
+      } else if (payload.stage === 'error' || payload.stage === 'up-to-date') {
+        setInstallingUpdate(false);
+      }
+    }).then((fn) => {
+      unlistenUpdate = fn;
     });
 
     listenEvent<string>('game-started', (startedId) => {
@@ -392,6 +402,7 @@ export default function App() {
 
     return () => {
       unlistenProgress();
+      unlistenUpdate();
       unlistenStarted();
       unlistenExit();
       if (pollTimerRef.current) window.clearInterval(pollTimerRef.current);
@@ -763,6 +774,192 @@ export default function App() {
     window.setTimeout(() => setCopiedCode(false), 1600);
   };
 
+  useEffect(() => {
+    if (section !== 'instance-detail' || !viewedInstance) return;
+    invokeCommand<ModConflictWarning[]>('check_profile_conflicts', {
+      instanceId: viewedInstance.id,
+    })
+      .then((list) => setProfileConflicts(list))
+      .catch(() => setProfileConflicts([]));
+  }, [section, viewedInstance?.id, snapshot?.contentByInstance]);
+
+  useEffect(() => {
+    if (section !== 'instance-detail' || profileContentTab !== 'screenshots' || !viewedInstance) return;
+    setLoadingScreenshots(true);
+    invokeCommand<ScreenshotItem[]>('get_instance_screenshots', {
+      instanceId: viewedInstance.id,
+    })
+      .then((list) => setScreenshots(list))
+      .catch(() => setScreenshots([]))
+      .finally(() => setLoadingScreenshots(false));
+  }, [section, profileContentTab, viewedInstance?.id]);
+
+  useEffect(() => {
+    if (!accountModalOpen || !activeAccount || activeAccount.accountType !== 'msa') {
+      setProfileDetails(null);
+      return;
+    }
+    invokeCommand<MinecraftProfileDetails>('get_minecraft_profile_details', {
+      accountId: activeAccount.id,
+    })
+      .then((details) => setProfileDetails(details))
+      .catch(() => setProfileDetails(null));
+  }, [accountModalOpen, activeAccount?.id, activeAccount?.accountType]);
+
+  const handleImportMrpackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingPack(true);
+    setErrorMsg(null);
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) {
+        bin += String.fromCharCode(buf[i]);
+      }
+      const b64 = btoa(bin);
+      const packBaseName = file.name.replace(/\.(mrpack|zip)$/i, '');
+      const updated = await invokeCommand<LauncherSnapshot>('import_profile_mrpack', {
+        name: packBaseName,
+        mrpackBase64: b64,
+      });
+      setSnapshot(updated);
+      setSelectedInstanceId(updated.activeInstanceId);
+      setSection('instance-detail');
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setImportingPack(false);
+    }
+  };
+
+  const handleExportMrpack = async (instanceId: string) => {
+    setExportingPack(true);
+    setErrorMsg(null);
+    try {
+      const archive = await invokeCommand<ExportedProfileArchive>('export_profile_mrpack', {
+        instanceId,
+      });
+      const bin = atob(archive.base64Data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = archive.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setExportingPack(false);
+    }
+  };
+
+  const handleDeleteScreenshot = async (instanceId: string, fileName: string) => {
+    try {
+      const next = await invokeCommand<ScreenshotItem[]>('remove_instance_screenshot', {
+        instanceId,
+        fileName,
+      });
+      setScreenshots(next);
+      if (activeScreenshot?.fileName === fileName) {
+        setActiveScreenshot(null);
+      }
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleSelectSkinFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 256 * 1024) {
+      setErrorMsg('Skin PNG must be 256 KB or smaller.');
+      return;
+    }
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i++) {
+      bin += String.fromCharCode(buf[i]);
+    }
+    setSkinFileBase64(btoa(bin));
+    setSkinFileName(file.name);
+    setSkinNotice(null);
+  };
+
+  const handleUploadSkin = async () => {
+    if (!activeAccount || activeAccount.accountType !== 'msa' || !skinFileBase64) return;
+    setSkinSaving(true);
+    setErrorMsg(null);
+    setSkinNotice(null);
+    try {
+      const updated = await invokeCommand<MinecraftProfileDetails>('upload_minecraft_skin_file', {
+        accountId: activeAccount.id,
+        variant: skinVariant,
+        pngBase64: skinFileBase64,
+      });
+      setProfileDetails(updated);
+      setSkinFileBase64(null);
+      setSkinFileName('');
+      setSkinNotice('Skin updated on Minecraft account.');
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setSkinSaving(false);
+    }
+  };
+
+  const handleSetCape = async (capeId: string | null) => {
+    if (!activeAccount || activeAccount.accountType !== 'msa') return;
+    setSkinSaving(true);
+    setErrorMsg(null);
+    setSkinNotice(null);
+    try {
+      const updated = await invokeCommand<MinecraftProfileDetails>('set_minecraft_cape', {
+        accountId: activeAccount.id,
+        capeId,
+      });
+      setProfileDetails(updated);
+      setSkinNotice(capeId ? 'Cape equipped.' : 'Cape hidden.');
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setSkinSaving(false);
+    }
+  };
+
+  const handleCheckLauncherUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const status = await invokeCommand<LauncherUpdateStatus>('check_launcher_update');
+      setUpdateStatus(status);
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallLauncherUpdate = async () => {
+    setInstallingUpdate(true);
+    setErrorMsg(null);
+    try {
+      const status = await invokeCommand<LauncherUpdateStatus>('install_launcher_update');
+      setUpdateStatus(status);
+    } catch (err) {
+      setErrorMsg(String(err));
+      setInstallingUpdate(false);
+    }
+  };
+
   if (!snapshot || !draftSettings || !activeInstance || !viewedInstance) {
     return (
       <div className="h-full w-full sky-textured-canvas flex items-center justify-center text-zinc-400 text-sm">
@@ -772,10 +969,6 @@ export default function App() {
   }
 
   const filteredProfileItems = viewedContent.filter((item) => item.contentType === profileContentTab);
-  const filteredShowcase =
-    showcaseFilter === 'all'
-      ? SHOWCASE_ITEMS
-      : SHOWCASE_ITEMS.filter((item) => item.category === showcaseFilter);
 
   const navItems: Array<{ id: MainSection; label: string; icon: typeof Home }> = [
     { id: 'home', label: 'Home', icon: Home },
@@ -796,18 +989,6 @@ export default function App() {
 
   const isActiveLaunching = launchingInstanceId === activeInstance.id;
   const isActiveRunning = runningInstanceIds.includes(activeInstance.id);
-
-  const runShowcaseAction = (target?: ShowcaseItem['actionTarget']) => {
-    setLightboxItem(null);
-    if (target === 'create-profile') {
-      setCreateModalOpen(true);
-    } else if (target === 'discover') {
-      openDiscoverForProfile('mod', activeInstance.id);
-    } else if (target === 'account') {
-      setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
-      setAccountModalOpen(true);
-    }
-  };
 
   return (
     <div className="h-full w-full sky-textured-canvas text-zinc-100 flex flex-col md:flex-row overflow-hidden">
@@ -978,6 +1159,30 @@ export default function App() {
           </div>
         </header>
 
+        {updateStatus && (updateStatus.updateAvailable || updateStatus.stage === 'downloading' || updateStatus.stage === 'installing') && (
+          <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-xl sky-glass-panel border border-[#16B85C]/40 text-xs text-zinc-100 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {installingUpdate ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399] shrink-0" />
+              ) : (
+                <Download className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              )}
+              <span className="truncate">
+                {updateStatus.message || `Sky Launcher ${updateStatus.latestVersion ?? ''} available`}
+              </span>
+            </div>
+            {!installingUpdate && (
+              <button
+                type="button"
+                onClick={handleInstallLauncherUpdate}
+                className="sky-btn h-7 px-3 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-[11px] font-bold text-white cursor-pointer shrink-0"
+              >
+                Update &amp; Restart
+              </button>
+            )}
+          </div>
+        )}
+
         {errorMsg && (
           <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-xl sky-glass-panel border border-red-500/35 text-xs text-red-200 flex items-center justify-between gap-3 shrink-0">
             <span className="truncate">{errorMsg}</span>
@@ -1014,13 +1219,6 @@ export default function App() {
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white truncate">
                       {activeInstance.name}
                     </h1>
-                    <p className="text-xs text-zinc-300/90 tabular-nums truncate">
-                      {activeInstance.enabledMods.length} active packages ·{' '}
-                      {(draftSettings.ramMb / 1024).toFixed(1)} GB RAM ·{' '}
-                      {activeAccount
-                        ? `${activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}: ${activeAccount.username}`
-                        : 'Choose an offline or Microsoft account'}
-                    </p>
                   </div>
 
                   {/* Right Group: Posed Player Skin + Nametag & Launch Actions */}
@@ -1186,55 +1384,17 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* 3. Launcher & Client Visual Showcase (Screenshots + New Feature Highlights) */}
+                {/* 3. Sky Client Visual Showcase (3 In-Game Screenshots) */}
                 <section className="sky-glass-panel rounded-2xl border border-white/[0.08] p-4 sm:p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-white">
-                        Launcher &amp; Client Showcase
-                      </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        Screenshots and new additions built into Sky Launcher &amp; Sky Client
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1 p-1 rounded-lg bg-[#111318]/85 border border-white/[0.08]">
-                        {(
-                          [
-                            { id: 'all', label: 'All' },
-                            { id: 'launcher', label: 'Launcher' },
-                            { id: 'client', label: 'In-Game' },
-                          ] as Array<{ id: ShowcaseFilter; label: string }>
-                        ).map((tab) => (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setShowcaseFilter(tab.id)}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                              showcaseFilter === tab.id
-                                ? 'bg-white/[0.12] text-white'
-                                : 'text-zinc-400 hover:text-white'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => openDiscoverForProfile('mod', activeInstance.id)}
-                        className="hidden sm:flex items-center gap-1 text-xs font-medium text-[#34D399] hover:text-[#6EE7B7] transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <span>Browse Modrinth</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-white">Sky Client Showcase</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      In-game screenshots from Sky Client
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {filteredShowcase.map((item) => (
+                    {SHOWCASE_ITEMS.map((item) => (
                       <button
                         key={item.id}
                         type="button"
@@ -1287,14 +1447,37 @@ export default function App() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setCreateModalOpen(true)}
-                    className="sky-btn h-9 px-4 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#111215] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create New Profile</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={mrpackInputRef}
+                      type="file"
+                      accept=".mrpack,.zip"
+                      onChange={handleImportMrpackFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={importingPack}
+                      onClick={() => mrpackInputRef.current?.click()}
+                      className="sky-btn h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-zinc-100 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      {importingPack ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399]" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5 text-[#34D399]" />
+                      )}
+                      <span>{importingPack ? 'Importing...' : 'Import .mrpack'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(true)}
+                      className="sky-btn h-9 px-4 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#111215] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create New Profile</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -1437,6 +1620,20 @@ export default function App() {
 
                     <button
                       type="button"
+                      disabled={exportingPack}
+                      onClick={() => handleExportMrpack(viewedInstance.id)}
+                      className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      {exportingPack ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-300" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5 text-zinc-400" />
+                      )}
+                      <span>Export .mrpack</span>
+                    </button>
+
+                    <button
+                      type="button"
                       disabled={modSyncing}
                       onClick={() => handleSyncInstance(viewedInstance.id)}
                       className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-semibold text-[#34D399] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
@@ -1475,15 +1672,19 @@ export default function App() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-1 p-1 rounded-lg bg-black/30 border border-white/[0.08] backdrop-blur-sm">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-black/30 border border-white/[0.08] backdrop-blur-sm">
                     {(
                       [
                         { id: 'mod', label: 'Mods' },
                         { id: 'resourcepack', label: 'Resource Packs' },
                         { id: 'shader', label: 'Shaders' },
-                      ] as Array<{ id: ContentType; label: string }>
+                        { id: 'screenshots', label: 'Screenshots' },
+                      ] as Array<{ id: ProfileDetailTab; label: string }>
                     ).map((sub) => {
-                      const count = viewedContent.filter((i) => i.contentType === sub.id).length;
+                      const count =
+                        sub.id === 'screenshots'
+                          ? screenshots.length
+                          : viewedContent.filter((i) => i.contentType === sub.id).length;
                       const active = profileContentTab === sub.id;
                       return (
                         <button
@@ -1496,33 +1697,164 @@ export default function App() {
                               : 'text-zinc-400 hover:text-zinc-200'
                           }`}
                         >
-                          {sub.label} ({count})
+                          {sub.label}
+                          {sub.id !== 'screenshots' || screenshots.length > 0 ? ` (${count})` : ''}
                         </button>
                       );
                     })}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
-                    className="sky-btn sky-btn-launch h-8 px-3.5 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      Add{' '}
-                      {profileContentTab === 'mod'
-                        ? 'Mods'
-                        : profileContentTab === 'resourcepack'
-                        ? 'Resource Packs'
-                        : 'Shaders'}{' '}
-                      from Modrinth
-                    </span>
-                  </button>
+                  {profileContentTab === 'screenshots' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        invokeCommand('open_instance_screenshots_folder', {
+                          instanceId: viewedInstance.id,
+                        }).catch(() => {})
+                      }
+                      className="sky-btn h-8 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Open Screenshots Folder</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
+                      className="sky-btn sky-btn-launch h-8 px-3.5 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>
+                        Add{' '}
+                        {profileContentTab === 'mod'
+                          ? 'Mods'
+                          : profileContentTab === 'resourcepack'
+                          ? 'Resource Packs'
+                          : 'Shaders'}{' '}
+                        from Modrinth
+                      </span>
+                    </button>
+                  )}
                 </div>
 
-                {/* Modrinth Content List for Profile */}
+                {/* Mod Conflict Checker Banner */}
+                {profileContentTab === 'mod' && profileConflicts.length > 0 && (
+                  <div className="mt-3 space-y-2 shrink-0">
+                    {profileConflicts.map((conflict) => (
+                      <div
+                        key={conflict.id}
+                        className={`rounded-xl px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                          conflict.severity === 'error'
+                            ? 'bg-red-500/10 border-red-500/35 text-red-200'
+                            : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <div className="font-bold text-white">{conflict.title}</div>
+                            <div className="text-[11px] opacity-90">{conflict.detail}</div>
+                          </div>
+                        </div>
+                        {conflict.fixAction && conflict.fixSlug && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleContent(
+                                viewedInstance.id,
+                                conflict.fixSlug!,
+                                conflict.fixAction === 'enable',
+                              )
+                            }
+                            className="sky-btn h-7 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            {conflict.fixAction === 'enable'
+                              ? `Enable ${conflict.fixSlug}`
+                              : `Disable ${conflict.fixSlug}`}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Modrinth Content List or Screenshots Gallery */}
                 <div className="flex-1 overflow-y-auto mt-4 pr-1 space-y-2">
-                  {filteredProfileItems.length === 0 ? (
+                  {profileContentTab === 'screenshots' ? (
+                    loadingScreenshots ? (
+                      <div className="sky-glass-panel rounded-xl p-10 flex items-center justify-center">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#34D399]" />
+                      </div>
+                    ) : screenshots.length === 0 ? (
+                      <div className="sky-glass-panel rounded-xl p-8 text-center space-y-3">
+                        <div className="w-10 h-10 rounded-lg bg-white/[0.06] border border-white/[0.1] text-zinc-300 flex items-center justify-center mx-auto">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-sm font-bold text-white">No screenshots yet</div>
+                          <p className="text-xs text-zinc-400 mt-1">
+                            Press F2 in-game while playing {viewedInstance.name} and your captures will appear here automatically.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            invokeCommand('open_instance_screenshots_folder', {
+                              instanceId: viewedInstance.id,
+                            }).catch(() => {})
+                          }
+                          className="sky-btn h-8 px-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.1] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          <span>Open Folder</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {screenshots.map((shot) => (
+                          <div
+                            key={shot.fileName}
+                            className="sky-glass-card rounded-xl border border-white/[0.08] overflow-hidden flex flex-col"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setActiveScreenshot(shot)}
+                              className="relative aspect-video bg-black/50 overflow-hidden cursor-pointer group"
+                            >
+                              <img
+                                src={shot.dataUrl}
+                                alt={shot.fileName}
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                              />
+                              <span className="absolute bottom-2 right-2 w-7 h-7 rounded-lg bg-black/70 border border-white/[0.14] flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Maximize2 className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
+                            <div className="px-3 py-2 flex items-center justify-between gap-2 border-t border-white/[0.06]">
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-medium text-white truncate">
+                                  {shot.fileName}
+                                </div>
+                                <div className="text-[10px] text-zinc-400 tabular-nums">
+                                  {(shot.sizeBytes / 1024).toFixed(0)} KB
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${shot.fileName}`}
+                                onClick={() =>
+                                  handleDeleteScreenshot(viewedInstance.id, shot.fileName)
+                                }
+                                className="p-1.5 text-zinc-500 hover:text-red-400 cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  ) : filteredProfileItems.length === 0 ? (
                     <div className="sky-glass-panel rounded-xl p-8 text-center space-y-3">
                       <div className="w-10 h-10 rounded-lg bg-[#162B22] text-[#34D399] flex items-center justify-center mx-auto">
                         <ModrinthLogo className="w-5 h-5" />
@@ -1993,6 +2325,26 @@ export default function App() {
 
                     <label className="flex items-center justify-between gap-4 cursor-pointer pt-2.5 border-t border-white/[0.07]">
                       <div>
+                        <div className="font-semibold text-white">Auto-update Sky Launcher</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Automatically install new Sky Launcher builds whenever updates are pushed
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={draftSettings.autoUpdateLauncher}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            autoUpdateLauncher: e.target.checked,
+                          })
+                        }
+                        className="w-4 h-4 accent-[#16B85C] cursor-pointer shrink-0"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-4 cursor-pointer pt-2.5 border-t border-white/[0.07]">
+                      <div>
                         <div className="font-semibold text-white">Minimize launcher on start</div>
                         <div className="text-[11px] text-zinc-400">
                           Hide Sky Launcher while Minecraft is running and restore on exit
@@ -2007,6 +2359,73 @@ export default function App() {
                         className="w-4 h-4 accent-[#16B85C] cursor-pointer shrink-0"
                       />
                     </label>
+
+                    <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-white">Launcher Updates</div>
+                        <div className="text-[11px] text-zinc-400">
+                          {updateStatus?.message ?? 'Check for newer Sky Launcher builds'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {updateStatus?.updateAvailable && (
+                          <button
+                            type="button"
+                            disabled={installingUpdate}
+                            onClick={handleInstallLauncherUpdate}
+                            className="sky-btn h-8 px-3 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-xs font-bold text-white cursor-pointer"
+                          >
+                            {installingUpdate ? 'Updating...' : 'Update & Restart'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={checkingUpdate}
+                          onClick={handleCheckLauncherUpdate}
+                          className="sky-btn h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-semibold text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`}
+                          />
+                          <span>{checkingUpdate ? 'Checking...' : 'Check for Updates'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sky-glass-panel rounded-xl p-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-start gap-2.5">
+                        <DiscordLogo className="w-4 h-4 text-[#34D399] mt-0.5 shrink-0" />
+                        <div>
+                          <div className="font-semibold text-white">Discord Rich Presence</div>
+                          <div className="text-[11px] text-zinc-400">
+                            Show Sky Client icon, game version, and website button on Discord (Windows &amp; Linux)
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-label="Toggle Discord Rich Presence"
+                        aria-checked={draftSettings.discordRpcEnabled}
+                        onClick={() =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            discordRpcEnabled: !draftSettings.discordRpcEnabled,
+                          })
+                        }
+                        className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+                          draftSettings.discordRpcEnabled ? 'bg-[#16B85C]' : 'bg-white/[0.12]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
+                            draftSettings.discordRpcEnabled ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="sky-glass-panel rounded-xl p-4 space-y-3">
@@ -2017,19 +2436,6 @@ export default function App() {
                         value={draftSettings.jvmArgs}
                         onChange={(e) =>
                           setDraftSettings({ ...draftSettings, jvmArgs: e.target.value })
-                        }
-                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-white/[0.25]"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-white block mb-1.5">
-                        Microsoft Azure Client ID
-                      </label>
-                      <input
-                        type="text"
-                        value={draftSettings.msClientId}
-                        onChange={(e) =>
-                          setDraftSettings({ ...draftSettings, msClientId: e.target.value })
                         }
                         className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/[0.09] font-mono text-[11px] text-zinc-200 focus:outline-none focus:border-white/[0.25]"
                       />
@@ -2366,6 +2772,155 @@ export default function App() {
                 )}
               </div>
             )}
+
+            {/* Custom Skin & Cape Manager */}
+            <div className="rounded-xl bg-gradient-to-br from-[#163026] via-[#142026] to-[#12161E] border border-[#1BD96A]/45 shadow-[0_10px_28px_rgba(27,217,106,0.14)] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-lg bg-[#16B85C]/25 border border-[#1BD96A]/50 flex items-center justify-center text-[#34D399]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="text-xs font-bold text-white">Skin &amp; Cape Customizer</div>
+                </div>
+                {activeAccount?.accountType === 'msa' ? (
+                  <span className="px-2 py-0.5 rounded-md bg-[#16B85C]/20 border border-[#1BD96A]/40 text-[11px] text-[#6EE7B7] font-semibold">
+                    Microsoft Linked
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[11px] text-amber-200 font-semibold">
+                    Microsoft Required
+                  </span>
+                )}
+              </div>
+
+              {activeAccount?.accountType === 'msa' ? (
+                <div className="space-y-3 rounded-lg bg-black/35 border border-white/[0.12] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="sky-btn h-8 px-3 rounded-lg bg-[#16B85C]/25 hover:bg-[#16B85C]/35 border border-[#1BD96A]/55 text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5 text-[#6EE7B7]" />
+                      <span>{skinFileName || 'Choose .png Skin'}</span>
+                      <input
+                        type="file"
+                        accept="image/png"
+                        onChange={handleSelectSkinFile}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/50 border border-white/[0.12]">
+                      {(['classic', 'slim'] as const).map((variant) => (
+                        <button
+                          key={variant}
+                          type="button"
+                          onClick={() => setSkinVariant(variant)}
+                          className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
+                            skinVariant === variant
+                              ? 'bg-[#16B85C] text-white'
+                              : 'text-zinc-300 hover:text-white'
+                          }`}
+                        >
+                          {variant}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {skinFileBase64 && (
+                    <button
+                      type="button"
+                      disabled={skinSaving}
+                      onClick={handleUploadSkin}
+                      className="sky-btn sky-btn-launch w-full h-8 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-xs font-bold text-white cursor-pointer"
+                    >
+                      {skinSaving ? 'Uploading Skin...' : 'Upload Skin to Minecraft'}
+                    </button>
+                  )}
+
+                  {profileDetails && profileDetails.capes.length > 0 && (
+                    <div className="pt-2 border-t border-white/[0.12] space-y-1.5">
+                      <div className="text-[11px] font-semibold text-zinc-100">Owned Capes</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={skinSaving}
+                          onClick={() => handleSetCape(null)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                            !profileDetails.capes.some((c) => c.state === 'ACTIVE')
+                              ? 'bg-white/20 border-white/40 text-white'
+                              : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:text-white'
+                          }`}
+                        >
+                          No Cape
+                        </button>
+                        {profileDetails.capes.map((cape) => (
+                          <button
+                            key={cape.id}
+                            type="button"
+                            disabled={skinSaving}
+                            onClick={() => handleSetCape(cape.id)}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                              cape.state === 'ACTIVE'
+                                ? 'bg-[#16B85C]/25 border-[#1BD96A]/60 text-[#6EE7B7]'
+                                : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:text-white'
+                            }`}
+                          >
+                            {cape.alias || 'Cape'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {skinNotice && (
+                    <div className="text-[11px] text-[#6EE7B7] font-semibold">{skinNotice}</div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-zinc-200 leading-relaxed">
+                  Sign in with your Microsoft account above to upload custom PNG skins and equip capes directly from Sky Launcher.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Screenshot Lightbox Modal */}
+      {activeScreenshot && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setActiveScreenshot(null)}
+        >
+          <div
+            className="sky-glass-modal sky-modal-enter w-full max-w-4xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative bg-[#0F1115]">
+              <img
+                src={activeScreenshot.dataUrl}
+                alt={activeScreenshot.fileName}
+                className="w-full max-h-[70vh] object-contain mx-auto"
+              />
+              <button
+                type="button"
+                aria-label="Close screenshot"
+                onClick={() => setActiveScreenshot(null)}
+                className="sky-btn absolute top-3 right-3 w-8 h-8 rounded-lg bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/[0.14] flex items-center justify-center text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3 border-t border-white/[0.08] text-xs">
+              <span className="font-mono text-zinc-200 truncate">{activeScreenshot.fileName}</span>
+              <button
+                type="button"
+                onClick={() => handleDeleteScreenshot(viewedInstance.id, activeScreenshot.fileName)}
+                className="sky-btn h-8 px-3 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-200 font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2407,15 +2962,6 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                {lightboxItem.actionLabel && lightboxItem.actionTarget && (
-                  <button
-                    type="button"
-                    onClick={() => runShowcaseAction(lightboxItem.actionTarget)}
-                    className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#16B85C] hover:bg-[#1AC966] text-xs font-bold text-white cursor-pointer"
-                  >
-                    {lightboxItem.actionLabel}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setLightboxItem(null)}

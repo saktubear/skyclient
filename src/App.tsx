@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUp,
   ChevronDown,
@@ -6,10 +6,10 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
-  Laptop,
   Maximize2,
   Monitor,
   Package,
+  Play,
   Search,
   Terminal,
   X,
@@ -104,31 +104,30 @@ interface PreviewItem {
   category: PreviewCategory;
   title: string;
   subtitle: string;
-  src?: string;
-  launcherView?: 'home' | 'discover' | 'instances';
+  src: string;
 }
 
 const PREVIEW_ITEMS: PreviewItem[] = [
   {
     id: 'launcher-home',
     category: 'launcher',
-    launcherView: 'home',
-    title: 'Sky Launcher — Home & Launch',
-    subtitle: 'Instant profile launcher with Microsoft & Offline accounts and live Modrinth stack status.',
+    src: '/assets/showcase/website_launcher_home.jpg',
+    title: 'Sky Launcher — Main Home Page',
+    subtitle: 'Active profile hero with posed player skin & nametag, Jump back in, and feature showcase.',
+  },
+  {
+    id: 'launcher-modlist',
+    category: 'launcher',
+    src: '/assets/showcase/website_launcher_modlist.jpg',
+    title: 'Sky Launcher — Modrinth Modlist Page',
+    subtitle: 'Manage installed profile mods, resource packs, shaders, toggle switches, and Modrinth sync.',
   },
   {
     id: 'launcher-discover',
     category: 'launcher',
-    launcherView: 'discover',
-    title: 'Sky Launcher — Modrinth Browser',
-    subtitle: 'Infinite-scroll Modrinth catalog for Fabric mods, resource packs, and shader packs.',
-  },
-  {
-    id: 'launcher-instances',
-    category: 'launcher',
-    launcherView: 'instances',
-    title: 'Sky Launcher — Profiles & Running Status',
-    subtitle: 'Create Sky Client or clean Vanilla profiles across Minecraft versions up to 26.3.',
+    src: '/assets/showcase/website_launcher_discover.jpg',
+    title: 'Sky Launcher — Discover Modrinth Page',
+    subtitle: 'Infinite-scroll Modrinth browser for 1-click Fabric mods, resource packs, and shader installs.',
   },
   {
     id: 'ingame-menu',
@@ -152,44 +151,6 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     subtitle: 'Crisp custom-colored Gizmo hitboxes with distracting eye lines disabled by default.',
   },
 ];
-
-function ScaledLauncherFrame({ view }: { view: 'home' | 'discover' | 'instances' }) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = useState(0.32);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => {
-      const width = el.clientWidth;
-      if (width > 0) {
-        setScale(width / 1040);
-      }
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="relative w-full aspect-[16/10] bg-[#16181D] overflow-hidden">
-      <iframe
-        src={`/launcher.html?embed=1&view=${view}`}
-        title={`Sky Launcher ${view} preview`}
-        loading="lazy"
-        tabIndex={-1}
-        style={{
-          width: 1040,
-          height: 650,
-          transform: `scale(${scale})`,
-          transformOrigin: 'top left',
-        }}
-        className="border-0 pointer-events-none select-none"
-      />
-    </div>
-  );
-}
 
 interface ReleaseAssets {
   tagName: string | null;
@@ -234,6 +195,7 @@ export default function App() {
   const [previewFilter, setPreviewFilter] = useState<'all' | PreviewCategory>('all');
   const [activeShotIndex, setActiveShotIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [trailerOpen, setTrailerOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [releaseAssets, setReleaseAssets] = useState<ReleaseAssets | null>(null);
   const [tableFilter, setTableFilter] = useState<'ALL' | ModuleCategory>('ALL');
@@ -308,13 +270,16 @@ export default function App() {
   }, [lightboxOpen]);
 
   useEffect(() => {
-    if (!downloadModalOpen) return;
+    if (!downloadModalOpen && !trailerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDownloadModalOpen(false);
+      if (e.key === 'Escape') {
+        setDownloadModalOpen(false);
+        setTrailerOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [downloadModalOpen]);
+  }, [downloadModalOpen, trailerOpen]);
 
   const scrollTo = (id: string) => {
     const el = document.getElementById(id);
@@ -336,7 +301,7 @@ export default function App() {
   const fallbackReleaseOrActions = releaseAssets?.tagName ? GITHUB_RELEASES_URL : GITHUB_ACTIONS_URL;
 
   return (
-    <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)] selection:bg-[#00AF5C]/30 selection:text-white">
+    <div className="min-h-screen website-textured-bg text-[var(--color-ink)] selection:bg-[#00AF5C]/30 selection:text-white">
       {/* Scroll Progress Indicator */}
       <div
         className="fixed top-0 left-0 right-0 h-[2px] origin-left bg-[#00AF5C] z-50 pointer-events-none transition-all duration-75"
@@ -459,7 +424,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0E131E] border border-white/10">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0E131E]/90 border border-white/10 backdrop-blur-md">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -485,13 +450,14 @@ export default function App() {
                 })}
               </div>
 
-              <a
-                href="/launcher"
-                className="px-3 py-1.5 rounded-xl bg-[#0E131E] hover:bg-[#141B2A] border border-white/10 text-xs font-medium text-sky-300 hover:text-sky-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => setTrailerOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#00AF5C] hover:bg-[#00C668] text-[#04140A] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-sm"
               >
-                <Laptop className="w-3.5 h-3.5" />
-                <span>Open Interactive Preview</span>
-              </a>
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Watch 45s Video</span>
+              </button>
             </div>
           </div>
 
@@ -509,16 +475,12 @@ export default function App() {
                   className="client-card client-card-interactive overflow-hidden text-left group cursor-pointer flex flex-col"
                 >
                   <div className="relative aspect-[16/10] bg-[#05070B] overflow-hidden border-b border-white/10">
-                    {shot.category === 'launcher' && shot.launcherView ? (
-                      <ScaledLauncherFrame view={shot.launcherView} />
-                    ) : (
-                      <img
-                        src={shot.src}
-                        alt={shot.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                      />
-                    )}
+                    <img
+                      src={shot.src}
+                      alt={shot.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
                     <div className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/75 border border-white/15 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <Maximize2 className="w-3.5 h-3.5" />
                     </div>
@@ -911,13 +873,9 @@ export default function App() {
             </div>
 
             <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <a
-                href="/launcher.html"
-                className="inline-flex items-center gap-1.5 text-sky-300 hover:text-sky-200 font-medium"
-              >
-                <Laptop className="w-3.5 h-3.5" />
-                <span>Open Interactive Launcher Preview</span>
-              </a>
+              <span className="text-[var(--color-secondary)]">
+                Universal Sky Client Mod included inside Sky Launcher
+              </span>
               <a
                 href={GITHUB_ACTIONS_URL}
                 target="_blank"
@@ -932,7 +890,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Lightbox Modal for Full-Resolution Preview Inspection */}
+      {/* Lightbox Modal for Full-Resolution Screenshot Inspection */}
       {lightboxOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8"
@@ -947,41 +905,22 @@ export default function App() {
                 <h3 className="font-display text-base sm:text-lg font-bold">{activeShot.title}</h3>
                 <p className="text-xs text-slate-400">{activeShot.subtitle}</p>
               </div>
-              <div className="flex items-center gap-2">
-                {activeShot.category === 'launcher' && activeShot.launcherView && (
-                  <a
-                    href={`/launcher.html?view=${activeShot.launcherView}`}
-                    className="h-9 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white inline-flex items-center gap-1.5"
-                  >
-                    <span>Open Full View</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setLightboxOpen(false)}
-                  aria-label="Close preview"
-                  className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(false)}
+                aria-label="Close preview"
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
             <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
-              {activeShot.category === 'launcher' && activeShot.launcherView ? (
-                <iframe
-                  src={`/launcher.html?embed=1&view=${activeShot.launcherView}`}
-                  title={activeShot.title}
-                  className="w-full aspect-[16/10] max-h-[80vh] border-0 bg-[#080A0F]"
-                />
-              ) : (
-                <img
-                  src={activeShot.src}
-                  alt={activeShot.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto object-contain max-h-[80vh]"
-                />
-              )}
+              <img
+                src={activeShot.src}
+                alt={activeShot.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-auto object-contain max-h-[80vh]"
+              />
               <button
                 type="button"
                 aria-label="Previous preview"
@@ -1000,6 +939,57 @@ export default function App() {
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 45-Second Showcase Video Modal */}
+      {trailerOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8"
+          onClick={() => setTrailerOpen(false)}
+        >
+          <div
+            className="relative max-w-5xl w-full space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 text-white">
+              <div>
+                <h3 className="font-display text-base sm:text-lg font-bold">
+                  Sky Launcher &amp; Client — 45s Showcase
+                </h3>
+                <p className="text-xs text-slate-400">
+                  1080p 60fps beat-synced showcase reel
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/downloads/sky-client-showcase.mp4"
+                  download="sky-client-showcase.mp4"
+                  className="btn-modrinth !min-h-[36px] !px-3.5 !text-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download MP4</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setTrailerOpen(false)}
+                  aria-label="Close video"
+                  className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-white/15 bg-black shadow-2xl">
+              <video
+                src="/downloads/sky-client-showcase.mp4"
+                controls
+                autoPlay
+                playsInline
+                className="w-full aspect-video max-h-[80vh] bg-black"
+              />
             </div>
           </div>
         </div>

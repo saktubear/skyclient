@@ -1,29 +1,43 @@
 mod auth;
 mod config;
+mod discord_rpc;
 mod launcher;
 mod minecraft;
 mod mods;
+mod profiles;
+mod screenshots;
+mod updater;
+mod utils;
 
-use crate::auth::{AuthPollResult, DeviceCodeResponse};
+use crate::auth::{AuthPollResult, DeviceCodeResponse, MinecraftProfileDetails};
 use crate::config::{
     instance_dir, load_config, now_secs, save_config, InstanceProfile, LauncherConfig,
     LauncherSettings, MinecraftAccount,
 };
+use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::{detect_best_java, prepare_fabric_launch, LaunchProgress};
 use crate::mods::{
-    install_custom_content, list_instance_content, remove_content_file, search_modrinth,
-    sync_instance_mods, toggle_content_file, LauncherContentItem, ModrinthSearchPage,
+    check_instance_conflicts, install_custom_content, list_instance_content, remove_content_file,
+    search_modrinth, sync_instance_mods, toggle_content_file, LauncherContentItem,
+    ModConflictWarning, ModrinthSearchPage,
 };
+use crate::profiles::{export_mrpack_profile, import_mrpack_profile, ExportedProfileArchive};
+use crate::screenshots::{
+    delete_instance_screenshot, list_instance_screenshots, open_screenshots_folder, ScreenshotItem,
+};
+use crate::updater::LauncherUpdateStatus;
 use reqwest::Client;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
 pub struct AppState {
     pub http: Client,
     pub config: Mutex<LauncherConfig>,
+    pub discord_rpc: DiscordRpcManager,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -73,8 +87,39 @@ async fn save_launcher_settings(
     settings: LauncherSettings,
 ) -> Result<LauncherSnapshot, String> {
     let mut cfg = state.config.lock().await;
+    let prev_ms_id = cfg.settings.ms_client_id.clone();
+    let prev_discord_id = cfg.settings.discord_app_id.clone();
     cfg.settings = settings;
+    if cfg.settings.ms_client_id.trim().is_empty() {
+        cfg.settings.ms_client_id = if prev_ms_id.trim().is_empty() {
+            config::DEFAULT_MS_CLIENT_ID.to_string()
+        } else {
+            prev_ms_id
+        };
+    }
+    if cfg.settings.discord_app_id.trim().is_empty() {
+        cfg.settings.discord_app_id = if prev_discord_id.trim().is_empty() {
+            config::DEFAULT_DISCORD_APP_ID.to_string()
+        } else {
+            prev_discord_id
+        };
+    }
     save_config(&cfg)?;
+
+    let active_inst = cfg
+        .instances
+        .iter()
+        .find(|i| i.id == cfg.active_instance_id)
+        .or_else(|| cfg.instances.first());
+    if let Some(inst) = active_inst {
+        state.discord_rpc.update_launcher_presence(
+            cfg.settings.discord_rpc_enabled,
+            cfg.settings.discord_app_id.clone(),
+            inst.name.clone(),
+            inst.mc_version.clone(),
+        );
+    }
+
     build_snapshot(&cfg)
 }
 
@@ -125,6 +170,12 @@ async fn create_instance(
     });
     cfg.active_instance_id = id;
     save_config(&cfg)?;
+    state.discord_rpc.update_launcher_presence(
+        cfg.settings.discord_rpc_enabled,
+        cfg.settings.discord_app_id.clone(),
+        trimmed.to_string(),
+        mc_version.trim().to_string(),
+    );
     build_snapshot(&cfg)
 }
 
@@ -134,9 +185,15 @@ async fn select_instance(
     instance_id: String,
 ) -> Result<LauncherSnapshot, String> {
     let mut cfg = state.config.lock().await;
-    if cfg.instances.iter().any(|i| i.id == instance_id) {
+    if let Some(inst) = cfg.instances.iter().find(|i| i.id == instance_id).cloned() {
         cfg.active_instance_id = instance_id;
         save_config(&cfg)?;
+        state.discord_rpc.update_launcher_presence(
+            cfg.settings.discord_rpc_enabled,
+            cfg.settings.discord_app_id.clone(),
+            inst.name,
+            inst.mc_version,
+        );
     }
     build_snapshot(&cfg)
 }
@@ -166,6 +223,19 @@ async fn delete_instance(
         let _ = fs::remove_dir_all(dir);
     }
     save_config(&cfg)?;
+    if let Some(active) = cfg
+        .instances
+        .iter()
+        .find(|i| i.id == cfg.active_instance_id)
+        .or_else(|| cfg.instances.first())
+    {
+        state.discord_rpc.update_launcher_presence(
+            cfg.settings.discord_rpc_enabled,
+            cfg.settings.discord_app_id.clone(),
+            active.name.clone(),
+            active.mc_version.clone(),
+        );
+    }
     build_snapshot(&cfg)
 }
 
@@ -408,6 +478,185 @@ async fn open_instance_folder(
 }
 
 #[tauri::command]
+async fn get_minecraft_profile_details(
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+) -> Result<MinecraftProfileDetails, String> {
+    let (ms_client_id, account) = {
+        let cfg = state.config.lock().await;
+        let target_id = account_id
+            .or_else(|| cfg.active_account_id.clone())
+            .ok_or_else(|| "No active account selected.".to_string())?;
+        let acc = cfg
+            .accounts
+            .iter()
+            .find(|a| a.id == target_id)
+            .cloned()
+            .ok_or_else(|| "Account not found.".to_string())?;
+        (cfg.settings.ms_client_id.clone(), acc)
+    };
+    if account.account_type != "msa" {
+        return Err("Sign in with Microsoft to load official skins and capes.".to_string());
+    }
+    let refreshed = auth::refresh_minecraft_account(&state.http, &ms_client_id, &account).await?;
+    if refreshed.access_token != account.access_token {
+        let mut cfg = state.config.lock().await;
+        if let Some(slot) = cfg.accounts.iter_mut().find(|a| a.id == refreshed.id) {
+            *slot = refreshed.clone();
+            let _ = save_config(&cfg);
+        }
+    }
+    auth::fetch_minecraft_profile(&state.http, &refreshed.access_token).await
+}
+
+#[tauri::command]
+async fn upload_minecraft_skin_file(
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+    variant: String,
+    png_base64: String,
+) -> Result<MinecraftProfileDetails, String> {
+    let (ms_client_id, account) = {
+        let cfg = state.config.lock().await;
+        let target_id = account_id
+            .or_else(|| cfg.active_account_id.clone())
+            .ok_or_else(|| "No active account selected.".to_string())?;
+        let acc = cfg
+            .accounts
+            .iter()
+            .find(|a| a.id == target_id)
+            .cloned()
+            .ok_or_else(|| "Account not found.".to_string())?;
+        (cfg.settings.ms_client_id.clone(), acc)
+    };
+    if account.account_type != "msa" {
+        return Err("Skin uploading requires a signed-in Microsoft account.".to_string());
+    }
+    let png_bytes = utils::base64_decode(&png_base64)?;
+    let refreshed = auth::refresh_minecraft_account(&state.http, &ms_client_id, &account).await?;
+    auth::upload_minecraft_skin(&state.http, &refreshed.access_token, &variant, png_bytes).await
+}
+
+#[tauri::command]
+async fn set_minecraft_cape(
+    state: State<'_, AppState>,
+    account_id: Option<String>,
+    cape_id: Option<String>,
+) -> Result<MinecraftProfileDetails, String> {
+    let (ms_client_id, account) = {
+        let cfg = state.config.lock().await;
+        let target_id = account_id
+            .or_else(|| cfg.active_account_id.clone())
+            .ok_or_else(|| "No active account selected.".to_string())?;
+        let acc = cfg
+            .accounts
+            .iter()
+            .find(|a| a.id == target_id)
+            .cloned()
+            .ok_or_else(|| "Account not found.".to_string())?;
+        (cfg.settings.ms_client_id.clone(), acc)
+    };
+    if account.account_type != "msa" {
+        return Err("Cape switching requires a signed-in Microsoft account.".to_string());
+    }
+    let refreshed = auth::refresh_minecraft_account(&state.http, &ms_client_id, &account).await?;
+    auth::update_minecraft_cape(&state.http, &refreshed.access_token, cape_id.as_deref()).await
+}
+
+#[tauri::command]
+async fn import_profile_mrpack(
+    state: State<'_, AppState>,
+    name: Option<String>,
+    mrpack_base64: String,
+) -> Result<LauncherSnapshot, String> {
+    let bytes = utils::base64_decode(&mrpack_base64)?;
+    let inst = import_mrpack_profile(&state.http, name, bytes).await?;
+    let mut cfg = state.config.lock().await;
+    let inst_id = inst.id.clone();
+    let inst_name = inst.name.clone();
+    let inst_ver = inst.mc_version.clone();
+    cfg.instances.push(inst);
+    cfg.active_instance_id = inst_id;
+    save_config(&cfg)?;
+    state.discord_rpc.update_launcher_presence(
+        cfg.settings.discord_rpc_enabled,
+        cfg.settings.discord_app_id.clone(),
+        inst_name,
+        inst_ver,
+    );
+    build_snapshot(&cfg)
+}
+
+#[tauri::command]
+async fn export_profile_mrpack(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<ExportedProfileArchive, String> {
+    let inst = {
+        let cfg = state.config.lock().await;
+        cfg.instances
+            .iter()
+            .find(|i| i.id == instance_id)
+            .cloned()
+            .ok_or_else(|| "Instance not found.".to_string())?
+    };
+    export_mrpack_profile(&inst)
+}
+
+#[tauri::command]
+async fn check_profile_conflicts(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<Vec<ModConflictWarning>, String> {
+    let inst = {
+        let cfg = state.config.lock().await;
+        cfg.instances
+            .iter()
+            .find(|i| i.id == instance_id)
+            .cloned()
+            .ok_or_else(|| "Instance not found.".to_string())?
+    };
+    check_instance_conflicts(
+        &inst.id,
+        &inst.mc_version,
+        &inst.enabled_mods,
+        inst.pinned || inst.include_sky_client,
+    )
+}
+
+#[tauri::command]
+async fn get_instance_screenshots(instance_id: String) -> Result<Vec<ScreenshotItem>, String> {
+    list_instance_screenshots(&instance_id)
+}
+
+#[tauri::command]
+async fn remove_instance_screenshot(
+    instance_id: String,
+    file_name: String,
+) -> Result<Vec<ScreenshotItem>, String> {
+    delete_instance_screenshot(&instance_id, &file_name)?;
+    list_instance_screenshots(&instance_id)
+}
+
+#[tauri::command]
+async fn open_instance_screenshots_folder(instance_id: String) -> Result<(), String> {
+    open_screenshots_folder(&instance_id)
+}
+
+#[tauri::command]
+async fn check_launcher_update(state: State<'_, AppState>) -> Result<LauncherUpdateStatus, String> {
+    Ok(updater::check_for_update(&state.http).await)
+}
+
+#[tauri::command]
+async fn install_launcher_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LauncherUpdateStatus, String> {
+    updater::download_and_install_update(&app, &state.http).await
+}
+
+#[tauri::command]
 async fn launch_game(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -497,7 +746,15 @@ async fn launch_game(
         },
     );
 
-    launcher::spawn_minecraft(app, prepared, settings, instance, refreshed_account).await
+    launcher::spawn_minecraft(
+        app,
+        prepared,
+        settings,
+        instance,
+        refreshed_account,
+        state.discord_rpc.clone(),
+    )
+    .await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -508,11 +765,68 @@ pub fn run() {
         .expect("Failed building HTTP client");
 
     let initial_config = load_config();
+    let initial_inst = initial_config
+        .instances
+        .iter()
+        .find(|i| i.id == initial_config.active_instance_id)
+        .or_else(|| initial_config.instances.first())
+        .cloned()
+        .unwrap_or_else(InstanceProfile::default_sky_client);
+
+    let discord_rpc = DiscordRpcManager::new(
+        initial_config.settings.discord_rpc_enabled,
+        initial_config.settings.discord_app_id.clone(),
+        &initial_inst.name,
+        &initial_inst.mc_version,
+    );
+    let rpc_loop = discord_rpc.clone();
+    let rpc_icon = discord_rpc.clone();
+    let http_icon = http.clone();
+    let http_update = http.clone();
+    let auto_update_enabled = initial_config.settings.auto_update_launcher;
 
     tauri::Builder::default()
         .manage(AppState {
             http,
             config: Mutex::new(initial_config),
+            discord_rpc,
+        })
+        .setup(move |app| {
+            tauri::async_runtime::spawn(async move {
+                if let Ok(resp) = http_icon
+                    .get("https://api.modrinth.com/v2/project/sky-client")
+                    .send()
+                    .await
+                {
+                    if let Ok(val) = resp.json::<serde_json::Value>().await {
+                        if let Some(url) = val.get("icon_url").and_then(|v| v.as_str()) {
+                            rpc_icon.set_icon_url(url.to_string());
+                        }
+                    }
+                }
+            });
+            let app_for_update = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let status = updater::check_for_update(&http_update).await;
+                if status.update_available {
+                    let _ = app_for_update.emit("launcher-update-status", status.clone());
+                    if auto_update_enabled && updater::current_build_number() > 0 {
+                        let _ = updater::download_and_install_update(&app_for_update, &http_update).await;
+                    }
+                }
+            });
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let mgr = rpc_loop.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        mgr.keepalive();
+                    })
+                    .await;
+                    tokio::time::sleep(Duration::from_secs(8)).await;
+                }
+            });
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_launcher_state,
@@ -525,11 +839,22 @@ pub fn run() {
             add_offline_account,
             select_account,
             remove_account,
+            get_minecraft_profile_details,
+            upload_minecraft_skin_file,
+            set_minecraft_cape,
             toggle_instance_content,
             remove_instance_content,
             sync_instance_content,
             search_modrinth_content,
             install_modrinth_content,
+            import_profile_mrpack,
+            export_profile_mrpack,
+            check_profile_conflicts,
+            get_instance_screenshots,
+            remove_instance_screenshot,
+            open_instance_screenshots_folder,
+            check_launcher_update,
+            install_launcher_update,
             open_instance_folder,
             launch_game
         ])

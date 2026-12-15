@@ -1,4 +1,5 @@
 use crate::config::{instance_dir, InstanceProfile, LauncherSettings, MinecraftAccount};
+use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::PreparedLaunch;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -17,6 +18,7 @@ pub async fn spawn_minecraft(
     settings: LauncherSettings,
     instance: InstanceProfile,
     account: MinecraftAccount,
+    rpc: DiscordRpcManager,
 ) -> Result<(), String> {
     let game_dir = instance_dir(&instance.id)?;
 
@@ -65,6 +67,11 @@ pub async fn spawn_minecraft(
         .map_err(|e| format!("Failed starting Minecraft JVM: {e}"))?;
 
     let instance_id = instance.id.clone();
+    let instance_name = instance.name.clone();
+    let mc_version = instance.mc_version.clone();
+    let has_sky_client = instance.pinned || instance.include_sky_client;
+
+    rpc.set_in_game(instance_name.clone(), mc_version.clone(), has_sky_client);
     let _ = app.emit("game-started", instance_id.clone());
 
     if settings.close_on_launch {
@@ -79,6 +86,7 @@ pub async fn spawn_minecraft(
             Ok(status) => status.code().unwrap_or(0),
             Err(_) => -1,
         };
+        rpc.set_in_launcher(instance_name, mc_version);
         let _ = app_handle.emit(
             "game-exited",
             GameExitEvent {
