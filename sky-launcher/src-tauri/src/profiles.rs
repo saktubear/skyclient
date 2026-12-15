@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read, Seek, Write};
 use std::path::{Component, Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -270,11 +270,11 @@ pub async fn import_mrpack_profile(
     })
 }
 
-fn append_dir_to_zip(
-    zip: &mut ZipWriter<Cursor<Vec<u8>>>,
+fn append_dir_to_zip<W: Write + Seek>(
+    zip: &mut ZipWriter<W>,
     base_dir: &Path,
     zip_prefix: &str,
-    options: SimpleFileOptions,
+    options: &SimpleFileOptions,
 ) {
     if !base_dir.exists() {
         return;
@@ -292,7 +292,7 @@ fn append_dir_to_zip(
             append_dir_to_zip(zip, &path, &entry_path, options);
         } else if path.is_file() {
             if let Ok(bytes) = fs::read(&path) {
-                if zip.start_file(&entry_path, options).is_ok() {
+                if zip.start_file(&entry_path, options.clone()).is_ok() {
                     let _ = zip.write_all(&bytes);
                 }
             }
@@ -302,53 +302,51 @@ fn append_dir_to_zip(
 
 pub fn export_mrpack_profile(inst: &InstanceProfile) -> Result<ExportedProfileArchive, String> {
     let inst_dir = instance_dir(&inst.id)?;
-    let mut cursor = Cursor::new(Vec::new());
-    {
-        let mut zip = ZipWriter::new(&mut cursor);
-        let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-        let index_json = serde_json::json!({
-            "formatVersion": 1,
-            "game": "minecraft",
-            "versionId": format!("sky-{}-{}", inst.mc_version, now_secs()),
-            "name": inst.name,
-            "summary": format!("Exported from Sky Launcher (Minecraft {})", inst.mc_version),
-            "files": [],
-            "dependencies": {
-                "minecraft": inst.mc_version,
-                "fabric-loader": "0.16.14"
-            }
-        });
-        let index_bytes = serde_json::to_vec_pretty(&index_json)
-            .map_err(|e| format!("Failed serializing mrpack index: {e}"))?;
-        zip.start_file("modrinth.index.json", options)
-            .map_err(|e| format!("Failed creating modrinth.index.json in zip: {e}"))?;
-        zip.write_all(&index_bytes)
-            .map_err(|e| format!("Failed writing modrinth.index.json: {e}"))?;
-
-        for sub in ["mods", "resourcepacks", "shaderpacks", "config"] {
-            append_dir_to_zip(
-                &mut zip,
-                &inst_dir.join(sub),
-                &format!("overrides/{sub}"),
-                options,
-            );
+    let index_json = serde_json::json!({
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": format!("sky-{}-{}", inst.mc_version, now_secs()),
+        "name": inst.name,
+        "summary": format!("Exported from Sky Launcher (Minecraft {})", inst.mc_version),
+        "files": [],
+        "dependencies": {
+            "minecraft": inst.mc_version,
+            "fabric-loader": "0.16.14"
         }
+    });
+    let index_bytes = serde_json::to_vec_pretty(&index_json)
+        .map_err(|e| format!("Failed serializing mrpack index: {e}"))?;
+    zip.start_file("modrinth.index.json", options.clone())
+        .map_err(|e| format!("Failed creating modrinth.index.json in zip: {e}"))?;
+    zip.write_all(&index_bytes)
+        .map_err(|e| format!("Failed writing modrinth.index.json: {e}"))?;
 
-        for single in ["options.txt", "sky_content.json"] {
-            let p = inst_dir.join(single);
-            if p.is_file() {
-                if let Ok(bytes) = fs::read(&p) {
-                    if zip.start_file(format!("overrides/{single}"), options).is_ok() {
-                        let _ = zip.write_all(&bytes);
-                    }
+    for sub in ["mods", "resourcepacks", "shaderpacks", "config"] {
+        append_dir_to_zip(
+            &mut zip,
+            &inst_dir.join(sub),
+            &format!("overrides/{sub}"),
+            &options,
+        );
+    }
+
+    for single in ["options.txt", "sky_content.json"] {
+        let p = inst_dir.join(single);
+        if p.is_file() {
+            if let Ok(bytes) = fs::read(&p) {
+                if zip.start_file(format!("overrides/{single}"), options.clone()).is_ok() {
+                    let _ = zip.write_all(&bytes);
                 }
             }
         }
-
-        zip.finish()
-            .map_err(|e| format!("Failed finalizing .mrpack archive: {e}"))?;
     }
+
+    let cursor = zip
+        .finish()
+        .map_err(|e| format!("Failed finalizing .mrpack archive: {e}"))?;
 
     let safe_name: String = inst
         .name

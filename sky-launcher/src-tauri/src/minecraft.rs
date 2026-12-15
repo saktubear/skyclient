@@ -405,9 +405,10 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
         }
         let javaw = jre_root.join("bin").join("javaw.exe");
         if javaw.exists() {
-            return Ok(javaw.to_string_lossy().to_string());
+            Ok(javaw.to_string_lossy().to_string())
+        } else {
+            Ok(jre_root.join("bin").join("java.exe").to_string_lossy().to_string())
         }
-        return Ok(jre_root.join("bin").join("java.exe").to_string_lossy().to_string());
     }
 
     #[cfg(target_os = "linux")]
@@ -442,7 +443,7 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
                 }
             }
         }
-        return Ok(java_bin.to_string_lossy().to_string());
+        Ok(java_bin.to_string_lossy().to_string())
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]

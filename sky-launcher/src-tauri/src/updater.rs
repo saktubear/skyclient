@@ -1,7 +1,6 @@
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
 
 pub fn current_build_number() -> u64 {
@@ -325,6 +324,7 @@ pub async fn download_and_install_update(
     {
         if let Some(appimage_os) = std::env::var_os("APPIMAGE") {
             use std::os::unix::fs::PermissionsExt;
+            use std::path::PathBuf;
 
             let appimage_path = PathBuf::from(appimage_os);
             let url = manifest

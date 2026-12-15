@@ -121,7 +121,7 @@ jobs:
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.bundle_paths }}
-          if-no-files-found: warn
+          if-no-files-found: error
 
   publish_release:
     needs: build
@@ -153,13 +153,17 @@ jobs:
           mkdir -p release-files
           find release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.AppImage" -o -name "*.deb" -o -name "sky-client.jar" \) -exec cp {} release-files/ \;
           ls -lh release-files/
-          WIN_PATH=$(find release-files -maxdepth 1 -name "*.exe" | head -n 1 || true)
-          export WIN_EXE=${WIN_PATH:+$(basename "$WIN_PATH")}
-          LINUX_APPIMAGE_PATH=$(find release-files -maxdepth 1 -name "*.AppImage" | head -n 1 || true)
-          export LINUX_APPIMAGE=${LINUX_APPIMAGE_PATH:+$(basename "$LINUX_APPIMAGE_PATH")}
-          LINUX_DEB_PATH=$(find release-files -maxdepth 1 -name "*.deb" | head -n 1 || true)
-          export LINUX_DEB=${LINUX_DEB_PATH:+$(basename "$LINUX_DEB_PATH")}
           node scripts/create-update-manifest.cjs
+
+      - name: Prune stale assets from rolling latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release view latest --repo "${{ github.repository }}" --json assets -q '.assets[].name' | while IFS= read -r asset; do
+              [ -n "$asset" ] && gh release delete-asset latest "$asset" --repo "${{ github.repository }}" -y || true
+            done
+          fi
 
       - name: Publish rolling latest release for auto-updates
         uses: softprops/action-gh-release@v2
@@ -169,7 +173,6 @@ jobs:
           make_latest: true
           files: release-files/*
           draft: false
-          overwrite: true
 
       - name: Publish tagged release (if tag push)
         if: startsWith(github.ref, 'refs/tags/launcher-v')
@@ -177,4 +180,3 @@ jobs:
         with:
           files: release-files/*
           draft: false
-          overwrite: true
