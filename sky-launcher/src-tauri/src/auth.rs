@@ -15,10 +15,31 @@ pub struct DeviceCodeResponse {
     pub message: String,
 }
 
+#[derive(Deserialize)]
+struct RawDeviceCodeResponse {
+    device_code: String,
+    user_code: String,
+    verification_uri: Option<String>,
+    verification_uri_complete: Option<String>,
+    #[serde(default = "default_device_expires")]
+    expires_in: u64,
+    #[serde(default = "default_device_interval")]
+    interval: u64,
+    message: Option<String>,
+}
+
+fn default_device_expires() -> u64 {
+    900
+}
+
+fn default_device_interval() -> u64 {
+    5
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthPollResult {
-    pub status: String, // "pending" | "authorized" | "expired"
+    pub status: String, // "pending" | "slow_down" | "authorized" | "expired"
     pub account: Option<MinecraftAccount>,
     pub message: Option<String>,
 }
@@ -27,6 +48,7 @@ pub struct AuthPollResult {
 struct MsTokenResponse {
     access_token: Option<String>,
     refresh_token: Option<String>,
+    #[allow(dead_code)]
     expires_in: Option<u64>,
     error: Option<String>,
     error_description: Option<String>,
@@ -84,26 +106,87 @@ fn effective_client_id(client_id: &str) -> &str {
     }
 }
 
+/// Mojang's official launcher client ID (`00000000402b5328`) and other legacy Live Connect
+/// IDs are 16-hex strings without hyphens and must use `login.live.com` endpoints.
+/// Custom Azure AD App registrations are hyphenated UUIDs and use `login.microsoftonline.com`.
+fn is_legacy_live_client(client_id: &str) -> bool {
+    let cid = client_id.trim();
+    cid.eq_ignore_ascii_case(DEFAULT_MS_CLIENT_ID)
+        || (!cid.contains('-') && cid.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn extract_oauth_error(body: &str) -> Option<String> {
+    let parsed = serde_json::from_str::<MsTokenResponse>(body).ok()?;
+    let desc = parsed.error_description.unwrap_or_default();
+    match parsed.error {
+        Some(err) if !desc.trim().is_empty() => Some(format!("{err}: {}", desc.trim())),
+        Some(err) => Some(err),
+        None if !desc.trim().is_empty() => Some(desc.trim().to_string()),
+        None => None,
+    }
+}
+
 pub async fn start_device_code(client: &Client, client_id: &str) -> Result<DeviceCodeResponse, String> {
     let cid = effective_client_id(client_id);
-    let resp = client
-        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
-        .form(&[
-            ("client_id", cid),
-            ("scope", "XboxLive.signin offline_access"),
-        ])
-        .send()
-        .await
-        .map_err(|e| format!("Microsoft login request failed: {e}"))?;
+    let use_live = is_legacy_live_client(cid);
 
-    if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
-        return Err(format!("Device code failed: {body}"));
+    let resp = if use_live {
+        client
+            .post("https://login.live.com/oauth20_connect.srf")
+            .header("Accept", "application/json")
+            .form(&[
+                ("client_id", cid),
+                ("scope", "service::user.auth.xboxlive.com::MBI_SSL"),
+                ("response_type", "device_code"),
+            ])
+            .send()
+            .await
+    } else {
+        client
+            .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
+            .header("Accept", "application/json")
+            .form(&[
+                ("client_id", cid),
+                ("scope", "XboxLive.signin offline_access"),
+            ])
+            .send()
+            .await
+    }
+    .map_err(|e| format!("Microsoft login request failed: {e}"))?;
+
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+
+    if !status.is_success() {
+        let detail = extract_oauth_error(&body).unwrap_or_else(|| body.trim().to_string());
+        return Err(format!("Microsoft sign-in failed ({status}): {detail}"));
     }
 
-    resp.json::<DeviceCodeResponse>()
-        .await
-        .map_err(|e| format!("Invalid device code response: {e}"))
+    let raw: RawDeviceCodeResponse = serde_json::from_str(&body)
+        .map_err(|e| format!("Invalid Microsoft device code response: {e}"))?;
+
+    let verification_uri = raw
+        .verification_uri_complete
+        .filter(|u| !u.trim().is_empty())
+        .or(raw.verification_uri)
+        .filter(|u| !u.trim().is_empty())
+        .unwrap_or_else(|| "https://www.microsoft.com/link".to_string());
+
+    let message = raw.message.unwrap_or_else(|| {
+        format!(
+            "Open {verification_uri} and enter the code {} to sign in.",
+            raw.user_code
+        )
+    });
+
+    Ok(DeviceCodeResponse {
+        device_code: raw.device_code,
+        user_code: raw.user_code,
+        verification_uri,
+        expires_in: raw.expires_in.max(60),
+        interval: raw.interval.max(3),
+        message,
+    })
 }
 
 pub async fn poll_device_code(
@@ -112,8 +195,16 @@ pub async fn poll_device_code(
     device_code: &str,
 ) -> Result<AuthPollResult, String> {
     let cid = effective_client_id(client_id);
+    let use_live = is_legacy_live_client(cid);
+    let token_url = if use_live {
+        "https://login.live.com/oauth20_token.srf"
+    } else {
+        "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+    };
+
     let resp = client
-        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .post(token_url)
+        .header("Accept", "application/json")
         .form(&[
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("client_id", cid),
@@ -123,23 +214,38 @@ pub async fn poll_device_code(
         .await
         .map_err(|e| format!("Token poll failed: {e}"))?;
 
-    let token_resp = resp
-        .json::<MsTokenResponse>()
-        .await
-        .map_err(|e| format!("Invalid Microsoft token response: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+
+    let token_resp: MsTokenResponse = serde_json::from_str(&body).map_err(|e| {
+        if !status.is_success() {
+            format!("Microsoft token error ({status}): {}", body.trim())
+        } else {
+            format!("Invalid Microsoft token response: {e}")
+        }
+    })?;
 
     if let Some(err) = token_resp.error.as_deref() {
         return match err {
-            "authorization_pending" | "slow_down" => Ok(AuthPollResult {
+            "authorization_pending" => Ok(AuthPollResult {
                 status: "pending".to_string(),
                 account: None,
                 message: None,
             }),
-            "expired_token" | "authorization_declined" => Ok(AuthPollResult {
-                status: "expired".to_string(),
+            "slow_down" => Ok(AuthPollResult {
+                status: "slow_down".to_string(),
                 account: None,
-                message: token_resp.error_description,
+                message: None,
             }),
+            "expired_token" | "authorization_declined" | "access_denied" | "bad_verification_code" => {
+                Ok(AuthPollResult {
+                    status: "expired".to_string(),
+                    account: None,
+                    message: token_resp
+                        .error_description
+                        .or_else(|| Some("Microsoft sign-in expired or was declined. Please try again.".to_string())),
+                })
+            }
             other => Err(format!(
                 "Microsoft auth error ({other}): {}",
                 token_resp.error_description.unwrap_or_default()
@@ -147,10 +253,15 @@ pub async fn poll_device_code(
         };
     }
 
+    if !status.is_success() {
+        return Err(format!("Microsoft token request failed ({status}): {}", body.trim()));
+    }
+
     let msa_token = token_resp
         .access_token
         .ok_or_else(|| "Missing Microsoft access token".to_string())?;
-    let account = exchange_msa_for_minecraft(client, &msa_token, token_resp.refresh_token).await?;
+    let account =
+        exchange_msa_for_minecraft(client, &msa_token, token_resp.refresh_token, use_live).await?;
 
     Ok(AuthPollResult {
         status: "authorized".to_string(),
@@ -180,25 +291,46 @@ pub async fn refresh_minecraft_account(
         .ok_or_else(|| "Session expired. Please sign in with Microsoft again.".to_string())?;
 
     let cid = effective_client_id(client_id);
+    let use_live = is_legacy_live_client(cid);
+
+    let (token_url, scope) = if use_live {
+        (
+            "https://login.live.com/oauth20_token.srf",
+            "service::user.auth.xboxlive.com::MBI_SSL",
+        )
+    } else {
+        (
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+            "XboxLive.signin offline_access",
+        )
+    };
+
     let resp = client
-        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .post(token_url)
+        .header("Accept", "application/json")
         .form(&[
             ("grant_type", "refresh_token"),
             ("client_id", cid),
             ("refresh_token", refresh_token),
-            ("scope", "XboxLive.signin offline_access"),
+            ("scope", scope),
         ])
         .send()
         .await
         .map_err(|e| format!("Token refresh failed: {e}"))?;
 
-    if !resp.status().is_success() {
-        return Err("Microsoft session expired. Please sign in again.".to_string());
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+
+    if !status.is_success() {
+        let detail = extract_oauth_error(&body).unwrap_or_default();
+        return if detail.is_empty() {
+            Err("Microsoft session expired. Please sign in again.".to_string())
+        } else {
+            Err(format!("Microsoft session expired ({detail}). Please sign in again."))
+        };
     }
 
-    let token_resp = resp
-        .json::<MsTokenResponse>()
-        .await
+    let token_resp: MsTokenResponse = serde_json::from_str(&body)
         .map_err(|e| format!("Invalid refresh response: {e}"))?;
 
     let msa_token = token_resp
@@ -209,42 +341,80 @@ pub async fn refresh_minecraft_account(
         client,
         &msa_token,
         token_resp.refresh_token.or_else(|| account.refresh_token.clone()),
+        use_live,
     )
     .await
+}
+
+async fn authenticate_xbox_live(
+    client: &Client,
+    msa_token: &str,
+    use_live: bool,
+) -> Result<XblResponse, String> {
+    // Live Connect compact tokens use `t=<token>`, whereas Azure AD v2.0 tokens use `d=<token>`.
+    // Some Live Connect responses accept raw or `d=` tickets, so retry alternate prefixes on 400/401.
+    let candidates = if use_live {
+        [
+            format!("t={msa_token}"),
+            format!("d={msa_token}"),
+            msa_token.to_string(),
+        ]
+    } else {
+        [
+            format!("d={msa_token}"),
+            format!("t={msa_token}"),
+            msa_token.to_string(),
+        ]
+    };
+
+    let mut last_err = String::new();
+    for (idx, ticket) in candidates.iter().enumerate() {
+        let xbl_payload = serde_json::json!({
+            "Properties": {
+                "AuthMethod": "RPS",
+                "SiteName": "user.auth.xboxlive.com",
+                "RpsTicket": ticket
+            },
+            "RelyingParty": "http://auth.xboxlive.com",
+            "TokenType": "JWT"
+        });
+
+        let xbl_resp = client
+            .post("https://user.auth.xboxlive.com/user/authenticate")
+            .header("Accept", "application/json")
+            .json(&xbl_payload)
+            .send()
+            .await
+            .map_err(|e| format!("Xbox Live auth failed: {e}"))?;
+
+        let status = xbl_resp.status();
+        if status.is_success() {
+            return xbl_resp
+                .json::<XblResponse>()
+                .await
+                .map_err(|e| format!("Invalid XBL response: {e}"));
+        }
+
+        let txt = xbl_resp.text().await.unwrap_or_default();
+        last_err = format!("Xbox Live rejected token ({status}): {}", txt.trim());
+
+        let can_retry = matches!(status.as_u16(), 400 | 401);
+        if !can_retry || idx + 1 == candidates.len() {
+            return Err(last_err);
+        }
+    }
+
+    Err(last_err)
 }
 
 async fn exchange_msa_for_minecraft(
     client: &Client,
     msa_token: &str,
     refresh_token: Option<String>,
+    use_live: bool,
 ) -> Result<MinecraftAccount, String> {
     // 1. Xbox Live auth
-    let xbl_payload = serde_json::json!({
-        "Properties": {
-            "AuthMethod": "RPS",
-            "SiteName": "user.auth.xboxlive.com",
-            "RpsTicket": format!("d={msa_token}")
-        },
-        "RelyingParty": "http://auth.xboxlive.com",
-        "TokenType": "JWT"
-    });
-
-    let xbl_resp = client
-        .post("https://user.auth.xboxlive.com/user/authenticate")
-        .json(&xbl_payload)
-        .send()
-        .await
-        .map_err(|e| format!("Xbox Live auth failed: {e}"))?;
-
-    if !xbl_resp.status().is_success() {
-        let txt = xbl_resp.text().await.unwrap_or_default();
-        return Err(format!("Xbox Live rejected token: {txt}"));
-    }
-
-    let xbl = xbl_resp
-        .json::<XblResponse>()
-        .await
-        .map_err(|e| format!("Invalid XBL response: {e}"))?;
+    let xbl = authenticate_xbox_live(client, msa_token, use_live).await?;
     let uhs = xbl
         .display_claims
         .xui
@@ -264,6 +434,7 @@ async fn exchange_msa_for_minecraft(
 
     let xsts_resp = client
         .post("https://xsts.auth.xboxlive.com/xsts/authorize")
+        .header("Accept", "application/json")
         .json(&xsts_payload)
         .send()
         .await
@@ -275,6 +446,8 @@ async fn exchange_msa_for_minecraft(
         if let Ok(err) = serde_json::from_str::<XstsError>(&body) {
             return match err.x_err {
                 Some(2148916233) => Err("This Microsoft account does not have an Xbox profile. Sign into xbox.com first.".to_string()),
+                Some(2148916235) => Err("Xbox Live is unavailable in your account's region.".to_string()),
+                Some(2148916236) | Some(2148916237) => Err("This Microsoft account requires adult verification on xbox.com.".to_string()),
                 Some(2148916238) => Err("Child account requires adult approval in a Microsoft Family group.".to_string()),
                 _ => Err(format!("XSTS authorization failed ({status}): {body}")),
             };
@@ -294,14 +467,16 @@ async fn exchange_msa_for_minecraft(
 
     let mc_resp = client
         .post("https://api.minecraftservices.com/authentication/login_with_xbox")
+        .header("Accept", "application/json")
         .json(&mc_payload)
         .send()
         .await
         .map_err(|e| format!("Minecraft services login failed: {e}"))?;
 
     if !mc_resp.status().is_success() {
+        let status = mc_resp.status();
         let txt = mc_resp.text().await.unwrap_or_default();
-        return Err(format!("Minecraft auth failed: {txt}"));
+        return Err(format!("Minecraft auth failed ({status}): {}", txt.trim()));
     }
 
     let mc_auth = mc_resp
@@ -312,13 +487,19 @@ async fn exchange_msa_for_minecraft(
     // 4. Fetch Minecraft profile (verifies game ownership)
     let profile_resp = client
         .get("https://api.minecraftservices.com/minecraft/profile")
+        .header("Accept", "application/json")
         .bearer_auth(&mc_auth.access_token)
         .send()
         .await
         .map_err(|e| format!("Failed fetching Minecraft profile: {e}"))?;
 
     if !profile_resp.status().is_success() {
-        return Err("This Microsoft account does not own Minecraft: Java Edition.".to_string());
+        let status = profile_resp.status();
+        if status.as_u16() == 404 {
+            return Err("This Microsoft account does not own Minecraft: Java Edition.".to_string());
+        }
+        let txt = profile_resp.text().await.unwrap_or_default();
+        return Err(format!("Failed loading Minecraft profile ({status}): {}", txt.trim()));
     }
 
     let profile = profile_resp

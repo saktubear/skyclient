@@ -478,6 +478,64 @@ async fn open_instance_folder(
 }
 
 #[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://")
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '\\' | '<' | '>'))
+    {
+        return Err("Invalid external URL.".to_string());
+    }
+
+    let without_scheme = &trimmed["https://".len()..];
+    let authority = without_scheme
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return Err("Invalid external URL host.".to_string());
+    }
+    let host = authority
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    const ALLOWED_HOSTS: &[&str] = &[
+        "microsoft.com",
+        "www.microsoft.com",
+        "login.live.com",
+        "login.microsoftonline.com",
+        "xbox.com",
+        "www.xbox.com",
+        "minecraft.net",
+        "www.minecraft.net",
+        "modrinth.com",
+        "github.com",
+    ];
+    if !ALLOWED_HOSTS.contains(&host.as_str()) {
+        return Err("Blocked untrusted external host.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| format!("Failed opening browser: {e}"))?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Failed opening browser: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn get_minecraft_profile_details(
     state: State<'_, AppState>,
     account_id: Option<String>,
@@ -901,6 +959,7 @@ pub fn run() {
             check_launcher_update,
             install_launcher_update,
             open_instance_folder,
+            open_external_url,
             launch_game
         ])
         .run(tauri::generate_context!())

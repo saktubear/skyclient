@@ -4,6 +4,40 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function resolveLocalInstallersJson(): string {
+  const downloadsDir = path.resolve(__dirname, 'public/downloads');
+  const manifestPath = path.join(downloadsDir, 'installers.json');
+  const base: Record<string, string | null> = {
+    tagName: null,
+    windowsExe: null,
+    windowsMsi: null,
+    linuxAppImage: null,
+    linuxDeb: null,
+  };
+
+  if (fs.existsSync(manifestPath)) {
+    try {
+      Object.assign(base, JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+    } catch {
+      // Ignore malformed installers.json
+    }
+  }
+
+  if (fs.existsSync(downloadsDir)) {
+    const files = fs.readdirSync(downloadsDir);
+    const findUrl = (ext: string) => {
+      const match = files.find((f) => f.endsWith(ext));
+      return match ? `/downloads/${encodeURIComponent(match)}` : null;
+    };
+    base.windowsExe = base.windowsExe ?? findUrl('.exe');
+    base.windowsMsi = base.windowsMsi ?? findUrl('.msi');
+    base.linuxAppImage = base.linuxAppImage ?? findUrl('.AppImage');
+    base.linuxDeb = base.linuxDeb ?? findUrl('.deb');
+  }
+
+  return JSON.stringify(base, null, 2) + '\n';
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -25,12 +59,25 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const distDownloadsDir = path.resolve(distDir, 'downloads');
+          if (fs.existsSync(distDir)) {
+            fs.mkdirSync(distDownloadsDir, {recursive: true});
+            fs.writeFileSync(
+              path.join(distDownloadsDir, 'installers.json'),
+              resolveLocalInstallersJson(),
+            );
+          }
         },
       },
       {
         name: 'sky-launcher-preview-route',
         configureServer(server) {
-          server.middlewares.use((req, _res, next) => {
+          server.middlewares.use((req, res, next) => {
+            if (req.url && req.url.split('?')[0] === '/downloads/installers.json') {
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(resolveLocalInstallersJson());
+              return;
+            }
             if (req.url && /^\/launcher\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/launcher\/?(\?|$)/, '/launcher.html$1');
             }
@@ -38,7 +85,12 @@ export default defineConfig(() => {
           });
         },
         configurePreviewServer(server) {
-          server.middlewares.use((req, _res, next) => {
+          server.middlewares.use((req, res, next) => {
+            if (req.url && req.url.split('?')[0] === '/downloads/installers.json') {
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(resolveLocalInstallersJson());
+              return;
+            }
             if (req.url && /^\/launcher\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/launcher\/?(\?|$)/, '/launcher.html$1');
             }

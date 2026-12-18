@@ -1,11 +1,5 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-}
-
 @layer base {
   html,
   body,
@@ -16,7 +10,6 @@
     padding: 0;
     background-color: #16181d;
     color: #f4f4f5;
-    font-family: var(--font-sans);
     user-select: none;
     overflow: hidden;
   }
@@ -31,86 +24,71 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Textured Obsidian Slate launcher background with crisp white lined grid */
+/* Textured Dark Slate Canvas with Subtle Grid */
 .sky-textured-canvas {
   background-color: #16181d;
   background-image:
-    radial-gradient(ellipse 85% 48% at 50% -6%, rgba(255, 255, 255, 0.045), transparent 70%),
-    radial-gradient(circle at 88% 12%, rgba(22, 184, 92, 0.06), transparent 44%),
-    radial-gradient(circle at 14% 88%, rgba(148, 163, 184, 0.035), transparent 48%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.024) 0px,
-      rgba(255, 255, 255, 0.024) 1px,
-      transparent 1px,
-      transparent 14px
-    );
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    36px 36px,
-    36px 36px,
-    20px 20px;
-  background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
-/* Glass surfaces & crisp layered shadows */
+/* Obsidian Glass Navigation Shells */
 .sky-glass-shell {
-  background: rgba(17, 18, 21, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(15, 17, 22, 0.72);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
 }
 
+/* Elevated Glass Panel */
 .sky-glass-panel {
-  background: rgba(25, 28, 36, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(24, 27, 34, 0.68);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
-    0 16px 40px -12px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 18px 40px -16px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
+/* Glass Card */
 .sky-glass-card {
-  background: rgba(31, 35, 44, 0.74);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(28, 32, 40, 0.65);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
-    0 8px 24px -8px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 10px 26px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    border-color 160ms ease;
 }
 
 .sky-glass-card:hover {
   transform: translateY(-2px);
-  background: rgba(38, 43, 54, 0.86);
-  box-shadow:
-    0 18px 36px -10px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  background: rgba(34, 38, 48, 0.78);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
+/* Modal Surface */
 .sky-glass-modal {
-  background: rgba(27, 30, 38, 0.9);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(22, 25, 31, 0.92);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
   box-shadow:
-    0 28px 70px -12px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 24px 60px -12px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Interactive buttons */
+/* Interactive Buttons */
 .sky-btn {
   transition:
     transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
     color 150ms ease;
 }
 
@@ -119,22 +97,18 @@
 }
 
 .sky-btn:active:not(:disabled) {
-  transform: translateY(0) scale(0.97);
+  transform: translateY(0) scale(0.98);
 }
 
 .sky-btn-launch {
-  box-shadow:
-    0 10px 26px -6px rgba(22, 184, 92, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 22px -6px rgba(22, 184, 92, 0.45);
 }
 
 .sky-btn-launch:hover:not(:disabled) {
-  box-shadow:
-    0 14px 32px -6px rgba(22, 184, 92, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 10px 26px -6px rgba(26, 201, 102, 0.6);
 }
 
-/* Smooth view & modal transitions */
+/* Smooth View & Modal Transitions */
 @keyframes skyFadeSlide {
   from {
     opacity: 0;
@@ -149,7 +123,7 @@
 @keyframes skyModalPop {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(6px);
+    transform: scale(0.97) translateY(6px);
   }
   to {
     opacity: 1;
@@ -160,7 +134,7 @@
 @keyframes skySkinFloat {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0px);
   }
   50% {
     transform: translateY(-4px);
@@ -169,11 +143,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .sky-view-enter {
-    animation: skyFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skyFadeSlide 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .sky-modal-enter {
-    animation: skyModalPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skyModalPop 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .sky-skin-float {
@@ -191,10 +165,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.24);
 }

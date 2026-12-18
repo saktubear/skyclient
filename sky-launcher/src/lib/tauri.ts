@@ -123,7 +123,7 @@ export interface DeviceCodeResponse {
 }
 
 export interface AuthPollResult {
-  status: 'pending' | 'authorized' | 'expired' | string;
+  status: 'pending' | 'slow_down' | 'authorized' | 'expired' | string;
   account: MinecraftAccount | null;
   message: string | null;
 }
