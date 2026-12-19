@@ -1046,7 +1046,7 @@ export default function App() {
             title="Sky Launcher"
             className="sky-btn w-10 h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] shadow-[0_6px_16px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer"
           >
-            <img src="/icon.png" alt="Sky Client" className="w-6 h-6 rounded" />
+            <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-6 h-6 rounded" />
           </button>
 
           <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Launcher navigation">
@@ -1133,7 +1133,7 @@ export default function App() {
           className="h-14 shrink-0 px-4 sm:px-6 sky-glass-shell border-b border-white/[0.08] flex items-center justify-between gap-3 z-10"
         >
           <div data-tauri-drag-region className="flex items-center gap-2.5 min-w-0">
-            <img src="/icon.png" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
+            <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
             <span className="text-sm font-bold text-white whitespace-nowrap">Sky Launcher</span>
             <span className="text-zinc-600 text-xs">/</span>
             <span className="text-xs font-medium text-zinc-300 truncate">{sectionLabel}</span>

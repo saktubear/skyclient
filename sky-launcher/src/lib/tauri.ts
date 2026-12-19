@@ -250,7 +250,7 @@ const DEFAULT_SKY_MODS: LauncherContentItem[] = [
     summary: 'Core PvP HUD, Keystrokes, Freelook, Zoom, Crosshair Studio & clean performance tweaks.',
     category: 'Client',
     contentType: 'mod',
-    iconUrl: '/icon.png',
+    iconUrl: '/sky-crest.png?v=2',
     pinned: true,
     enabled: true,
     installedVersion: '1.21.11',
@@ -345,7 +345,7 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
       name: 'Sky Client',
       mcVersion: '1.21.11',
       loader: 'fabric',
-      icon: '/icon.png',
+      icon: '/sky-crest.png?v=2',
       pinned: true,
       enabledMods: ['sky-client', 'fabric-api', 'sodium', 'lithium', 'ferrite-core', 'immediatelyfast'],
       createdAt: 0,
@@ -369,8 +369,19 @@ function readPreviewState(): LauncherSnapshot {
       ...DEFAULT_PREVIEW_STATE.settings,
       ...(parsed.settings ?? {}),
     };
+    const normalizedInstances = parsed.instances.map((inst) =>
+      inst.icon === '/icon.png' ? { ...inst, icon: '/sky-crest.png?v=2' } : inst,
+    );
+    const normalizedContent: Record<string, LauncherContentItem[]> = {};
+    for (const [key, list] of Object.entries(parsed.contentByInstance ?? {})) {
+      normalizedContent[key] = list.map((item) =>
+        item.iconUrl === '/icon.png' ? { ...item, iconUrl: '/sky-crest.png?v=2' } : item,
+      );
+    }
     return {
       ...parsed,
+      instances: normalizedInstances,
+      contentByInstance: normalizedContent,
       settings: mergedSettings,
     };
   } catch {
@@ -508,7 +519,7 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         name,
         mcVersion,
         loader: 'fabric',
-        icon: '/icon.png',
+        icon: '/sky-crest.png?v=2',
         pinned: false,
         includeSkyClient,
         enabledMods: seedSlugs,
@@ -851,7 +862,7 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         name: customName,
         mcVersion: '1.21.11',
         loader: 'fabric',
-        icon: '/icon.png',
+        icon: '/sky-crest.png?v=2',
         pinned: false,
         includeSkyClient: false,
         enabledMods: ['fabric-api', 'sodium'],
