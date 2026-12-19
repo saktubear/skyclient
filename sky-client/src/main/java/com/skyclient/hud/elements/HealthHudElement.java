@@ -51,15 +51,15 @@ public class HealthHudElement extends HudElement {
     protected void drawCached(DrawContext ctx, MinecraftClient mc, boolean editorPreview) {
         drawElementFrame(ctx);
         float ratio = lastMax > 0 ? Math.max(0f, Math.min(1f, lastHp / lastMax)) : 1f;
-        int labelCol = ratio < 0.3f ? RenderUtils.withAlpha(0xFFF43F5E, getOpacity()) : resolveTextColor();
+        int labelCol = ratio < 0.3f ? RenderUtils.withAlpha(0xFFEF4444, getOpacity()) : resolveTextColor();
         drawScaledText(ctx, mc.textRenderer, cachedText, 5, 3, cachedWidth - 10, labelCol);
 
         if (showBar) {
             int barW = cachedWidth - 10;
             int barY = cachedHeight - 6;
-            ctx.fill(5, barY, 5 + barW, barY + 3, RenderUtils.withAlpha(0xFF1E293B, getOpacity()));
+            ctx.fill(5, barY, 5 + barW, barY + 3, RenderUtils.withAlpha(0xFF14141A, getOpacity()));
             int fillW = Math.round(barW * ratio);
-            int barCol = ratio < 0.3f ? 0xFFF43F5E : (lastAbs > 0 ? 0xFFFBBF24 : 0xFF38BDF8);
+            int barCol = ratio < 0.3f ? 0xFFEF4444 : (lastAbs > 0 ? 0xFFFACC15 : 0xFF00AF5C);
             if (fillW > 0) {
                 ctx.fill(5, barY, 5 + fillW, barY + 3, RenderUtils.withAlpha(barCol, getOpacity()));
             }

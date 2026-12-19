@@ -38,17 +38,23 @@ public abstract class HudElement {
     private float textSize = 1.0f;
     private float opacity = 1.0f;
     private boolean showBackground = true;
-    private int backgroundColor = 0xFF0B0F17;
+    private int backgroundColor = 0xFF09090C;
     private boolean useThemeBackground = false;
-    private float backgroundOpacity = 0.48f;
+    private float backgroundOpacity = 0.55f;
     private boolean showBorder = false;
-    private int borderColor = 0xFF38BDF8;
+    private int borderColor = 0xFFFACC15;
     private int cornerRadius = 4;
-    private int textColor = 0xFFE2E8F0;
+    private int textColor = 0xFFFFFFFF;
     private boolean useThemeColor = false;
     private boolean visible;
     private HudAlignment alignment = HudAlignment.LEFT;
     private HudFontStyle fontStyle = HudFontStyle.SHADOW;
+
+    // Lazy cached module references to avoid repeated lookups during per-frame rendering
+    private Module cachedModule = null;
+    private boolean moduleLookupDone = false;
+    private ClientThemeModule cachedTheme = null;
+    private PerformanceModeModule cachedPerf = null;
 
     // Caching state (event-driven + throttled refresh)
     protected boolean dirty = true;
@@ -95,8 +101,27 @@ public abstract class HudElement {
     }
 
     public boolean isModuleEnabled() {
-        Module m = ModuleManager.getInstance().getById(moduleId);
-        return m == null || m.isEnabled();
+        if (!moduleLookupDone) {
+            cachedModule = ModuleManager.getInstance().getById(moduleId);
+            if (cachedModule != null) {
+                moduleLookupDone = true;
+            }
+        }
+        return cachedModule == null || cachedModule.isEnabled();
+    }
+
+    private ClientThemeModule getThemeModule() {
+        if (cachedTheme == null) {
+            cachedTheme = ModuleManager.getInstance().get(ClientThemeModule.class);
+        }
+        return cachedTheme;
+    }
+
+    private PerformanceModeModule getPerfModule() {
+        if (cachedPerf == null) {
+            cachedPerf = ModuleManager.getInstance().get(PerformanceModeModule.class);
+        }
+        return cachedPerf;
     }
 
     public boolean shouldRender() {
@@ -276,13 +301,13 @@ public abstract class HudElement {
         this.textSize = 1.0f;
         this.opacity = 1.0f;
         this.showBackground = true;
-        this.backgroundColor = 0xFF0B0F17;
+        this.backgroundColor = 0xFF09090C;
         this.useThemeBackground = false;
         this.backgroundOpacity = defaultBgOpacity;
         this.showBorder = false;
-        this.borderColor = 0xFF38BDF8;
+        this.borderColor = 0xFFFACC15;
         this.cornerRadius = defaultCornerRadius;
-        this.textColor = 0xFFE2E8F0;
+        this.textColor = 0xFFFFFFFF;
         this.useThemeColor = false;
         this.visible = defaultVisible;
         this.alignment = defaultAlignment;
@@ -320,7 +345,7 @@ public abstract class HudElement {
     public void render(DrawContext ctx, MinecraftClient mc, boolean editorPreview) {
         long now = System.currentTimeMillis();
         long minInterval = getMinRefreshIntervalMs();
-        PerformanceModeModule perf = ModuleManager.getInstance().get(PerformanceModeModule.class);
+        PerformanceModeModule perf = getPerfModule();
         if (perf != null && perf.isEnabled()) {
             minInterval = Math.max(minInterval, perf.getHudRefreshIntervalMs());
         }
@@ -350,8 +375,8 @@ public abstract class HudElement {
     protected int resolveTextColor() {
         int base;
         if (useThemeColor) {
-            ClientThemeModule theme = ModuleManager.getInstance().get(ClientThemeModule.class);
-            base = theme != null ? theme.getActiveTheme().getTextColor() : 0xFFE2E8F0;
+            ClientThemeModule theme = getThemeModule();
+            base = theme != null ? theme.getActiveTheme().getTextColor() : 0xFFFFFFFF;
         } else {
             base = textColor;
         }
@@ -359,8 +384,8 @@ public abstract class HudElement {
     }
 
     protected int resolveAccentColor() {
-        ClientThemeModule theme = ModuleManager.getInstance().get(ClientThemeModule.class);
-        int base = theme != null ? theme.getAccentColor() : 0xFF38BDF8;
+        ClientThemeModule theme = getThemeModule();
+        int base = theme != null ? theme.getAccentColor() : 0xFFFACC15;
         return RenderUtils.withAlpha(base, opacity);
     }
 
@@ -368,8 +393,8 @@ public abstract class HudElement {
         if (!showBackground || backgroundOpacity <= 0.01f) return 0;
         int baseBg;
         if (useThemeBackground) {
-            ClientThemeModule theme = ModuleManager.getInstance().get(ClientThemeModule.class);
-            baseBg = theme != null ? theme.getActiveTheme().getHudBackground() : 0x800B0F17;
+            ClientThemeModule theme = getThemeModule();
+            baseBg = theme != null ? theme.getActiveTheme().getHudBackground() : 0xAA000000;
         } else {
             baseBg = backgroundColor;
         }
@@ -388,7 +413,7 @@ public abstract class HudElement {
     }
 
     protected boolean useDropShadow() {
-        PerformanceModeModule perf = ModuleManager.getInstance().get(PerformanceModeModule.class);
+        PerformanceModeModule perf = getPerfModule();
         if (perf != null && perf.isEnabled() && perf.shouldDisableTextShadows()) {
             return false;
         }

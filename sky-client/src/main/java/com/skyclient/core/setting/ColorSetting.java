@@ -6,24 +6,24 @@ import com.google.gson.JsonPrimitive;
 public class ColorSetting extends Setting<Integer> {
     public static final int[] PALETTE_PRESETS = {
         0xFFFFFFFF, // Pure White
-        0xFF38BDF8, // Sky Icy Blue
-        0xFF7DD3FC, // Glacier Ice
-        0xFF22D3EE, // Arctic Cyan
-        0xFF34D399, // Emerald
-        0xFFFBBF24, // Amber
-        0xFFF43F5E, // Crimson Rose
+        0xFFFACC15, // Canary Yellow
+        0xFFFDE047, // Bright Yellow
+        0xFFEF4444, // Crimson Red
+        0xFF00AF5C, // Modrinth Green
+        0xFFA1A1AA, // Muted Zinc
+        0xFF38BDF8, // Sky Blue
         0xFFA78BFA  // Soft Violet
     };
 
     public static final int[] BG_PALETTE_PRESETS = {
-        0xFF0B0F17, // Obsidian
-        0xFF000000, // Pure Black
-        0xFF0F172A, // Midnight Slate
-        0xFF1E293B, // Cool Slate
-        0xFF0C2238, // Deep Ice
-        0xFF1A1026, // Dark Violet
-        0xFF08241C, // Deep Emerald
-        0xFF280E16  // Deep Crimson
+        0xFF000000, // Pitch OLED Black
+        0xFF09090C, // Surface Black
+        0xFF111116, // Tray Surface
+        0xFF14141A, // Elevated Dark
+        0xFF1F1905, // Deep Yellow Tint
+        0xFF1F0909, // Deep Crimson
+        0xFF051A0F, // Deep Modrinth Green
+        0xFF0F172A  // Midnight Slate
     };
 
     public ColorSetting(String id, String name, String description, int defaultArgb) {

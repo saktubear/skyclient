@@ -113,12 +113,12 @@ public class HudEditorScreen extends Screen {
             boolean isHov = el == hoveredEl || isOverActionToolbar(mouseX, mouseY, rx, ry, rw, rh);
 
             if (!el.isVisible()) {
-                RenderUtils.drawRoundedRect(ctx, rx, ry, rw, rh, 4, 0x55090D16);
-                RenderUtils.drawRoundedOutline(ctx, rx, ry, rw, rh, 4, isSel ? 0xFFF43F5E : 0x77F43F5E);
+                RenderUtils.drawRoundedRect(ctx, rx, ry, rw, rh, 4, 0x88000000);
+                RenderUtils.drawRoundedOutline(ctx, rx, ry, rw, rh, 4, isSel ? 0xFFEF4444 : 0x88EF4444);
             } else if (isSel) {
                 RenderUtils.drawRoundedOutline(ctx, rx - 1, ry - 1, rw + 2, rh + 2, Math.min(8, el.getCornerRadius() + 1), accent);
             } else if (isHov) {
-                RenderUtils.drawRoundedOutline(ctx, rx - 1, ry - 1, rw + 2, rh + 2, Math.min(8, el.getCornerRadius() + 1), 0x99E2E8F0);
+                RenderUtils.drawRoundedOutline(ctx, rx - 1, ry - 1, rw + 2, rh + 2, Math.min(8, el.getCornerRadius() + 1), 0xB3FFFFFF);
             }
         }
 
@@ -128,11 +128,11 @@ public class HudEditorScreen extends Screen {
             drawElementOverlayControls(ctx, activeOverlay, mouseX, mouseY, accent);
         }
 
-        // Central sleek MODS button only (translucent black & grey)
+        // Central sleek MODS button only (OLED black & accent)
         RenderUtils.drawSoftShadow(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 7);
         boolean modsHover = UiWidgets.hit(mouseX, mouseY, modsBtnX, modsBtnY, modsBtnW, modsBtnH);
         RenderUtils.drawGlassPanel(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 7,
-                modsHover ? 0xD01C1C20 : 0xA809090B, modsHover ? 0xFFFFFFFF : accent);
+                modsHover ? 0xE614141A : 0xD809090C, modsHover ? 0xFFFFFFFF : accent);
         UiWidgets.drawSkyCrest(ctx, modsBtnX + 12, modsBtnY + 7, 20, accent);
         UiWidgets.drawSmoothBold(ctx, this.textRenderer, "MODS", modsBtnX + 44, modsBtnY + 13, UiWidgets.TEXT_PRIMARY, false);
 
@@ -172,15 +172,15 @@ public class HudEditorScreen extends Screen {
             int barY = getActionBarY(ry, rh);
 
             boolean gearHov = UiWidgets.hit(mouseX, mouseY, barX, barY, 15, 14);
-            RenderUtils.drawRoundedRect(ctx, barX, barY, 15, 14, 3, gearHov ? accent : 0xCC09090B);
+            RenderUtils.drawRoundedRect(ctx, barX, barY, 15, 14, 3, gearHov ? accent : 0xE609090C);
             RenderUtils.drawRoundedOutline(ctx, barX, barY, 15, 14, 3, gearHov ? 0xFFFFFFFF : accent);
-            UiWidgets.drawGearIcon(ctx, barX + 7, barY + 7, gearHov ? 0xFF09090B : 0xFFF4F4F5);
+            UiWidgets.drawGearIcon(ctx, barX + 7, barY + 7, gearHov ? 0xFF000000 : 0xFFFFFFFF);
 
             int eyeX = barX + 17;
             boolean eyeHov = UiWidgets.hit(mouseX, mouseY, eyeX, barY, 15, 14);
-            RenderUtils.drawRoundedRect(ctx, eyeX, barY, 15, 14, 3, eyeHov ? 0xCC27272A : 0xCC09090B);
+            RenderUtils.drawRoundedRect(ctx, eyeX, barY, 15, 14, 3, eyeHov ? 0xE614141A : 0xE609090C);
             RenderUtils.drawRoundedOutline(ctx, eyeX, barY, 15, 14, 3, eyeHov ? 0xFFFFFFFF : UiWidgets.BORDER_SUBTLE);
-            UiWidgets.drawEyeIcon(ctx, eyeX + 7, barY + 7, el.isVisible(), el.isVisible() ? UiWidgets.TEXT_PRIMARY : 0xFFF43F5E);
+            UiWidgets.drawEyeIcon(ctx, eyeX + 7, barY + 7, el.isVisible(), el.isVisible() ? UiWidgets.TEXT_PRIMARY : 0xFFEF4444);
 
             if (gearHov) {
                 drawMicroTooltip(ctx, barX, barY - 14, "Settings & Background");
@@ -197,7 +197,7 @@ public class HudEditorScreen extends Screen {
             int bw = UiWidgets.smoothWidth(this.textRenderer, badge) + 8;
             int bx = Math.max(4, Math.min(this.width - bw - 4, rx));
             int by = (ry >= 18) ? (ry - 16) : (ry + rh + 5);
-            RenderUtils.drawRoundedRect(ctx, bx, by, bw, 13, 4, 0xCC09090B);
+            RenderUtils.drawRoundedRect(ctx, bx, by, bw, 13, 4, 0xE609090C);
             RenderUtils.drawRoundedOutline(ctx, bx, by, bw, 13, 4, accent);
             UiWidgets.drawSmooth(ctx, this.textRenderer, badge, bx + 4, by + 3, UiWidgets.ACCENT_ICE_SOFT, false);
         }
@@ -207,14 +207,14 @@ public class HudEditorScreen extends Screen {
         int tw = UiWidgets.smoothWidth(this.textRenderer, text) + 8;
         int tx = Math.max(4, Math.min(this.width - tw - 4, x));
         int ty = Math.max(4, y);
-        RenderUtils.drawRoundedRect(ctx, tx, ty, tw, 13, 3, 0xD809090B);
+        RenderUtils.drawRoundedRect(ctx, tx, ty, tw, 13, 3, 0xE609090C);
         RenderUtils.drawRoundedOutline(ctx, tx, ty, tw, 13, 3, UiWidgets.BORDER_SUBTLE);
         UiWidgets.drawSmooth(ctx, this.textRenderer, text, tx + 4, ty + 3, UiWidgets.TEXT_PRIMARY, false);
     }
 
     private void drawHandleSquare(DrawContext ctx, int cx, int cy, int accent, boolean hovered) {
         int fill = hovered ? 0xFFFFFFFF : accent;
-        RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 2, 0xFF09090B);
+        RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 2, 0xFF000000);
         RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 2, fill);
     }
 

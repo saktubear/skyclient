@@ -177,9 +177,7 @@ public final class RenderUtils {
     }
 
     public static void drawSoftShadow(DrawContext ctx, int x, int y, int width, int height, int radius) {
-        drawRoundedRect(ctx, x - 3, y - 1, width + 6, height + 6, Math.min(8, radius + 2), 0x16000000);
-        drawRoundedRect(ctx, x - 2, y, width + 4, height + 4, Math.min(8, radius + 1), 0x24000000);
-        drawRoundedRect(ctx, x - 1, y, width + 2, height + 2, radius, 0x32000000);
+        drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 4, Math.min(8, radius + 1), 0x38000000);
     }
 
     public static int multiplyAlpha(int argb, float factor) {

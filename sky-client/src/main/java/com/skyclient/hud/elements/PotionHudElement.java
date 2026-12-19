@@ -50,8 +50,8 @@ public class PotionHudElement extends HudElement {
         int maxW = 54;
 
         if (editorPreview || mc.player == null) {
-            entries.add(new Entry(InGameHud.getEffectTexture(StatusEffects.SPEED), "Speed II", "1:42", 0xFF38BDF8));
-            entries.add(new Entry(InGameHud.getEffectTexture(StatusEffects.STRENGTH), "Strength II", "1:15", 0xFFF43F5E));
+            entries.add(new Entry(InGameHud.getEffectTexture(StatusEffects.SPEED), "Speed II", "1:42", 0xFFFACC15));
+            entries.add(new Entry(InGameHud.getEffectTexture(StatusEffects.STRENGTH), "Strength II", "1:15", 0xFFEF4444));
             entries.add(new Entry(InGameHud.getEffectTexture(StatusEffects.FIRE_RESISTANCE), "Fire Res", "4:20", 0xFFFBBF24));
         } else {
             float tickRate = mc.world != null ? mc.world.getTickManager().getTickRate() : 20.0f;
@@ -68,7 +68,7 @@ public class PotionHudElement extends HudElement {
                     default -> " " + (amp + 1);
                 };
                 String dur = inst.isInfinite() ? "**:**" : StatusEffectUtil.getDurationText(inst, 1.0f, tickRate).getString();
-                int color = inst.getDuration() > 0 && inst.getDuration() < 200 ? 0xFFF43F5E : resolveTextColor();
+                int color = inst.getDuration() > 0 && inst.getDuration() < 200 ? 0xFFEF4444 : resolveTextColor();
                 entries.add(new Entry(sprite, name + roman, dur, color));
             }
         }

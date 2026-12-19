@@ -51,10 +51,10 @@ public class HungerHudElement extends HudElement {
         drawScaledText(ctx, mc.textRenderer, cachedText, 5, 3, cachedWidth - 10, resolveTextColor());
         int barW = cachedWidth - 10;
         int barY = cachedHeight - 6;
-        ctx.fill(5, barY, 5 + barW, barY + 3, RenderUtils.withAlpha(0xFF1E293B, getOpacity()));
+        ctx.fill(5, barY, 5 + barW, barY + 3, RenderUtils.withAlpha(0xFF14141A, getOpacity()));
         float ratio = Math.max(0f, Math.min(1f, lastFood / 20f));
         int fillW = Math.round(barW * ratio);
-        int barCol = lastFood <= 6 ? 0xFFF43F5E : 0xFFF59E0B;
+        int barCol = lastFood <= 6 ? 0xFFEF4444 : 0xFFFACC15;
         if (fillW > 0) {
             ctx.fill(5, barY, 5 + fillW, barY + 3, RenderUtils.withAlpha(barCol, getOpacity()));
         }

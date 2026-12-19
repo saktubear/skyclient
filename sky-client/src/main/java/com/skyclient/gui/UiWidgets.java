@@ -8,22 +8,25 @@ import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Shared UI drawing primitives for Sky Client screens.
- * Uses translucent black & grey styling, smooth TTF text, and bilinear SDF rounded corners.
+ * Uses Pitch OLED black styling, smooth TTF text, and bilinear SDF rounded corners.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xAA08080A;
-    public static final int BG_SIDEBAR = 0x7A050507;
-    public static final int BG_CARD = 0xAA121215;
-    public static final int BG_CARD_HOVER = 0xCC1E1E22;
-    public static final int BORDER_SUBTLE = 0x5552525B;
-    public static final int BORDER_ACCENT = 0xCCD4D4D8;
-    public static final int ACCENT_ICE = 0xFFD4D4D8;
-    public static final int ACCENT_ICE_SOFT = 0xFFE4E4E7;
-    public static final int BTN_ENABLED = 0xFF10B981;
-    public static final int BTN_DISABLED = 0xFFE11D48;
-    public static final int TEXT_PRIMARY = 0xFFF4F4F5;
+    public static final int BG_WINDOW = 0xD8000000;
+    public static final int BG_SIDEBAR = 0xE6050507;
+    public static final int BG_CARD = 0xE609090C;
+    public static final int BG_CARD_HOVER = 0xF014141A;
+    public static final int BORDER_SUBTLE = 0x2EFFFFFF;
+    public static final int BORDER_ACCENT = 0xCCFACC15;
+    public static final int ACCENT_ICE = 0xFFFACC15;
+    public static final int ACCENT_ICE_SOFT = 0xFFFDE047;
+    public static final int BTN_ENABLED = 0xFF00AF5C;
+    public static final int BTN_DISABLED = 0xFFEF4444;
+    public static final int TEXT_PRIMARY = 0xFFFFFFFF;
     public static final int TEXT_MUTED = 0xFFA1A1AA;
 
     public static final Identifier SKY_CREST_TEX = Identifier.of("skyclient", "icon.png");
@@ -31,14 +34,34 @@ public final class UiWidgets {
     public static final Style SMOOTH_STYLE = Style.EMPTY.withFont(SMOOTH_FONT);
     public static final Style SMOOTH_BOLD_STYLE = Style.EMPTY.withFont(SMOOTH_FONT).withBold(true);
 
+    private static final int TEXT_CACHE_LIMIT = 256;
+    private static final Map<String, Text> SMOOTH_TEXT_CACHE = new HashMap<>();
+    private static final Map<String, Text> SMOOTH_BOLD_CACHE = new HashMap<>();
+
     private UiWidgets() {}
 
     public static Text smoothText(String text) {
-        return Text.literal(text == null ? "" : text).setStyle(SMOOTH_STYLE);
+        String key = text == null ? "" : text;
+        Text cached = SMOOTH_TEXT_CACHE.get(key);
+        if (cached != null) return cached;
+        if (SMOOTH_TEXT_CACHE.size() >= TEXT_CACHE_LIMIT) {
+            SMOOTH_TEXT_CACHE.clear();
+        }
+        Text created = Text.literal(key).setStyle(SMOOTH_STYLE);
+        SMOOTH_TEXT_CACHE.put(key, created);
+        return created;
     }
 
     public static Text smoothBoldText(String text) {
-        return Text.literal(text == null ? "" : text).setStyle(SMOOTH_BOLD_STYLE);
+        String key = text == null ? "" : text;
+        Text cached = SMOOTH_BOLD_CACHE.get(key);
+        if (cached != null) return cached;
+        if (SMOOTH_BOLD_CACHE.size() >= TEXT_CACHE_LIMIT) {
+            SMOOTH_BOLD_CACHE.clear();
+        }
+        Text created = Text.literal(key).setStyle(SMOOTH_BOLD_STYLE);
+        SMOOTH_BOLD_CACHE.put(key, created);
+        return created;
     }
 
     public static int smoothWidth(TextRenderer tr, String text) {
@@ -68,7 +91,7 @@ public final class UiWidgets {
         ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
         ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
         RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF101012);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF09090C);
     }
 
     public static void drawEyeIcon(DrawContext ctx, int cx, int cy, boolean visible, int color) {
@@ -76,7 +99,7 @@ public final class UiWidgets {
         RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, visible ? color : 0xFF71717A);
         if (!visible) {
             for (int i = -4; i <= 4; i++) {
-                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, 0xFFF43F5E);
+                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, 0xFFEF4444);
             }
         }
     }
@@ -90,7 +113,7 @@ public final class UiWidgets {
 
         int barY = y + 11;
         int barH = Math.max(4, h - 14);
-        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xAA27272A);
+        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC14141A);
         int fillW = (int) Math.round(w * normalized);
         if (fillW > 0) {
             RenderUtils.drawRoundedRect(ctx, x, barY, Math.max(4, fillW), barH, 2, accent);
@@ -103,16 +126,16 @@ public final class UiWidgets {
                                      String label, boolean value, boolean hovered, int accent) {
         int bg = hovered ? BG_CARD_HOVER : BG_CARD;
         RenderUtils.drawRoundedRect(ctx, x, y, w, h, 5, bg);
-        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, value ? RenderUtils.withAlpha(accent, 0.55f) : BORDER_SUBTLE);
+        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, value ? RenderUtils.withAlpha(accent, 0.65f) : BORDER_SUBTLE);
         drawSmooth(ctx, tr, label, x + 9, y + (h - tr.fontHeight) / 2 + 1, TEXT_PRIMARY, false);
 
         int pillW = 30;
         int pillH = 14;
         int px = x + w - pillW - 8;
         int py = y + (h - pillH) / 2;
-        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? accent : 0xAA3F3F46);
+        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? accent : 0xCC1E1E26);
         int knobX = value ? (px + pillW - 12) : (px + 2);
-        RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, value ? 0xFF09090B : 0xFFF4F4F5);
+        RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, value ? 0xFF000000 : 0xFFFFFFFF);
     }
 
     public static void drawButton(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,

@@ -147,7 +147,7 @@ public class SkyClientMenuScreen extends Screen {
             int tw = Math.max(68, UiWidgets.smoothWidth(this.textRenderer, lbl) + 24);
             boolean active = activeTab == tab && optionsModule == null && optionsHudElement == null;
             boolean hov = UiWidgets.hit(mouseX, mouseY, tabX, winY + 10, tw, 20);
-            int bg = active ? 0xCC27272A : (hov ? 0xBB1C1C20 : 0x99121215);
+            int bg = active ? 0xE614141A : (hov ? 0xE0111116 : 0xD809090C);
             int border = active ? accent : UiWidgets.BORDER_SUBTLE;
             UiWidgets.drawButton(ctx, this.textRenderer, tabX, winY + 10, tw, 20, lbl, bg, border,
                     active ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED);
@@ -158,7 +158,7 @@ public class SkyClientMenuScreen extends Screen {
         int closeY = winY + 11;
         boolean closeHov = UiWidgets.hit(mouseX, mouseY, closeX, closeY, 18, 18);
         UiWidgets.drawButton(ctx, this.textRenderer, closeX, closeY, 18, 18, "X",
-                closeHov ? 0xFFE11D48 : 0xAA18181B, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                closeHov ? 0xFFDC2626 : 0xD809090C, closeHov ? 0xFFEF4444 : UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
     }
 
     private void renderSidebar(DrawContext ctx, int mouseX, int mouseY, int accent) {
@@ -181,7 +181,7 @@ public class SkyClientMenuScreen extends Screen {
             boolean isActive = p.equalsIgnoreCase(activeProfile);
             boolean isDefault = "Default".equalsIgnoreCase(p);
             boolean hov = UiWidgets.hit(mouseX, mouseY, sx + 8, py, sidebarW - 16, 20);
-            int rowBg = isActive ? 0xCC27272A : (hov ? 0xB81A1A1E : 0x99101012);
+            int rowBg = isActive ? 0xE614141A : (hov ? 0xE0111116 : 0xD809090C);
             int rowBorder = isActive ? accent : UiWidgets.BORDER_SUBTLE;
             RenderUtils.drawRoundedRect(ctx, sx + 8, py, sidebarW - 16, 20, 5, rowBg);
             RenderUtils.drawRoundedOutline(ctx, sx + 8, py, sidebarW - 16, 20, 5, rowBorder);
@@ -193,14 +193,14 @@ public class SkyClientMenuScreen extends Screen {
             if (!isDefault && hov) {
                 int delX = sx + sidebarW - 22;
                 boolean delHov = UiWidgets.hit(mouseX, mouseY, delX, py + 3, 12, 14);
-                UiWidgets.drawSmooth(ctx, this.textRenderer, "×", delX + 2, py + 6, delHov ? 0xFFF43F5E : UiWidgets.TEXT_MUTED, false);
+                UiWidgets.drawSmooth(ctx, this.textRenderer, "×", delX + 2, py + 6, delHov ? 0xFFEF4444 : UiWidgets.TEXT_MUTED, false);
             }
             py += 23;
         }
 
         int saveY = winY + winH - 54;
         if (creatingProfile) {
-            RenderUtils.drawRoundedRect(ctx, sx + 8, saveY, sidebarW - 16, 20, 5, 0xCC1C1C20);
+            RenderUtils.drawRoundedRect(ctx, sx + 8, saveY, sidebarW - 16, 20, 5, 0xE609090C);
             RenderUtils.drawRoundedOutline(ctx, sx + 8, saveY, sidebarW - 16, 20, 5, accent);
             String txt = newProfileName.isEmpty() ? "Type name + Enter" : newProfileName + "_";
             UiWidgets.drawSmooth(ctx, this.textRenderer,
@@ -209,13 +209,13 @@ public class SkyClientMenuScreen extends Screen {
         } else {
             boolean saveHov = UiWidgets.hit(mouseX, mouseY, sx + 8, saveY, sidebarW - 16, 20);
             UiWidgets.drawButton(ctx, this.textRenderer, sx + 8, saveY, sidebarW - 16, 20,
-                    "SAVE PROFILE", saveHov ? 0xCC27272A : 0xAA161619, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_MUTED);
+                    "SAVE PROFILE", saveHov ? 0xE614141A : 0xD809090C, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_MUTED);
         }
 
         int editHudY = winY + winH - 29;
         boolean editHov = UiWidgets.hit(mouseX, mouseY, sx + 8, editHudY, sidebarW - 16, 21);
         UiWidgets.drawButton(ctx, this.textRenderer, sx + 8, editHudY, sidebarW - 16, 21,
-                "EDIT HUD LAYOUT", editHov ? 0xFFFFFFFF : accent, accent, 0xFF09090B);
+                "EDIT HUD LAYOUT", editHov ? 0xFFFDE047 : accent, accent, 0xFF000000);
     }
 
     private void renderModsTab(DrawContext ctx, int mouseX, int mouseY, int cx, int cy, int cw, int ch, int accent) {
@@ -224,15 +224,15 @@ public class SkyClientMenuScreen extends Screen {
         for (FilterTab f : FilterTab.values()) {
             int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + 12;
             boolean active = activeFilter == f;
-            int bg = active ? accent : (f == FilterTab.NEW ? 0xAA27272A : 0xAA18181B);
-            int tc = active ? 0xFF09090B : UiWidgets.TEXT_PRIMARY;
+            int bg = active ? accent : (f == FilterTab.NEW ? 0xE614141A : 0xD809090C);
+            int tc = active ? 0xFF000000 : UiWidgets.TEXT_PRIMARY;
             UiWidgets.drawButton(ctx, this.textRenderer, fx, fy, fw, 17, f.label, bg, active ? accent : UiWidgets.BORDER_SUBTLE, tc);
             fx += fw + 4;
         }
 
         int searchX = fx + 4;
         int searchW = Math.max(70, cx + cw - 10 - searchX);
-        RenderUtils.drawRoundedRect(ctx, searchX, fy, searchW, 17, 4, 0xAA121215);
+        RenderUtils.drawRoundedRect(ctx, searchX, fy, searchW, 17, 4, 0xE6000000);
         RenderUtils.drawRoundedOutline(ctx, searchX, fy, searchW, 17, 4, searchFocused ? accent : UiWidgets.BORDER_SUBTLE);
         String sLabel = searchQuery.isEmpty() ? (searchFocused ? "|" : "search mods...") : (searchQuery + (searchFocused ? "|" : ""));
         UiWidgets.drawSmooth(ctx, this.textRenderer,
@@ -278,7 +278,7 @@ public class SkyClientMenuScreen extends Screen {
 
             // Left monochrome icon + Title + optional NEW badge
             int textCol = m.isEnabled() ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED;
-            UiWidgets.drawModuleGlyph(ctx, m.getId(), mx + 13, my + cardH / 2, m.isEnabled() ? 0xFFF4F4F5 : 0xFF71717A);
+            UiWidgets.drawModuleGlyph(ctx, m.getId(), mx + 13, my + cardH / 2, m.isEnabled() ? 0xFFFFFFFF : 0xFF71717A);
 
             int textMaxW = cardW - 26 - gearZoneW - 6;
             String name = RenderUtils.trimSmoothToWidth(this.textRenderer, m.getName(), textMaxW, UiWidgets.SMOOTH_STYLE);
@@ -290,17 +290,17 @@ public class SkyClientMenuScreen extends Screen {
                     ctx.getMatrices().pushMatrix();
                     ctx.getMatrices().translate(mx + 25 + nw + 3, my + 6);
                     ctx.getMatrices().scale(0.65f, 0.65f);
-                    UiWidgets.drawSmoothBold(ctx, this.textRenderer, "NEW", 0, 0, 0xFFF43F5E, false);
+                    UiWidgets.drawSmoothBold(ctx, this.textRenderer, "NEW", 0, 0, 0xFFEF4444, false);
                     ctx.getMatrices().popMatrix();
                 }
             }
 
             // Vertical divider + Gear Settings button
-            ctx.fill(divX, my + 6, divX + 1, my + cardH - 6, 0x5571717A);
+            ctx.fill(divX, my + 6, divX + 1, my + cardH - 6, 0x38FFFFFF);
             if (gearHov) {
-                RenderUtils.drawRoundedRect(ctx, divX + 2, my + 3, gearZoneW - 5, cardH - 6, 4, 0xCC27272A);
+                RenderUtils.drawRoundedRect(ctx, divX + 2, my + 3, gearZoneW - 5, cardH - 6, 4, 0xE614141A);
             }
-            UiWidgets.drawGearIcon(ctx, divX + gearZoneW / 2, my + cardH / 2, gearHov ? 0xFFFFFFFF : 0xFFD4D4D8);
+            UiWidgets.drawGearIcon(ctx, divX + gearZoneW / 2, my + cardH / 2, gearHov ? 0xFFFACC15 : 0xFFD4D4D8);
         }
 
         ctx.disableScissor();
@@ -331,7 +331,7 @@ public class SkyClientMenuScreen extends Screen {
 
         // Top action bar
         UiWidgets.drawButton(ctx, this.textRenderer, cx + 10, cy + 10, openedDirectToElement ? 84 : 58, 19,
-                openedDirectToElement ? "< HUD EDITOR" : "< BACK", 0xAA1C1C20, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                openedDirectToElement ? "< HUD EDITOR" : "< BACK", 0xE6111116, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
         int titleX = cx + (openedDirectToElement ? 102 : 76);
         UiWidgets.drawSmoothBold(ctx, this.textRenderer, RenderUtils.trimSmoothToWidth(this.textRenderer, title, cw - 235, UiWidgets.SMOOTH_BOLD_STYLE),
                 titleX, cy + 16, UiWidgets.TEXT_PRIMARY, false);
@@ -339,10 +339,10 @@ public class SkyClientMenuScreen extends Screen {
         if (optionsModule != null) {
             UiWidgets.drawButton(ctx, this.textRenderer, cx + cw - 128, cy + 10, 56, 19,
                     modEnabled ? "ENABLED" : "DISABLED",
-                    modEnabled ? UiWidgets.BTN_ENABLED : UiWidgets.BTN_DISABLED, 0, modEnabled ? 0xFF09090B : 0xFFFFFFFF);
+                    modEnabled ? UiWidgets.BTN_ENABLED : UiWidgets.BTN_DISABLED, 0, modEnabled ? 0xFF041C0F : 0xFFFFFFFF);
         }
         UiWidgets.drawButton(ctx, this.textRenderer, cx + cw - 66, cy + 10, 56, 19,
-                "RESET", 0xAA1C1C20, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_MUTED);
+                "RESET", 0xE6111116, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_MUTED);
 
         UiWidgets.drawSmooth(ctx, this.textRenderer, RenderUtils.trimSmoothToWidth(this.textRenderer, desc, cw - 20, UiWidgets.SMOOTH_STYLE),
                 cx + 10, cy + 35, UiWidgets.TEXT_MUTED, false);
@@ -380,7 +380,7 @@ public class SkyClientMenuScreen extends Screen {
                         String val = es.getValue().name();
                         int bw = Math.max(76, UiWidgets.smoothWidth(this.textRenderer, val) + 18);
                         UiWidgets.drawButton(ctx, this.textRenderer, rowX + rowW - bw - 4, y + 3, bw, 18, val,
-                                0xBB1E1E22, accent, UiWidgets.TEXT_PRIMARY);
+                                0xE614141A, accent, UiWidgets.TEXT_PRIMARY);
                     } else if (s instanceof ColorSetting cs) {
                         drawSwatchRow(ctx, rowX, y, rowW, cs.getName(), cs.getValue(), ColorSetting.PALETTE_PRESETS, false, false, accent);
                     } else if (s instanceof KeybindSetting ks) {
@@ -482,9 +482,9 @@ public class SkyClientMenuScreen extends Screen {
         if (showThemeToggle) {
             int tw = 44;
             UiWidgets.drawButton(ctx, this.textRenderer, rightEdge - tw, y + 4, tw, 16,
-                    "Theme", themeActive ? accent : 0xAA27272A,
+                    "Theme", themeActive ? accent : 0xE614141A,
                     themeActive ? accent : UiWidgets.BORDER_SUBTLE,
-                    themeActive ? 0xFF09090B : UiWidgets.TEXT_MUTED);
+                    themeActive ? 0xFF000000 : UiWidgets.TEXT_MUTED);
             rightEdge -= tw + 6;
         }
 
@@ -503,7 +503,7 @@ public class SkyClientMenuScreen extends Screen {
                                 int mouseX, int mouseY, int accent) {
         boolean listening = listeningKeybind == ks;
         boolean hovered = UiWidgets.hit(mouseX, mouseY, x, y, w, 24);
-        RenderUtils.drawRoundedRect(ctx, x, y, w, 24, 5, listening ? 0xCC1E1E24 : (hovered ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD));
+        RenderUtils.drawRoundedRect(ctx, x, y, w, 24, 5, listening ? 0xE614141A : (hovered ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD));
         RenderUtils.drawRoundedOutline(ctx, x, y, w, 24, 5, listening ? 0xFFFFFFFF : UiWidgets.BORDER_SUBTLE);
         UiWidgets.drawSmooth(ctx, this.textRenderer, ks.getName(), x + 9, y + 8, UiWidgets.TEXT_PRIMARY, false);
 
@@ -511,7 +511,7 @@ public class SkyClientMenuScreen extends Screen {
         int bw = Math.max(76, UiWidgets.smoothWidth(this.textRenderer, btnLabel) + 18);
         int bx = x + w - bw - 4;
         boolean btnHov = UiWidgets.hit(mouseX, mouseY, bx, y + 3, bw, 18);
-        int btnBg = listening ? 0xDD27272A : (ks.isUnbound() ? 0x99161619 : (btnHov ? 0xCC323238 : 0xCC222228));
+        int btnBg = listening ? 0xE614141A : (ks.isUnbound() ? 0xD809090C : (btnHov ? 0xF01C1C24 : 0xE6111116));
         int btnBorder = listening ? 0xFFFFFFFF : (ks.isUnbound() ? UiWidgets.BORDER_SUBTLE : accent);
         int btnText = listening ? 0xFFFFFFFF : (ks.isUnbound() ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY);
         UiWidgets.drawButton(ctx, this.textRenderer, bx, y + 3, bw, 18, btnLabel, btnBg, btnBorder, btnText);
@@ -550,7 +550,7 @@ public class SkyClientMenuScreen extends Screen {
         RenderUtils.drawRoundedOutline(ctx, cx + 12, y, w, 24, 5, UiWidgets.BORDER_SUBTLE);
         UiWidgets.drawSmooth(ctx, this.textRenderer, "Active Theme", cx + 20, y + 8, UiWidgets.TEXT_PRIMARY, false);
         UiWidgets.drawButton(ctx, this.textRenderer, cx + 12 + w - 116, y + 3, 110, 18,
-                theme.getActiveTheme().getDisplayName(), 0xBB1E1E22, accent, UiWidgets.TEXT_PRIMARY);
+                theme.getActiveTheme().getDisplayName(), 0xE614141A, accent, UiWidgets.TEXT_PRIMARY);
         y += 28;
 
         drawSwatchRow(ctx, cx + 12, y, w, "Accent Color", theme.accentOverride.getValue(), ColorSetting.PALETTE_PRESETS, false, false, accent);
@@ -577,11 +577,11 @@ public class SkyClientMenuScreen extends Screen {
         y += 31;
 
         UiWidgets.drawButton(ctx, this.textRenderer, cx + 12, y, 128, 22,
-                "Theme Options", 0xAA1C1C20, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                "Theme Options", 0xE6111116, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
         UiWidgets.drawButton(ctx, this.textRenderer, cx + 148, y, 124, 22,
-                "Reset HUD Layout", 0xAA26161B, 0x66F43F5E, UiWidgets.TEXT_PRIMARY);
+                "Reset HUD Layout", 0xE61F0909, 0x99EF4444, UiWidgets.TEXT_PRIMARY);
         UiWidgets.drawButton(ctx, this.textRenderer, cx + 280, y, 118, 22,
-                "Save Config Now", accent, accent, 0xFF09090B);
+                "Save Config Now", accent, accent, 0xFF000000);
     }
 
     private List<Module> getFilteredModules() {

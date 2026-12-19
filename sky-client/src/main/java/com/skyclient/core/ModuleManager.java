@@ -7,6 +7,7 @@ public final class ModuleManager {
 
     private final List<Module> modules = new ArrayList<>();
     private final Map<String, Module> byId = new LinkedHashMap<>();
+    private final Map<Class<?>, Module> byClass = new HashMap<>();
     private List<Module> enabledSnapshot = Collections.emptyList();
 
     private ModuleManager() {}
@@ -18,6 +19,7 @@ public final class ModuleManager {
     public void register(Module module) {
         modules.add(module);
         byId.put(module.getId(), module);
+        byClass.put(module.getClass(), module);
     }
 
     public void finishRegistration() {
@@ -48,8 +50,14 @@ public final class ModuleManager {
 
     @SuppressWarnings("unchecked")
     public <T extends Module> T get(Class<T> clazz) {
-        for (Module m : modules) {
+        Module exact = byClass.get(clazz);
+        if (exact != null) {
+            return (T) exact;
+        }
+        for (int i = 0, n = modules.size(); i < n; i++) {
+            Module m = modules.get(i);
             if (clazz.isInstance(m)) {
+                byClass.put(clazz, m);
                 return (T) m;
             }
         }

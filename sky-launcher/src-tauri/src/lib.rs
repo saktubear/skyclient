@@ -469,12 +469,45 @@ async fn open_instance_folder(
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open")
-            .arg(&dir)
-            .spawn()
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(&dir)
+            .env_remove("LD_LIBRARY_PATH")
+            .env_remove("LD_PRELOAD")
+            .env_remove("APPDIR")
+            .env_remove("GTK_PATH")
+            .env_remove("GIO_MODULE_DIR")
+            .env_remove("GSETTINGS_SCHEMA_DIR");
+        cmd.spawn()
+            .or_else(|_| {
+                std::process::Command::new("gio")
+                    .args(["open"])
+                    .arg(&dir)
+                    .env_remove("LD_LIBRARY_PATH")
+                    .env_remove("LD_PRELOAD")
+                    .env_remove("APPDIR")
+                    .env_remove("GTK_PATH")
+                    .env_remove("GIO_MODULE_DIR")
+                    .env_remove("GSETTINGS_SCHEMA_DIR")
+                    .spawn()
+            })
             .map_err(|e| format!("Failed opening file manager: {e}"))?;
     }
     Ok(())
+}
+
+fn is_allowed_external_host(host: &str) -> bool {
+    const ALLOWED_DOMAINS: &[&str] = &[
+        "microsoft.com",
+        "live.com",
+        "microsoftonline.com",
+        "xbox.com",
+        "minecraft.net",
+        "modrinth.com",
+        "github.com",
+    ];
+    ALLOWED_DOMAINS
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
 }
 
 #[tauri::command]
@@ -502,20 +535,8 @@ async fn open_external_url(url: String) -> Result<(), String> {
         .unwrap_or("")
         .to_ascii_lowercase();
 
-    const ALLOWED_HOSTS: &[&str] = &[
-        "microsoft.com",
-        "www.microsoft.com",
-        "login.live.com",
-        "login.microsoftonline.com",
-        "xbox.com",
-        "www.xbox.com",
-        "minecraft.net",
-        "www.minecraft.net",
-        "modrinth.com",
-        "github.com",
-    ];
-    if !ALLOWED_HOSTS.contains(&host.as_str()) {
-        return Err("Blocked untrusted external host.".to_string());
+    if !is_allowed_external_host(&host) {
+        return Err(format!("Blocked untrusted external host: {host}"));
     }
 
     #[cfg(target_os = "windows")]
@@ -523,11 +544,45 @@ async fn open_external_url(url: String) -> Result<(), String> {
         std::process::Command::new("rundll32")
             .args(["url.dll,FileProtocolHandler", trimmed])
             .spawn()
+            .or_else(|_| std::process::Command::new("explorer.exe").arg(trimmed).spawn())
             .map_err(|e| format!("Failed opening browser: {e}"))?;
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open")
+        let mut spawned = false;
+        let mut last_err = String::new();
+        const OPENERS: &[(&str, &[&str])] = &[
+            ("xdg-open", &[]),
+            ("gio", &["open"]),
+            ("sensible-browser", &[]),
+        ];
+        for (bin, prefix_args) in OPENERS {
+            let mut cmd = std::process::Command::new(bin);
+            cmd.args(prefix_args)
+                .arg(trimmed)
+                .env_remove("LD_LIBRARY_PATH")
+                .env_remove("LD_PRELOAD")
+                .env_remove("APPDIR")
+                .env_remove("GTK_PATH")
+                .env_remove("GIO_MODULE_DIR")
+                .env_remove("GSETTINGS_SCHEMA_DIR");
+            match cmd.spawn() {
+                Ok(_) => {
+                    spawned = true;
+                    break;
+                }
+                Err(e) => {
+                    last_err = format!("{bin}: {e}");
+                }
+            }
+        }
+        if !spawned {
+            return Err(format!("Failed opening browser ({last_err})"));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
             .arg(trimmed)
             .spawn()
             .map_err(|e| format!("Failed opening browser: {e}"))?;
@@ -926,7 +981,7 @@ pub fn run() {
                         mgr.keepalive();
                     })
                     .await;
-                    tokio::time::sleep(Duration::from_secs(8)).await;
+                    tokio::time::sleep(Duration::from_secs(30)).await;
                 }
             });
             Ok(())

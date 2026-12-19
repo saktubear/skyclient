@@ -67,7 +67,7 @@ public class ArmorHudElement extends HudElement {
             for (int i = 0; i < count; i++) {
                 cachedStacks[i] = PREVIEW_STACKS[i];
                 cachedLabels[i] = showPercentage ? "94%" : "384";
-                cachedColors[i] = 0xFF34D399;
+                cachedColors[i] = 0xFF00AF5C;
                 maxLabelW = Math.max(maxLabelW, tr.getWidth(cachedLabels[i]));
                 activeCount++;
             }
@@ -108,12 +108,12 @@ public class ArmorHudElement extends HudElement {
             int rem = Math.max(0, max - st.getDamage());
             float ratio = (float) rem / max;
             cachedLabels[activeCount] = showPercentage ? (Math.round(ratio * 100f) + "%") : String.valueOf(rem);
-            if (ratio > 0.5f) cachedColors[activeCount] = 0xFFE2E8F0;
-            else if (ratio > 0.2f) cachedColors[activeCount] = 0xFFFBBF24;
-            else cachedColors[activeCount] = 0xFFF43F5E;
+            if (ratio > 0.5f) cachedColors[activeCount] = 0xFFFFFFFF;
+            else if (ratio > 0.2f) cachedColors[activeCount] = 0xFFFACC15;
+            else cachedColors[activeCount] = 0xFFEF4444;
         } else {
             cachedLabels[activeCount] = st.getCount() > 1 ? ("x" + st.getCount()) : "";
-            cachedColors[activeCount] = 0xFFE2E8F0;
+            cachedColors[activeCount] = 0xFFFFFFFF;
         }
         activeCount++;
     }

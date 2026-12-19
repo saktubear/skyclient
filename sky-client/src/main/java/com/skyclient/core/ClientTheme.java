@@ -1,10 +1,10 @@
 package com.skyclient.core;
 
 public enum ClientTheme {
-    DARK_GLASS("Dark Glass", 0xA808080A, 0xFFD4D4D8, 0xFFF4F4F5, 0x7A0B0F17),
-    OBSIDIAN("Obsidian Black", 0xC8050507, 0xFFA1A1AA, 0xFFF4F4F5, 0x99060608),
-    SMOKE_GREY("Smoke Grey", 0x9C141417, 0xFFE4E4E7, 0xFFFAFAFA, 0x66121215),
-    PURE_MINIMAL("Pure Minimal", 0x8E09090B, 0xFFFFFFFF, 0xFFF4F4F5, 0x00000000);
+    DARK_GLASS("OLED Black", 0xD8000000, 0xFFFACC15, 0xFFFFFFFF, 0xAA000000),
+    OBSIDIAN("Crimson OLED", 0xEC000000, 0xFFEF4444, 0xFFFFFFFF, 0xCC09090C),
+    SMOKE_GREY("Carbon Surface", 0xD809090C, 0xFFFACC15, 0xFFFFFFFF, 0x9909090C),
+    PURE_MINIMAL("Pure Minimal", 0xC8000000, 0xFFFFFFFF, 0xFFFFFFFF, 0x00000000);
 
     private final String displayName;
     private final int panelBackground;

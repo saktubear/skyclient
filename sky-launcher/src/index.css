@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+:root {
+  --sky-canvas: #000000;
+  --sky-surface: #09090c;
+  --sky-tray: #111116;
+  --sky-elevated: #14141a;
+  --sky-ink: #ffffff;
+  --sky-secondary: #a1a1aa;
+  --sky-quiet: #71717a;
+  --sky-rule: rgba(255, 255, 255, 0.12);
+  --sky-rule-strong: rgba(255, 255, 255, 0.22);
+  --sky-rule-hover: rgba(255, 255, 255, 0.42);
+  --sky-yellow: #facc15;
+  --sky-yellow-hover: #fde047;
+  --sky-red: #ef4444;
+  --sky-red-btn: #dc2626;
+  --sky-modrinth: #00af5c;
+}
+
 @layer base {
   html,
   body,
@@ -8,15 +26,17 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #16181d;
-    color: #f4f4f5;
+    background-color: #000000;
+    color: #ffffff;
     user-select: none;
     overflow: hidden;
   }
 
   input,
-  textarea {
+  textarea,
+  select {
     user-select: text;
+    color-scheme: dark;
   }
 }
 
@@ -24,135 +44,95 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Textured Dark Slate Canvas with Subtle Grid */
+/* Flat Pitch OLED Black Canvas (Zero GPU Grid/Blur Repaints) */
 .sky-textured-canvas {
-  background-color: #16181d;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-color: #000000;
 }
 
-/* Obsidian Glass Navigation Shells */
+/* Lightweight OLED Navigation Shells */
 .sky-glass-shell {
-  background: rgba(15, 17, 22, 0.72);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  background-color: #050507;
 }
 
-/* Elevated Glass Panel */
+/* Lightweight OLED Elevated Panel */
 .sky-glass-panel {
-  background: rgba(24, 27, 34, 0.68);
-  backdrop-filter: blur(16px) saturate(130%);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 18px 40px -16px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background-color: #09090c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-/* Glass Card */
+/* Lightweight OLED Card */
 .sky-glass-card {
-  background: rgba(28, 32, 40, 0.65);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 10px 26px -12px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background-color: #0e0e13;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   transition:
-    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 160ms ease,
-    border-color 160ms ease;
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .sky-glass-card:hover {
-  transform: translateY(-2px);
-  background: rgba(34, 38, 48, 0.78);
-  border-color: rgba(255, 255, 255, 0.16);
+  background-color: #14141a;
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
-/* Modal Surface */
+/* Lightweight OLED Modal Surface */
 .sky-glass-modal {
-  background: rgba(22, 25, 31, 0.92);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background-color: #09090c;
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-/* Interactive Buttons */
+/* Lightweight Interactive Buttons (Compositor-Friendly) */
 .sky-btn {
   transition:
-    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    color 150ms ease;
-}
-
-.sky-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
 }
 
 .sky-btn:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(1px);
 }
 
 .sky-btn-launch {
-  box-shadow: 0 8px 22px -6px rgba(22, 184, 92, 0.45);
+  border: 1px solid #008244;
 }
 
-.sky-btn-launch:hover:not(:disabled) {
-  box-shadow: 0 10px 26px -6px rgba(26, 201, 102, 0.6);
-}
-
-/* Smooth View & Modal Transitions */
+/* Minimal One-Shot Transitions (No Infinite CPU/GPU Animations) */
 @keyframes skyFadeSlide {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes skyModalPop {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(6px);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes skySkinFloat {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .sky-view-enter {
-    animation: skyFadeSlide 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skyFadeSlide 150ms ease-out both;
   }
 
   .sky-modal-enter {
-    animation: skyModalPop 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skyModalPop 130ms ease-out both;
   }
+}
 
-  .sky-skin-float {
-    animation: skySkinFloat 3.6s ease-in-out infinite;
-  }
+/* Static wrapper kept for compatibility (zero idle animation) */
+.sky-skin-float {
+  transform: none;
 }
 
 ::-webkit-scrollbar {
@@ -161,14 +141,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #000000;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.36);
 }
