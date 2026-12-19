@@ -266,7 +266,7 @@ function PlayerSkinModel({ username }: { username: string }) {
         onError={() => {
           setStage((prev) => (prev < 2 ? ((prev + 1) as 0 | 1 | 2) : prev));
         }}
-        className="h-[118px] sm:h-[132px] w-auto object-contain drop-"
+        className="h-[118px] sm:h-[132px] w-auto object-contain"
       />
     </div>
   );
@@ -379,12 +379,18 @@ export default function App() {
       setUpdateStatus(payload);
       if (payload.stage === 'downloading' || payload.stage === 'installing') {
         setInstallingUpdate(true);
-      } else if (payload.stage === 'error' || payload.stage === 'up-to-date') {
+      } else if (payload.stage === 'error' || payload.stage === 'up-to-date' || payload.stage === 'available') {
         setInstallingUpdate(false);
       }
     }).then((fn) => {
       unlistenUpdate = fn;
     });
+
+    if (isTauriRuntime()) {
+      invokeCommand<LauncherUpdateStatus>('check_launcher_update')
+        .then((status) => setUpdateStatus(status))
+        .catch(() => {});
+    }
 
     listenEvent<string>('game-started', (startedId) => {
       if (startedId) {
@@ -1140,12 +1146,20 @@ export default function App() {
             }`}
           >
             <SettingsIcon className="w-[18px] h-[18px]" />
+            {updateStatus?.updateAvailable && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00AF5C] border border-[#09090C]"
+              />
+            )}
             <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
-              Settings
+              {updateStatus?.updateAvailable ? 'Settings · Update ready' : 'Settings'}
             </span>
           </button>
 
-          <span className="text-[10px] text-zinc-600 tabular-nums pt-0.5">v1.0</span>
+          <span className="text-[10px] text-zinc-600 tabular-nums pt-0.5">
+            v{updateStatus?.currentVersion || '1.0'}
+          </span>
         </div>
       </aside>
 
@@ -1224,29 +1238,49 @@ export default function App() {
           </div>
         </header>
 
-        {updateStatus && (updateStatus.updateAvailable || updateStatus.stage === 'downloading' || updateStatus.stage === 'installing') && (
-          <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-xl sky-glass-panel border border-[#00AF5C]/40 text-xs text-zinc-100 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              {installingUpdate ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AF5C] shrink-0" />
-              ) : (
-                <Download className="w-3.5 h-3.5 text-[#00AF5C] shrink-0" />
+        {updateStatus &&
+          (updateStatus.updateAvailable ||
+            updateStatus.stage === 'downloading' ||
+            updateStatus.stage === 'installing') && (
+            <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2.5 rounded-xl sky-glass-panel border border-[#00AF5C]/40 text-xs text-zinc-100 space-y-2 shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  {installingUpdate ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AF5C] shrink-0" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-[#00AF5C] shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {updateStatus.message ||
+                      `Sky Launcher v${updateStatus.latestVersion ?? ''} available`}
+                  </span>
+                </div>
+                {!installingUpdate && (
+                  <button
+                    type="button"
+                    onClick={handleInstallLauncherUpdate}
+                    className="sky-btn h-7 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-[11px] font-bold text-[#041C0F] cursor-pointer shrink-0"
+                  >
+                    {updateStatus.stage === 'error' ? 'Retry Update' : 'Update & Restart'}
+                  </button>
+                )}
+              </div>
+              {(updateStatus.stage === 'downloading' || updateStatus.stage === 'installing') && (
+                <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                  <div
+                    className="h-full bg-[#00AF5C] transition-[width] duration-150"
+                    style={{
+                      width: `${
+                        updateStatus.stage === 'installing'
+                          ? 100
+                          : Math.max(4, updateStatus.progressPercent ?? 0)
+                      }%`,
+                    }}
+                  />
+                </div>
               )}
-              <span className="truncate">
-                {updateStatus.message || `Sky Launcher ${updateStatus.latestVersion ?? ''} available`}
-              </span>
             </div>
-            {!installingUpdate && (
-              <button
-                type="button"
-                onClick={handleInstallLauncherUpdate}
-                className="sky-btn h-7 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-[11px] font-bold text-white cursor-pointer shrink-0"
-              >
-                Update &amp; Restart
-              </button>
-            )}
-          </div>
-        )}
+          )}
 
         {errorMsg && (
           <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-xl sky-glass-panel border border-[#EF4444]/40 text-xs text-red-200 flex items-start justify-between gap-3 shrink-0">
@@ -2626,36 +2660,83 @@ export default function App() {
                       />
                     </label>
 
-                    <div className="pt-2.5 border-t border-white/[0.12] flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="font-semibold text-white">Launcher Updates</div>
-                        <div className="text-[11px] text-zinc-400">
-                          {updateStatus?.message ?? 'Check for newer Sky Launcher builds'}
+                    <div className="pt-2.5 border-t border-white/[0.12] space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-white">Launcher Updates</span>
+                            {updateStatus && (
+                              <span className="text-[10px] font-mono text-zinc-400 tabular-nums">
+                                v{updateStatus.currentVersion}
+                                {updateStatus.currentBuild > 0
+                                  ? ` · #${updateStatus.currentBuild}`
+                                  : ''}
+                                {updateStatus.currentCommit
+                                  ? ` (${updateStatus.currentCommit})`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`text-[11px] ${
+                              updateStatus?.stage === 'error'
+                                ? 'text-[#EF4444]'
+                                : updateStatus?.updateAvailable
+                                ? 'text-[#00AF5C]'
+                                : 'text-zinc-400'
+                            }`}
+                          >
+                            {updateStatus?.message ?? 'Checks automatically on launch & every 15m'}
+                          </div>
+                          {updateStatus?.updateAvailable && updateStatus.notes && (
+                            <div className="text-[11px] text-zinc-400 mt-1 truncate max-w-md">
+                              {updateStatus.notes.split('\n')[0]}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {updateStatus?.updateAvailable && (
+                        <div className="flex items-center gap-2">
+                          {updateStatus?.updateAvailable && (
+                            <button
+                              type="button"
+                              disabled={installingUpdate}
+                              onClick={handleInstallLauncherUpdate}
+                              className="sky-btn h-8 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] cursor-pointer disabled:opacity-60"
+                            >
+                              {installingUpdate
+                                ? 'Updating...'
+                                : updateStatus.stage === 'error'
+                                ? 'Retry Update'
+                                : 'Update & Restart'}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            disabled={installingUpdate}
-                            onClick={handleInstallLauncherUpdate}
-                            className="sky-btn h-8 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] cursor-pointer"
+                            disabled={checkingUpdate || installingUpdate}
+                            onClick={handleCheckLauncherUpdate}
+                            className="sky-btn h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                           >
-                            {installingUpdate ? 'Updating...' : 'Update & Restart'}
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 text-[#00AF5C] ${checkingUpdate ? 'animate-spin' : ''}`}
+                            />
+                            <span>{checkingUpdate ? 'Checking...' : 'Check for Updates'}</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={checkingUpdate}
-                          onClick={handleCheckLauncherUpdate}
-                          className="sky-btn h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 text-[#00AF5C] ${checkingUpdate ? 'animate-spin' : ''}`}
-                          />
-                          <span>{checkingUpdate ? 'Checking...' : 'Check for Updates'}</span>
-                        </button>
+                        </div>
                       </div>
+                      {(updateStatus?.stage === 'downloading' ||
+                        updateStatus?.stage === 'installing') && (
+                        <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                          <div
+                            className="h-full bg-[#00AF5C] transition-[width] duration-150"
+                            style={{
+                              width: `${
+                                updateStatus.stage === 'installing'
+                                  ? 100
+                                  : Math.max(4, updateStatus.progressPercent ?? 0)
+                              }%`,
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
 

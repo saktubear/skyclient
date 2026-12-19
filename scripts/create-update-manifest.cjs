@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -11,13 +12,34 @@ if (!fs.existsSync(outDir)) {
   fs.mkdirSync(outDir, { recursive: true });
 }
 
-const files = fs.readdirSync(outDir);
-const winExe = process.env.WIN_EXE || files.find((f) => f.endsWith('.exe')) || '';
-const linuxAppImage =
-  process.env.LINUX_APPIMAGE || files.find((f) => f.endsWith('.AppImage')) || '';
-const linuxDeb = process.env.LINUX_DEB || files.find((f) => f.endsWith('.deb')) || '';
+function sha1File(fileName) {
+  if (!fileName) return null;
+  const fullPath = path.join(outDir, fileName);
+  if (!fs.existsSync(fullPath)) return null;
+  const data = fs.readFileSync(fullPath);
+  return crypto.createHash('sha1').update(data).digest('hex');
+}
 
-const baseDl = `https://github.com/${repo}/releases/latest/download`;
+const files = fs.readdirSync(outDir);
+const winExe =
+  process.env.WIN_EXE ||
+  files.find((f) => f === 'Sky-Launcher-Windows-Setup.exe') ||
+  files.find((f) => f.endsWith('.exe')) ||
+  '';
+const linuxAppImage =
+  process.env.LINUX_APPIMAGE ||
+  files.find((f) => f === 'Sky-Launcher-Linux.AppImage') ||
+  files.find((f) => f.endsWith('.AppImage')) ||
+  '';
+const linuxDeb =
+  process.env.LINUX_DEB ||
+  files.find((f) => f === 'Sky-Launcher-Linux.deb') ||
+  files.find((f) => f.endsWith('.deb')) ||
+  '';
+
+// Use the rolling `latest` tag URL directly so clients avoid redirect latency
+// and space-to-dot filename sanitization issues on GitHub Releases.
+const baseDl = `https://github.com/${repo}/releases/download/latest`;
 const toUrl = (name) => (name ? `${baseDl}/${encodeURIComponent(name)}` : null);
 
 const manifest = {
@@ -26,8 +48,11 @@ const manifest = {
   commitSha,
   notes: commitMsg,
   windowsExeUrl: toUrl(winExe),
+  windowsExeSha1: sha1File(winExe),
   linuxAppImageUrl: toUrl(linuxAppImage),
+  linuxAppImageSha1: sha1File(linuxAppImage),
   linuxDebUrl: toUrl(linuxDeb),
+  linuxDebSha1: sha1File(linuxDeb),
 };
 
 const outPath = path.join(outDir, 'latest-update.json');

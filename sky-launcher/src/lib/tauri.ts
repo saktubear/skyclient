@@ -77,6 +77,7 @@ export interface ScreenshotItem {
 export interface LauncherUpdateStatus {
   currentVersion: string;
   currentBuild: number;
+  currentCommit?: string | null;
   latestVersion: string | null;
   latestBuild: number | null;
   updateAvailable: boolean;
@@ -84,6 +85,9 @@ export interface LauncherUpdateStatus {
   canAutoInstall: boolean;
   stage: 'idle' | 'available' | 'downloading' | 'installing' | 'up-to-date' | 'error' | string;
   message: string | null;
+  downloadedBytes?: number | null;
+  totalBytes?: number | null;
+  progressPercent?: number | null;
 }
 
 export type ContentType = 'mod' | 'resourcepack' | 'shader';
@@ -924,19 +928,24 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
       return {
         currentVersion: '1.0.0',
         currentBuild: 0,
+        currentCommit: null,
         latestVersion: '1.0.0',
         latestBuild: 0,
         updateAvailable: false,
         notes: null,
         canAutoInstall: false,
         stage: 'up-to-date',
-        message: 'You are running the latest build.',
+        message: 'Up to date (v1.0.0)',
+        downloadedBytes: null,
+        totalBytes: null,
+        progressPercent: null,
       } satisfies LauncherUpdateStatus as T;
     }
     case 'install_launcher_update': {
       return {
         currentVersion: '1.0.0',
         currentBuild: 0,
+        currentCommit: null,
         latestVersion: '1.0.0',
         latestBuild: 0,
         updateAvailable: false,
@@ -944,6 +953,9 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         canAutoInstall: false,
         stage: 'up-to-date',
         message: 'Auto-updates run automatically in the desktop launcher.',
+        downloadedBytes: null,
+        totalBytes: null,
+        progressPercent: null,
       } satisfies LauncherUpdateStatus as T;
     }
     case 'launch_game': {

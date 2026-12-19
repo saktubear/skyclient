@@ -30,14 +30,24 @@ use reqwest::Client;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
+
+struct UpdateGuard<'a>(&'a AtomicBool);
+
+impl Drop for UpdateGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
 
 pub struct AppState {
     pub http: Client,
     pub config: Mutex<LauncherConfig>,
     pub discord_rpc: DiscordRpcManager,
+    pub update_in_progress: AtomicBool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -556,9 +566,9 @@ async fn open_external_url(url: String) -> Result<(), String> {
             ("gio", &["open"]),
             ("sensible-browser", &[]),
         ];
-        for (bin, prefix_args) in OPENERS {
+        for &(bin, prefix_args) in OPENERS {
             let mut cmd = std::process::Command::new(bin);
-            cmd.args(prefix_args)
+            cmd.args(prefix_args.iter().copied())
                 .arg(trimmed)
                 .env_remove("LD_LIBRARY_PATH")
                 .env_remove("LD_PRELOAD")
@@ -757,8 +767,13 @@ async fn open_instance_screenshots_folder(instance_id: String) -> Result<(), Str
 }
 
 #[tauri::command]
-async fn check_launcher_update(state: State<'_, AppState>) -> Result<LauncherUpdateStatus, String> {
-    Ok(updater::check_for_update(&state.http).await)
+async fn check_launcher_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LauncherUpdateStatus, String> {
+    let status = updater::check_for_update(&state.http).await;
+    let _ = app.emit("launcher-update-status", status.clone());
+    Ok(status)
 }
 
 #[tauri::command]
@@ -766,7 +781,22 @@ async fn install_launcher_update(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<LauncherUpdateStatus, String> {
-    updater::download_and_install_update(&app, &state.http).await
+    if state
+        .update_in_progress
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("An update is already downloading or installing.".to_string());
+    }
+    let _guard = UpdateGuard(&state.update_in_progress);
+    let result = updater::download_and_install_update(&app, &state.http).await;
+    if let Err(ref err) = result {
+        let mut st = updater::check_for_update(&state.http).await;
+        st.stage = "error".to_string();
+        st.message = Some(err.clone());
+        let _ = app.emit("launcher-update-status", st);
+    }
+    result
 }
 
 #[tauri::command]
@@ -897,13 +927,13 @@ pub fn run() {
     let rpc_app_id = initial_config.settings.discord_app_id.clone();
     let http_icon = http.clone();
     let http_update = http.clone();
-    let auto_update_enabled = initial_config.settings.auto_update_launcher;
 
     tauri::Builder::default()
         .manage(AppState {
             http,
             config: Mutex::new(initial_config),
             discord_rpc,
+            update_in_progress: AtomicBool::new(false),
         })
         .setup(move |app| {
             tauri::async_runtime::spawn(async move {
@@ -966,12 +996,35 @@ pub fn run() {
             let app_for_update = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(Duration::from_secs(2)).await;
-                let status = updater::check_for_update(&http_update).await;
-                if status.update_available {
-                    let _ = app_for_update.emit("launcher-update-status", status.clone());
-                    if auto_update_enabled && updater::current_build_number() > 0 {
-                        let _ = updater::download_and_install_update(&app_for_update, &http_update).await;
+                loop {
+                    let status = updater::check_for_update(&http_update).await;
+                    if status.update_available {
+                        let _ = app_for_update.emit("launcher-update-status", status.clone());
+                        let state = app_for_update.state::<AppState>();
+                        let auto_update_enabled = {
+                            let cfg = state.config.lock().await;
+                            cfg.settings.auto_update_launcher
+                        };
+                        if auto_update_enabled
+                            && updater::current_build_number() > 0
+                            && state
+                                .update_in_progress
+                                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                                .is_ok()
+                        {
+                            let _guard = UpdateGuard(&state.update_in_progress);
+                            if let Err(err) =
+                                updater::download_and_install_update(&app_for_update, &http_update)
+                                    .await
+                            {
+                                let mut err_status = status.clone();
+                                err_status.stage = "error".to_string();
+                                err_status.message = Some(err);
+                                let _ = app_for_update.emit("launcher-update-status", err_status);
+                            }
+                        }
                     }
+                    tokio::time::sleep(Duration::from_secs(15 * 60)).await;
                 }
             });
             tauri::async_runtime::spawn(async move {
