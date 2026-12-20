@@ -518,7 +518,7 @@ pub fn analyze_crash(
         };
     }
 
-    // 7. Sky Client incompatibility / linkage error on newer Minecraft versions (e.g. 26.x)
+    // 7. Sky Client incompatibility / linkage error on newer Minecraft versions (e.g. 26.x unobfuscated)
     let mentions_sky_client = lower.contains("com.skyclient")
         || lower.contains("skyclient")
         || lower.contains("sky-client");
@@ -533,7 +533,18 @@ pub fn analyze_crash(
         || lower.contains("abstractmethoderror")
         || lower.contains("linkageerror");
     let sky_client_enabled = enabled_mods.iter().any(|m| m.eq_ignore_ascii_case("sky-client"));
-    if mentions_sky_client && has_linkage_or_mixin_error && sky_client_enabled {
+    let is_intermediary_mismatch = lower.contains("net/minecraft/class_")
+        || lower.contains("net.minecraft.class_");
+    if mentions_sky_client && has_linkage_or_mixin_error && (sky_client_enabled || is_intermediary_mismatch) {
+        let summary = if is_intermediary_mismatch {
+            format!(
+                "Minecraft {mc_version} uses unobfuscated classes, while the current Sky Client jar targets obfuscated 1.21.x mappings. Sky Launcher can disable Sky Client in this profile and relaunch cleanly."
+            )
+        } else {
+            format!(
+                "Sky Client hit a mixin or class error while starting Minecraft {mc_version}. Sky Launcher can disable Sky Client in this profile and relaunch cleanly."
+            )
+        };
         return CrashReport {
             instance_id: instance_id.to_string(),
             instance_name: instance_name.to_string(),
@@ -541,9 +552,7 @@ pub fn analyze_crash(
             exit_code,
             category: "sky-client-incompatible".to_string(),
             title: format!("Sky Client isn't compatible with Minecraft {mc_version} yet"),
-            summary: format!(
-                "Sky Client hit a mixin or class error while starting Minecraft {mc_version}. Sky Launcher can disable Sky Client in this profile and relaunch cleanly."
-            ),
+            summary,
             fix_label: Some("Disable Sky Client & Relaunch".to_string()),
             can_auto_fix: true,
             required_java: None,

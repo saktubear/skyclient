@@ -37,6 +37,12 @@ const linuxDeb =
   files.find((f) => f.endsWith('.deb')) ||
   '';
 
+const skyClient121 =
+  files.find((f) => f === 'sky-client-1.21.x.jar') ||
+  files.find((f) => f === 'sky-client.jar') ||
+  '';
+const skyClient26 = files.find((f) => f === 'sky-client-26.x.jar') || '';
+
 // Use the rolling `latest` tag URL directly so clients avoid redirect latency
 // and space-to-dot filename sanitization issues on GitHub Releases.
 const baseDl = `https://github.com/${repo}/releases/download/latest`;
@@ -53,6 +59,10 @@ const manifest = {
   linuxAppImageSha1: sha1File(linuxAppImage),
   linuxDebUrl: toUrl(linuxDeb),
   linuxDebSha1: sha1File(linuxDeb),
+  skyClient121Url: toUrl(skyClient121),
+  skyClient121Sha1: sha1File(skyClient121),
+  skyClient26Url: toUrl(skyClient26),
+  skyClient26Sha1: sha1File(skyClient26),
 };
 
 const outPath = path.join(outDir, 'latest-update.json');

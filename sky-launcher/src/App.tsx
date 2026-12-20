@@ -3441,6 +3441,11 @@ export default function App() {
                     </div>
                   </button>
                 </div>
+                {includeSkyClient && /^(\d+)\./.test(newInstanceVersion) && Number(newInstanceVersion.split('.')[0]) >= 26 && (
+                  <p className="text-[11px] text-[#FFD400]/90 bg-[#FFD400]/[0.06] border border-[#FFD400]/20 rounded-lg px-2.5 py-1.5 leading-snug">
+                    Minecraft {newInstanceVersion} automatically fetches the native <span className="font-semibold">Sky Client 26.x</span> build (never the 1.21.x jar) and launches cleanly with Fabric and performance mods.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">

@@ -7,6 +7,71 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const BUNDLED_SKY_CLIENT_JAR: &[u8] = include_bytes!("../resources/sky-client.jar");
+const SKY_CLIENT_26_RELEASE_URL: &str =
+    "https://github.com/saktubear/skyclient/releases/download/latest/sky-client-26.x.jar";
+
+/// Minecraft 26.1+ (e.g. 26.3) ships unobfuscated official Mojang classes (no Intermediary `class_XXXX`).
+pub fn is_unobfuscated_mc(mc_version: &str) -> bool {
+    mc_version
+        .trim()
+        .split('.')
+        .next()
+        .and_then(|major| major.parse::<u32>().ok())
+        .map(|major| major >= 26)
+        .unwrap_or(false)
+}
+
+fn remove_sky_client_jars(mods_dir: &Path) {
+    if let Ok(entries) = fs::read_dir(mods_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.starts_with("sky-client")
+                && (name.ends_with(".jar") || name.ends_with(".jar.disabled"))
+            {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+fn is_compatible_26_version(version_number: &str) -> bool {
+    let low = version_number.to_ascii_lowercase();
+    low.contains("26.") && !low.contains("universal") && !low.contains("1.21")
+}
+
+async fn download_sky_client_26_jar(
+    client: &Client,
+    target_dir: &Path,
+) -> Result<(String, String), String> {
+    let resp = client
+        .get(SKY_CLIENT_26_RELEASE_URL)
+        .send()
+        .await
+        .map_err(|e| format!("Failed checking Sky Client 26.x release: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Sky Client 26.x release not published yet (HTTP {})",
+            resp.status()
+        ));
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("Failed reading Sky Client 26.x jar: {e}"))?;
+    if bytes.len() < 1024 || &bytes[..4] != b"PK\x03\x04" {
+        return Err("Downloaded Sky Client 26.x asset was not a valid JAR.".to_string());
+    }
+    let file_name = "sky-client-26.x.jar".to_string();
+    fs::create_dir_all(target_dir).map_err(|e| format!("Failed creating mods dir: {e}"))?;
+    remove_sky_client_jars(target_dir);
+    let target_path = target_dir.join(&file_name);
+    fs::write(&target_path, &bytes)
+        .map_err(|e| format!("Failed writing Sky Client 26.x jar: {e}"))?;
+    let mut hasher = Sha1::new();
+    hasher.update(&bytes);
+    let sha1_hex = format!("{:x}", hasher.finalize());
+    Ok((file_name, sha1_hex))
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -367,6 +432,21 @@ pub async fn sync_instance_mods(
         }
     }
 
+    // Always purge incompatible Intermediary sky-client jars on unobfuscated MC 26.x+
+    // unless a native 26.x build is already installed.
+    if is_unobfuscated_mc(mc_version) {
+        let has_native_mc_build = manifest
+            .items
+            .get("sky-client")
+            .map(|e| is_compatible_26_version(&e.version_number))
+            .unwrap_or(false);
+        if !has_native_mc_build {
+            let mods_dir = subfolder_for_type(&inst_dir, "mod");
+            remove_sky_client_jars(&mods_dir);
+            manifest.items.remove("sky-client");
+        }
+    }
+
     for (slug, display_name, summary, content_type, default_icon) in targets {
         let dir = subfolder_for_type(&inst_dir, &content_type);
         if let Some(existing) = manifest.items.get(&slug) {
@@ -379,9 +459,13 @@ pub async fn sync_instance_mods(
                 continue;
             }
             if slug == "sky-client" && active.exists() {
-                let version_locked_mismatch = existing.version_number.contains('+')
-                    && existing.version_number != "1.0.0+universal"
-                    && !existing.version_number.ends_with(&format!("+{mc_version}"));
+                let version_locked_mismatch = if is_unobfuscated_mc(mc_version) {
+                    !is_compatible_26_version(&existing.version_number)
+                } else {
+                    existing.version_number.contains('+')
+                        && existing.version_number != "1.0.0+universal"
+                        && !existing.version_number.ends_with(&format!("+{mc_version}"))
+                };
                 if !auto_update_sky_client && !version_locked_mismatch {
                     continue;
                 }
@@ -406,7 +490,7 @@ pub async fn sync_instance_mods(
                 .get(&slug)
                 .map(|e| dir.join(&e.file_name).exists())
                 .unwrap_or(false);
-            if !has_local && slug == "sky-client" {
+            if !has_local && slug == "sky-client" && !is_unobfuscated_mc(mc_version) {
                 return Err(err);
             }
         }
@@ -504,11 +588,43 @@ async fn install_or_update_content(
         _ => Vec::new(),
     };
 
-    // When Modrinth doesn't have an exact release for mc_version (e.g. 26.3),
-    // install the bundled universal Sky Client JAR (minecraft: "*") instead of
-    // falling back to an older version-locked Modrinth JAR like 1.0.0+1.21.11.
+    // Modrinth tags jars with `"minecraft": "*"` as compatible with 26.3 even when
+    // the compiled bytecode still uses 1.21.x Intermediary mappings (`class_XXXX`).
+    // On unobfuscated MC 26.x+, only accept an explicit native 26.x build.
+    if slug == "sky-client" && is_unobfuscated_mc(mc_version) {
+        versions.retain(|v| is_compatible_26_version(&v.version_number));
+    }
+
+    // When Modrinth doesn't have a compatible release for mc_version:
+    // - On unobfuscated MC 26.x+, automatically download `sky-client-26.x.jar` from
+    //   GitHub Releases (`latest`), and never install the 1.21.x Intermediary jar.
+    // - On obfuscated MC 1.21.x, install the bundled universal Sky Client JAR as fallback.
     if versions.is_empty() && slug == "sky-client" {
         let target_dir = subfolder_for_type(inst_dir, content_type);
+        if is_unobfuscated_mc(mc_version) {
+            match download_sky_client_26_jar(client, &target_dir).await {
+                Ok((file_name, sha1_hex)) => {
+                    manifest.items.insert(
+                        slug.to_string(),
+                        InstalledContentEntry {
+                            slug: slug.to_string(),
+                            name: resolved_name,
+                            summary: resolved_summary,
+                            content_type: content_type.to_string(),
+                            icon_url: resolved_icon,
+                            version_number: "1.0.0+26.x".to_string(),
+                            file_name,
+                            sha1: Some(sha1_hex),
+                        },
+                    );
+                }
+                Err(_) => {
+                    remove_sky_client_jars(&target_dir);
+                    manifest.items.remove(slug);
+                }
+            }
+            return Ok(());
+        }
         let bundled_name = "sky-client-universal.jar".to_string();
         let target_path = target_dir.join(&bundled_name);
         if let Some(prev) = manifest.items.get(slug) {

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "skyclient",
+  "version": "${version}",
+  "name": "Sky Client",
+  "description": "Lightweight PvP HUD & utility client for unobfuscated Minecraft 26.x (Fabric, zero brittle mixins).",
+  "authors": [
+    "Sky Client Team"
+  ],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/sky-client"
+  },
+  "license": "Apache-2.0",
+  "icon": "assets/skyclient/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.skyclient.SkyClient26Mod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": ">=26.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
