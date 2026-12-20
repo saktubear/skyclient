@@ -140,25 +140,25 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'launcher-home',
     index: '01',
     category: 'launcher',
-    src: '/assets/aistudio/Screenshot_from_2026-12-15_22-08-11_eb479516.png',
+    src: '/assets/aistudio/main_691351d9.png',
     title: 'Launcher Home',
-    tag: '3D Skin & Launch',
+    tag: 'Active Profile & Launch',
   },
   {
     id: 'launcher-profiles',
     index: '02',
     category: 'launcher',
-    src: '/assets/aistudio/Screensshot_from_2026-12-15_22-06-05_3f164484.png',
+    src: '/assets/aistudio/ah_24001c81.png',
     title: 'Profiles',
-    tag: 'Fabric & .mrpack',
+    tag: 'Prism .zip & .mrpack',
   },
   {
     id: 'launcher-discover',
     index: '03',
     category: 'launcher',
-    src: '/assets/aistudio/Screenshot_from_2026-12-15_22-06-23_2b68db68.png',
+    src: '/assets/aistudio/a_e12fb4c4.png',
     title: 'Discover Modrinth',
-    tag: 'Mods & Shaders',
+    tag: 'Mods, Packs & Shaders',
   },
   {
     id: 'ingame-menu',
@@ -920,36 +920,32 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Column: Clean Typographic Section Index & Signature Sign-Off */}
-          <div className="lg:col-span-4 flex flex-col justify-between gap-10 items-start lg:items-end">
-            <div className="w-full max-w-[232px] space-y-2">
-              <p className="font-mono text-[11px] font-semibold text-[#FACC15] lg:text-right pb-1">
-                ( Explore )
+          {/* Right Column: Account Manager Spotlight & Signature Sign-Off */}
+          <div className="lg:col-span-4 flex flex-col justify-between gap-8 items-start lg:items-end">
+            <div className="w-full max-w-[300px] space-y-2.5">
+              <p className="font-mono text-[11px] font-semibold text-[#FACC15] lg:text-right">
+                ( Accounts )
               </p>
-              <nav aria-label="Quick section jump" className="divide-y divide-dashed divide-white/12 border-y border-dashed border-white/12">
-                {[
-                  { num: '01', label: 'Visual Showcase', target: 'gallery' },
-                  { num: '02', label: 'Client Modules', target: 'modules' },
-                  { num: '03', label: 'Quick Install', target: 'install' },
-                ].map((entry) => (
-                  <button
-                    key={entry.target}
-                    type="button"
-                    onClick={() => scrollTo(entry.target)}
-                    className="w-full py-2.5 flex items-center justify-between gap-3 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
-                  >
-                    <span className="inline-flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-[11px] font-bold text-[#EF4444] tabular-nums">
-                        {entry.num}
-                      </span>
-                      <span className="font-display text-[13.5px] font-semibold text-zinc-200 group-hover:text-[#FACC15] transition-colors duration-150 truncate">
-                        {entry.label}
-                      </span>
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-[#FACC15] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-150 shrink-0" />
-                  </button>
-                ))}
-              </nav>
+              <div className="oled-card overflow-hidden">
+                <div className="p-2 pb-0">
+                  <div className="rounded-xl overflow-hidden border border-white/10 bg-black">
+                    <img
+                      src="/assets/aistudio/image_7ef03115.png"
+                      alt="Sky Launcher Minecraft Account switcher"
+                      decoding="async"
+                      className="w-full h-auto block object-cover"
+                    />
+                  </div>
+                </div>
+                <div className="px-3.5 py-3 mt-2 border-t border-dashed border-white/12 space-y-1">
+                  <h3 className="font-display text-[14px] font-bold tracking-[-0.015em] text-white">
+                    Switch Accounts<span className="text-[#EF4444]">.</span>
+                  </h3>
+                  <p className="text-[11.5px] leading-relaxed text-zinc-400">
+                    Sign in with Microsoft or play offline, switch accounts in one click, and jump straight to your skins &amp; capes.
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div className="lg:text-right leading-none pt-1">

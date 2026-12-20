@@ -1,15 +1,30 @@
-use crate::config::{instance_dir, InstanceProfile, LauncherSettings, MinecraftAccount};
+use crate::config::{instance_dir, now_secs, InstanceProfile, LauncherSettings, MinecraftAccount};
+use crate::crash::{analyze_crash, looks_like_crash};
 use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::PreparedLaunch;
 use serde::Serialize;
+use std::collections::VecDeque;
+use std::process::Stdio;
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
+use tokio::sync::Mutex;
+
+const MAX_CAPTURED_LINES: usize = 180;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameExitEvent {
     pub instance_id: String,
     pub exit_code: i32,
+}
+
+fn push_line(buf: &mut VecDeque<String>, line: String) {
+    if buf.len() >= MAX_CAPTURED_LINES {
+        buf.pop_front();
+    }
+    buf.push_back(line);
 }
 
 pub async fn spawn_minecraft(
@@ -21,9 +36,12 @@ pub async fn spawn_minecraft(
     rpc: DiscordRpcManager,
 ) -> Result<(), String> {
     let game_dir = instance_dir(&instance.id)?;
+    let launch_started_secs = now_secs();
 
     let mut cmd = Command::new(&prepared.java_bin);
     cmd.current_dir(&game_dir);
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
 
     #[cfg(target_os = "windows")]
     {
@@ -66,9 +84,35 @@ pub async fn spawn_minecraft(
         .spawn()
         .map_err(|e| format!("Failed starting Minecraft JVM: {e}"))?;
 
+    let captured: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
+
+    let stdout_task = child.stdout.take().map(|stdout| {
+        let buf = Arc::clone(&captured);
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let mut guard = buf.lock().await;
+                push_line(&mut guard, line);
+            }
+        })
+    });
+
+    let stderr_task = child.stderr.take().map(|stderr| {
+        let buf = Arc::clone(&captured);
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let mut guard = buf.lock().await;
+                push_line(&mut guard, line);
+            }
+        })
+    });
+
     let instance_id = instance.id.clone();
     let instance_name = instance.name.clone();
     let mc_version = instance.mc_version.clone();
+    let enabled_mods = instance.enabled_mods.clone();
+    let current_ram_mb = settings.ram_mb;
     let has_sky_client = instance.pinned || instance.include_sky_client;
 
     rpc.set_in_game(instance_name.clone(), mc_version.clone(), has_sky_client);
@@ -86,7 +130,34 @@ pub async fn spawn_minecraft(
             Ok(status) => status.code().unwrap_or(0),
             Err(_) => -1,
         };
-        rpc.set_in_launcher(instance_name, mc_version);
+        if let Some(task) = stdout_task {
+            let _ = task.await;
+        }
+        if let Some(task) = stderr_task {
+            let _ = task.await;
+        }
+
+        let lines: Vec<String> = {
+            let guard = captured.lock().await;
+            guard.iter().cloned().collect()
+        };
+
+        rpc.set_in_launcher(instance_name.clone(), mc_version.clone());
+
+        if looks_like_crash(exit_code, &lines) {
+            let report = analyze_crash(
+                &instance_id,
+                &instance_name,
+                &mc_version,
+                &enabled_mods,
+                current_ram_mb,
+                exit_code,
+                launch_started_secs,
+                &lines,
+            );
+            let _ = app_handle.emit("game-crashed", report);
+        }
+
         let _ = app_handle.emit(
             "game-exited",
             GameExitEvent {

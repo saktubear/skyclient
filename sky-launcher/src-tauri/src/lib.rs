@@ -1,5 +1,6 @@
 mod auth;
 mod config;
+mod crash;
 mod discord_rpc;
 mod launcher;
 mod minecraft;
@@ -14,6 +15,7 @@ use crate::config::{
     instance_dir, load_config, now_secs, save_config, InstanceProfile, LauncherConfig,
     LauncherSettings, MinecraftAccount,
 };
+use crate::crash::CrashReport;
 use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::{detect_best_java, prepare_fabric_launch, LaunchProgress};
 use crate::mods::{
@@ -827,6 +829,25 @@ async fn install_launcher_update(
     result
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrashFixResult {
+    pub message: String,
+    pub snapshot: LauncherSnapshot,
+}
+
+#[tauri::command]
+async fn apply_crash_fix(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    report: CrashReport,
+) -> Result<CrashFixResult, String> {
+    let message = crash::apply_crash_fix(&app, &state.http, &state.config, &report).await?;
+    let cfg = state.config.lock().await;
+    let snapshot = build_snapshot(&cfg)?;
+    Ok(CrashFixResult { message, snapshot })
+}
+
 #[tauri::command]
 async fn launch_game(
     app: AppHandle,
@@ -1097,6 +1118,7 @@ pub fn run() {
             install_launcher_update,
             open_instance_folder,
             open_external_url,
+            apply_crash_fix,
             launch_game
         ])
         .run(tauri::generate_context!())

@@ -54,6 +54,13 @@ struct VanillaVersionJson {
     asset_index: AssetIndexInfo,
     downloads: VanillaDownloads,
     libraries: Vec<VanillaLibrary>,
+    java_version: Option<JavaVersionInfo>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JavaVersionInfo {
+    major_version: u32,
 }
 
 #[derive(Deserialize)]
@@ -247,10 +254,50 @@ pub fn probe_java_binary(bin: &str) -> Option<u32> {
     parse_java_major(&combined)
 }
 
-pub fn detect_best_java() -> Option<String> {
+pub fn required_java_major(mc_version: &str, vanilla_java: Option<u32>) -> u32 {
+    let clean = mc_version.trim();
+    let first_num = clean
+        .split(['.', '-', '_'])
+        .next()
+        .and_then(|s| s.parse::<u32>().ok());
+
+    // Minecraft 26.x+ and its Fabric mods require Java 25 or newer.
+    if matches!(first_num, Some(n) if n >= 26) {
+        return vanilla_java.unwrap_or(25).max(25);
+    }
+
+    if let Some(v) = vanilla_java {
+        if v > 0 {
+            return v;
+        }
+    }
+
+    let parts: Vec<u32> = clean
+        .split(['.', '-', '_'])
+        .filter_map(|s| s.parse::<u32>().ok())
+        .collect();
+    if parts.len() >= 2 && parts[0] == 1 {
+        let minor = parts[1];
+        let patch = parts.get(2).copied().unwrap_or(0);
+        if minor >= 21 || (minor == 20 && patch >= 5) {
+            return 21;
+        }
+        if minor >= 18 {
+            return 17;
+        }
+        if minor == 17 {
+            return 16;
+        }
+        return 8;
+    }
+
+    21
+}
+
+fn java_candidates() -> Vec<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
 
-    // Check managed runtime first
+    // Check managed runtimes first
     if let Ok(rt_dir) = runtimes_dir() {
         if let Ok(entries) = fs::read_dir(&rt_dir) {
             for entry in entries.flatten() {
@@ -260,6 +307,7 @@ pub fn detect_best_java() -> Option<String> {
                     candidates.push(p.join("bin").join("java.exe"));
                 } else {
                     candidates.push(p.join("bin").join("java"));
+                    candidates.push(p.join("Contents").join("Home").join("bin").join("java"));
                 }
             }
         }
@@ -302,66 +350,152 @@ pub fn detect_best_java() -> Option<String> {
             }
         }
         if let Ok(home) = std::env::var("HOME") {
-            let sdkman = PathBuf::from(&home).join(".sdkman/candidates/java/current/bin/java");
-            candidates.push(sdkman);
+            let sdkman_root = PathBuf::from(&home).join(".sdkman/candidates/java");
+            candidates.push(sdkman_root.join("current/bin/java"));
+            if let Ok(entries) = fs::read_dir(&sdkman_root) {
+                for entry in entries.flatten() {
+                    candidates.push(entry.path().join("bin").join("java"));
+                }
+            }
         }
         candidates.push(PathBuf::from("/usr/bin/java"));
         candidates.push(PathBuf::from("java"));
     }
 
-    for cand in candidates {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(entries) = fs::read_dir("/Library/Java/JavaVirtualMachines") {
+            for entry in entries.flatten() {
+                candidates.push(entry.path().join("Contents/Home/bin/java"));
+            }
+        }
+        candidates.push(PathBuf::from("/usr/bin/java"));
+        candidates.push(PathBuf::from("java"));
+    }
+
+    candidates
+}
+
+pub fn detect_best_java_for(min_major: u32) -> Option<String> {
+    let mut found: Vec<(u32, String)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for cand in java_candidates() {
         let str_path = cand.to_string_lossy().to_string();
+        if !seen.insert(str_path.clone()) {
+            continue;
+        }
+        if cand.is_absolute() && !cand.exists() {
+            continue;
+        }
+        if let Some(major) = probe_java_binary(&str_path) {
+            if major >= min_major {
+                found.push((major, str_path));
+            }
+        }
+    }
+
+    // Prefer exact match first, then closest newer compatible runtime.
+    found.sort_by_key(|(major, _)| (*major != min_major, *major));
+    found.into_iter().next().map(|(_, path)| path)
+}
+
+pub fn detect_best_java() -> Option<String> {
+    let mut found: Vec<(u32, String)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for cand in java_candidates() {
+        let str_path = cand.to_string_lossy().to_string();
+        if !seen.insert(str_path.clone()) {
+            continue;
+        }
         if cand.is_absolute() && !cand.exists() {
             continue;
         }
         if let Some(major) = probe_java_binary(&str_path) {
             if major >= 21 {
-                return Some(str_path);
+                found.push((major, str_path));
             }
         }
     }
-    None
+
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.into_iter().next().map(|(_, path)| path)
 }
 
-async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str) -> Result<String, String> {
-    let trimmed = configured_path.trim();
-    if !trimmed.is_empty() {
-        if let Some(major) = probe_java_binary(trimmed) {
-            if major >= 21 {
-                return Ok(trimmed.to_string());
+async fn resolve_adoptium_download(client: &Client, target_major: u32) -> Result<(u32, String), String> {
+    let os = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "mac"
+    } else {
+        "linux"
+    };
+    let arch = if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        "x64"
+    };
+
+    let majors_to_try: Vec<u32> = if target_major >= 25 {
+        vec![target_major, target_major + 1]
+    } else {
+        vec![target_major]
+    };
+
+    for major in majors_to_try {
+        for image_type in ["jre", "jdk"] {
+            let urls = [
+                format!(
+                    "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={arch}&image_type={image_type}&os={os}"
+                ),
+                format!(
+                    "https://api.adoptium.net/v3/assets/feature_releases/{major}/ga?architecture={arch}&image_type={image_type}&os={os}&page_size=1"
+                ),
+            ];
+
+            for api_url in urls {
+                let Ok(resp) = client.get(&api_url).send().await else {
+                    continue;
+                };
+                if !resp.status().is_success() {
+                    continue;
+                }
+                let Ok(assets) = resp.json::<Vec<AdoptiumAsset>>().await else {
+                    continue;
+                };
+                if let Some(first) = assets.first() {
+                    if !first.binary.package.link.is_empty() {
+                        return Ok((major, first.binary.package.link.clone()));
+                    }
+                }
             }
-            return Err(format!("Configured Java is version {major}. Minecraft 1.21+ requires Java 21+."));
         }
-        return Err(format!("Configured Java path not found or invalid: {trimmed}"));
     }
 
-    if let Some(found) = detect_best_java() {
-        return Ok(found);
-    }
+    Err(format!(
+        "No Adoptium Java {target_major}+ binary found for {os}/{arch}."
+    ))
+}
 
-    emit_progress(app, "java", "Downloading managed Java 21 runtime...", 0, 1, 8);
-    let os = if cfg!(target_os = "windows") { "windows" } else { "linux" };
-    let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x64" };
-    let api_url = format!(
-        "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture={arch}&image_type=jre&os={os}"
+pub async fn install_managed_java(
+    app: &AppHandle,
+    client: &Client,
+    target_major: u32,
+) -> Result<String, String> {
+    emit_progress(
+        app,
+        "java",
+        &format!("Downloading managed Java {target_major} runtime..."),
+        0,
+        1,
+        16,
     );
 
-    let assets: Vec<AdoptiumAsset> = client
-        .get(&api_url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed querying Adoptium Java 21: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Invalid Adoptium response: {e}"))?;
-
-    let download_url = assets
-        .first()
-        .map(|a| a.binary.package.link.clone())
-        .ok_or_else(|| "No Java 21 JRE binary found for your platform.".to_string())?;
+    let (resolved_major, download_url) = resolve_adoptium_download(client, target_major).await?;
 
     let rt_dir = runtimes_dir()?;
-    let jre_root = rt_dir.join("java-21");
+    let jre_root = rt_dir.join(format!("java-{resolved_major}"));
     if jre_root.exists() {
         let _ = fs::remove_dir_all(&jre_root);
     }
@@ -371,15 +505,17 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
         .get(&download_url)
         .send()
         .await
-        .map_err(|e| format!("Failed downloading Java 21: {e}"))?
+        .map_err(|e| format!("Failed downloading Java {resolved_major}: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("HTTP error downloading Java {resolved_major}: {e}"))?
         .bytes()
         .await
-        .map_err(|e| format!("Failed reading Java 21 archive: {e}"))?;
+        .map_err(|e| format!("Failed reading Java {resolved_major} archive: {e}"))?;
 
     #[cfg(target_os = "windows")]
     {
         let reader = io::Cursor::new(&archive_bytes);
-        let mut zip = zip::ZipArchive::new(reader).map_err(|e| format!("Invalid JRE zip: {e}"))?;
+        let mut zip = zip::ZipArchive::new(reader).map_err(|e| format!("Invalid Java zip: {e}"))?;
         for i in 0..zip.len() {
             let mut file = zip.by_index(i).map_err(|e| format!("Zip read error: {e}"))?;
             let Some(rel) = file.enclosed_name().map(|p| p.to_path_buf()) else {
@@ -398,17 +534,21 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
                     fs::create_dir_all(p).ok();
                 }
                 let mut out_file = fs::File::create(&out_path)
-                    .map_err(|e| format!("Failed writing JRE file: {e}"))?;
+                    .map_err(|e| format!("Failed writing Java file: {e}"))?;
                 io::copy(&mut file, &mut out_file)
-                    .map_err(|e| format!("Failed extracting JRE file: {e}"))?;
+                    .map_err(|e| format!("Failed extracting Java file: {e}"))?;
             }
         }
         let javaw = jre_root.join("bin").join("javaw.exe");
-        if javaw.exists() {
-            Ok(javaw.to_string_lossy().to_string())
+        let java_bin = if javaw.exists() {
+            javaw
         } else {
-            Ok(jre_root.join("bin").join("java.exe").to_string_lossy().to_string())
+            jre_root.join("bin").join("java.exe")
+        };
+        if !java_bin.exists() {
+            return Err(format!("Extracted Java {resolved_major} is missing bin/java.exe."));
         }
+        Ok(java_bin.to_string_lossy().to_string())
     }
 
     #[cfg(target_os = "linux")]
@@ -418,7 +558,7 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
 
         let gz = GzDecoder::new(io::Cursor::new(&archive_bytes));
         let mut archive = Archive::new(gz);
-        for entry in archive.entries().map_err(|e| format!("Invalid JRE tar.gz: {e}"))? {
+        for entry in archive.entries().map_err(|e| format!("Invalid Java tar.gz: {e}"))? {
             let mut entry = entry.map_err(|e| format!("Tar entry error: {e}"))?;
             let path = entry.path().map_err(|e| format!("Tar path error: {e}"))?.to_path_buf();
             let stripped: PathBuf = path.components().skip(1).collect();
@@ -429,7 +569,7 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
             if let Some(p) = out_path.parent() {
                 fs::create_dir_all(p).ok();
             }
-            entry.unpack(&out_path).map_err(|e| format!("Failed unpacking JRE: {e}"))?;
+            entry.unpack(&out_path).map_err(|e| format!("Failed unpacking Java: {e}"))?;
         }
         let java_bin = jre_root.join("bin").join("java");
         #[cfg(unix)]
@@ -443,13 +583,68 @@ async fn ensure_java_21(app: &AppHandle, client: &Client, configured_path: &str)
                 }
             }
         }
+        if !java_bin.exists() {
+            return Err(format!("Extracted Java {resolved_major} is missing bin/java."));
+        }
         Ok(java_bin.to_string_lossy().to_string())
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
-        Err("Unsupported OS for automatic JRE provisioning.".to_string())
+        Err("Unsupported OS for automatic Java provisioning.".to_string())
     }
+}
+
+pub async fn ensure_java_for(
+    app: &AppHandle,
+    client: &Client,
+    configured_path: &str,
+    min_major: u32,
+) -> Result<String, String> {
+    let trimmed = configured_path.trim();
+    if !trimmed.is_empty() {
+        if let Some(major) = probe_java_binary(trimmed) {
+            if major >= min_major {
+                return Ok(trimmed.to_string());
+            }
+            emit_progress(
+                app,
+                "java",
+                &format!(
+                    "Configured Java {major} is too old; switching to Java {min_major}+..."
+                ),
+                0,
+                1,
+                14,
+            );
+        } else {
+            emit_progress(
+                app,
+                "java",
+                &format!(
+                    "Configured Java path not found; resolving Java {min_major}+..."
+                ),
+                0,
+                1,
+                14,
+            );
+        }
+    }
+
+    if let Some(found) = detect_best_java_for(min_major) {
+        return Ok(found);
+    }
+
+    install_managed_java(app, client, min_major).await
+}
+
+pub fn clear_version_natives(mc_version: &str) -> Result<(), String> {
+    let natives_dir = versions_dir()?.join(mc_version).join("natives");
+    if natives_dir.exists() {
+        fs::remove_dir_all(&natives_dir)
+            .map_err(|e| format!("Failed clearing natives cache: {e}"))?;
+    }
+    Ok(())
 }
 
 fn rules_allow_current_os(rules: Option<&Vec<OsRule>>) -> bool {
@@ -536,9 +731,7 @@ pub async fn prepare_fabric_launch(
     mc_version: &str,
     configured_java: &str,
 ) -> Result<PreparedLaunch, String> {
-    let java_bin = ensure_java_21(app, client, configured_java).await?;
-
-    emit_progress(app, "manifest", &format!("Fetching Minecraft {mc_version} metadata..."), 0, 1, 14);
+    emit_progress(app, "manifest", &format!("Fetching Minecraft {mc_version} metadata..."), 0, 1, 8);
     let manifest: VersionManifest = client
         .get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
         .send()
@@ -574,6 +767,20 @@ pub async fn prepare_fabric_launch(
         fs::write(&ver_json_path, &raw).ok();
         serde_json::from_str(&raw).map_err(|e| format!("Invalid {mc_version}.json: {e}"))?
     };
+
+    let needed_java = required_java_major(
+        mc_version,
+        vanilla_json.java_version.as_ref().map(|j| j.major_version),
+    );
+    emit_progress(
+        app,
+        "java",
+        &format!("Checking Java {needed_java}+ runtime for Minecraft {mc_version}..."),
+        0,
+        1,
+        13,
+    );
+    let java_bin = ensure_java_for(app, client, configured_java, needed_java).await?;
 
     // Download client jar
     emit_progress(app, "client", &format!("Verifying Minecraft {mc_version} client jar..."), 0, 1, 20);

@@ -36,6 +36,8 @@ import {
   BUILTIN_MINECRAFT_VERSIONS,
   closeWindow,
   type ContentType,
+  type CrashFixResult,
+  type CrashReport,
   type DeviceCodeResponse,
   type ExportedProfileArchive,
   fetchAllMinecraftVersions,
@@ -329,6 +331,17 @@ export default function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
 
+  // Crash Detection & Auto-Fix
+  const [crashReport, setCrashReport] = useState<CrashReport | null>(null);
+  const [fixingCrash, setFixingCrash] = useState(false);
+  const [crashFixNotice, setCrashFixNotice] = useState<string | null>(null);
+  const [crashFixError, setCrashFixError] = useState<string | null>(null);
+  const [copiedCrashError, setCopiedCrashError] = useState(false);
+  const autoFixAttemptedRef = useRef<Record<string, boolean>>({});
+  const snapshotRef = useRef<LauncherSnapshot | null>(null);
+  const handleLaunchRef = useRef<(targetInstanceId?: string) => Promise<void>>(async () => {});
+  const applyCrashFixRef = useRef<(report: CrashReport, isAuto: boolean) => Promise<void>>(async () => {});
+
   // Modrinth Discover Infinite Scroll state
   const [discoverType, setDiscoverType] = useState<ContentType>('mod');
   const [searchQuery, setSearchQuery] = useState('');
@@ -369,6 +382,7 @@ export default function App() {
     let unlistenProgress = () => {};
     let unlistenStarted = () => {};
     let unlistenExit = () => {};
+    let unlistenCrashed = () => {};
     let unlistenUpdate = () => {};
 
     listenEvent<LaunchProgress>('launch-progress', (payload) => {
@@ -418,11 +432,32 @@ export default function App() {
       unlistenExit = fn;
     });
 
+    listenEvent<CrashReport>('game-crashed', (report) => {
+      setRunningInstanceIds((prev) => prev.filter((id) => id !== report.instanceId));
+      setLaunchingInstanceId((curr) => (curr === report.instanceId ? null : curr));
+      setProgress(null);
+      setCrashReport(report);
+      setCrashFixError(null);
+      setCrashFixNotice(null);
+
+      const attemptKey = `${report.instanceId}:${report.category}`;
+      const autoFixEnabled = snapshotRef.current?.settings?.autoFixCrashes ?? true;
+      if (autoFixEnabled && report.canAutoFix && !autoFixAttemptedRef.current[attemptKey]) {
+        autoFixAttemptedRef.current[attemptKey] = true;
+        window.setTimeout(() => {
+          void applyCrashFixRef.current(report, true);
+        }, 120);
+      }
+    }).then((fn) => {
+      unlistenCrashed = fn;
+    });
+
     return () => {
       unlistenProgress();
       unlistenUpdate();
       unlistenStarted();
       unlistenExit();
+      unlistenCrashed();
       pollGenRef.current += 1;
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     };
@@ -630,6 +665,8 @@ export default function App() {
       return;
     }
     setErrorMsg(null);
+    setCrashFixError(null);
+    setCrashFixNotice(null);
     setLaunchingInstanceId(instId);
     setProgress({
       stage: 'init',
@@ -649,6 +686,43 @@ export default function App() {
       setProgress(null);
       setErrorMsg(String(err));
     }
+  };
+
+  const handleApplyCrashFix = async (report: CrashReport, isAuto = false) => {
+    setFixingCrash(true);
+    setCrashFixError(null);
+    setCrashFixNotice(
+      isAuto
+        ? `Auto-fixing: ${report.fixLabel?.replace(' & Relaunch', '') ?? report.title}...`
+        : `Applying fix: ${report.fixLabel?.replace(' & Relaunch', '') ?? report.title}...`,
+    );
+    try {
+      const result = await invokeCommand<CrashFixResult>('apply_crash_fix', { report });
+      setSnapshot(result.snapshot);
+      setDraftSettings(result.snapshot.settings);
+      setCrashFixNotice(`${result.message} Relaunching ${report.instanceName}...`);
+      setFixingCrash(false);
+      window.setTimeout(() => {
+        setCrashReport(null);
+        void handleLaunchRef.current(report.instanceId);
+      }, 650);
+    } catch (err) {
+      setFixingCrash(false);
+      setCrashFixNotice(null);
+      setCrashFixError(String(err));
+    }
+  };
+
+  snapshotRef.current = snapshot;
+  handleLaunchRef.current = handleLaunch;
+  applyCrashFixRef.current = handleApplyCrashFix;
+
+  const handleCopyCrashError = () => {
+    if (!crashReport) return;
+    const text = `${crashReport.title} (${crashReport.instanceName} · ${crashReport.mcVersion})\n${crashReport.summary}\n\n${crashReport.snippet}`;
+    navigator.clipboard?.writeText(text);
+    setCopiedCrashError(true);
+    window.setTimeout(() => setCopiedCrashError(false), 1600);
   };
 
   const handleStartMsLogin = async () => {
@@ -2645,11 +2719,11 @@ export default function App() {
 
                   <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="font-semibold text-white">Java 21 Executable</label>
+                      <label className="font-semibold text-white">Java Runtime Executable</label>
                       <span className="text-[11px] text-zinc-400">
                         {snapshot.detectedJava
                           ? `Detected: ${snapshot.detectedJava}`
-                          : 'Auto-downloads Adoptium JRE 21 if missing'}
+                          : 'Auto-downloads Java 21 / 25+ as required'}
                       </span>
                     </div>
                     <input
@@ -2658,7 +2732,7 @@ export default function App() {
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, javaPath: e.target.value })
                       }
-                      placeholder="Leave empty for automatic Java 21 detection"
+                      placeholder="Leave empty for automatic version-matched Java (recommended)"
                       className="w-full h-9 px-3 rounded-lg bg-black border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                     />
                   </div>
@@ -2755,6 +2829,26 @@ export default function App() {
                           setDraftSettings({
                             ...draftSettings,
                             autoUpdateLauncher: e.target.checked,
+                          })
+                        }
+                        className="w-4 h-4 accent-[#FFD400] cursor-pointer shrink-0"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-4 cursor-pointer pt-2.5 border-t border-white/[0.12]">
+                      <div>
+                        <div className="font-semibold text-white">Auto-fix crashes automatically</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Detect Java mismatches (e.g. Java 25+), missing dependencies, mod conflicts, or RAM limits and repair them automatically
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={draftSettings.autoFixCrashes}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            autoFixCrashes: e.target.checked,
                           })
                         }
                         className="w-4 h-4 accent-[#FFD400] cursor-pointer shrink-0"
@@ -3420,6 +3514,128 @@ export default function App() {
                 >
                   Close
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Crash Report & Auto-Fix Modal */}
+      {crashReport && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          onClick={() => {
+            if (!fixingCrash) setCrashReport(null);
+          }}
+        >
+          <div
+            className="sky-glass-modal sky-modal-enter w-full max-w-2xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-white/[0.12] flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#D71921]/20 border border-[#D71921]/40 flex items-center justify-center text-[#EF4444] shrink-0">
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-mono text-zinc-400">
+                    {crashReport.instanceName} · MC {crashReport.mcVersion} · exit {crashReport.exitCode}
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-0.5 truncate">
+                    {crashReport.title}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close crash report"
+                disabled={fixingCrash}
+                onClick={() => setCrashReport(null)}
+                className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center text-zinc-300 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <p className="text-zinc-300 leading-relaxed">{crashReport.summary}</p>
+
+              {crashFixNotice && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#10B981]/12 border border-[#10B981]/35 text-[#6EE7B7] flex items-center gap-2">
+                  {fixingCrash ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{crashFixNotice}</span>
+                </div>
+              )}
+
+              {crashFixError && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#D71921]/15 border border-[#EF4444]/40 text-red-200">
+                  Auto-fix failed: {crashFixError}
+                </div>
+              )}
+
+              <pre className="p-3.5 rounded-xl bg-black border border-white/[0.12] text-[11px] font-mono text-zinc-300 whitespace-pre-wrap break-words max-h-56 overflow-y-auto leading-relaxed">
+                {crashReport.snippet}
+              </pre>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyCrashError}
+                    className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedCrashError ? (
+                      <Check className="w-3.5 h-3.5 text-[#FFD400]" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedCrashError ? 'Copied' : 'Copy Error'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void invokeCommand('open_instance_folder', {
+                        instanceId: crashReport.instanceId,
+                      });
+                    }}
+                    className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Open Folder</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={fixingCrash}
+                    onClick={() => setCrashReport(null)}
+                    className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
+                  >
+                    Close
+                  </button>
+                  {crashReport.canAutoFix && (
+                    <button
+                      type="button"
+                      disabled={fixingCrash}
+                      onClick={() => {
+                        void handleApplyCrashFix(crashReport, false);
+                      }}
+                      className="sky-btn h-9 px-4 rounded-lg bg-[#00C853] hover:bg-[#00E676] text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {fixingCrash ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Shield className="w-3.5 h-3.5" />
+                      )}
+                      <span>{crashReport.fixLabel || 'Fix & Relaunch'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

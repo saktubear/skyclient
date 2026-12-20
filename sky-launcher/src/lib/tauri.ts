@@ -29,6 +29,7 @@ export interface LauncherSettings {
   closeOnLaunch: boolean;
   autoUpdateSkyClient: boolean;
   autoUpdateLauncher: boolean;
+  autoFixCrashes: boolean;
   discordRpcEnabled: boolean;
 }
 
@@ -159,6 +160,28 @@ export interface LaunchProgress {
 export interface GameExitEvent {
   instanceId: string;
   exitCode: number;
+}
+
+export interface CrashReport {
+  instanceId: string;
+  instanceName: string;
+  mcVersion: string;
+  exitCode: number;
+  category: string;
+  title: string;
+  summary: string;
+  fixLabel: string | null;
+  canAutoFix: boolean;
+  requiredJava: number | null;
+  targetModSlug: string | null;
+  ramMbTarget: number | null;
+  snippet: string;
+  logPath: string | null;
+}
+
+export interface CrashFixResult {
+  message: string;
+  snapshot: LauncherSnapshot;
 }
 
 export const BUILTIN_MINECRAFT_VERSIONS: string[] = [
@@ -339,6 +362,7 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
     closeOnLaunch: false,
     autoUpdateSkyClient: true,
     autoUpdateLauncher: true,
+    autoFixCrashes: true,
     discordRpcEnabled: true,
   },
   accounts: [],
@@ -986,6 +1010,45 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         totalBytes: null,
         progressPercent: null,
       } satisfies LauncherUpdateStatus as T;
+    }
+    case 'apply_crash_fix': {
+      const report = args?.report as CrashReport | undefined;
+      if (!report) throw new Error('Missing crash report payload.');
+      let message = 'Applied automatic crash repair.';
+      let nextState = state;
+      if (report.category === 'java-version') {
+        const needed = report.requiredJava ?? 25;
+        nextState = writePreviewState({
+          ...state,
+          settings: { ...state.settings, javaPath: '' },
+          detectedJava: `Managed Java ${needed} (preview)`,
+        });
+        message = `Cleared outdated Java path and configured Java ${needed}+ runtime.`;
+      } else if (report.category === 'out-of-memory') {
+        const target = report.ramMbTarget ?? Math.min(8192, Math.max(4096, state.settings.ramMb + 1024));
+        nextState = writePreviewState({
+          ...state,
+          settings: { ...state.settings, ramMb: target },
+        });
+        message = `Increased memory allocation to ${target / 1024} GB.`;
+      } else if (report.category === 'mod-conflict' && report.targetModSlug) {
+        const slug = report.targetModSlug;
+        const instances = state.instances.map((i) =>
+          i.id === report.instanceId
+            ? { ...i, enabledMods: i.enabledMods.filter((s) => s !== slug) }
+            : i,
+        );
+        const list = (state.contentByInstance[report.instanceId] ?? []).map((item) =>
+          item.slug === slug ? { ...item, enabled: false } : item,
+        );
+        nextState = writePreviewState({
+          ...state,
+          instances,
+          contentByInstance: { ...state.contentByInstance, [report.instanceId]: list },
+        });
+        message = `Disabled conflicting mod '${slug}' in this profile.`;
+      }
+      return { message, snapshot: nextState } satisfies CrashFixResult as T;
     }
     case 'launch_game': {
       const instanceId = String(args?.instanceId ?? state.activeInstanceId);

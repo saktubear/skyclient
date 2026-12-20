@@ -85,6 +85,8 @@ pub struct LauncherSettings {
     #[serde(default = "default_true")]
     pub auto_update_launcher: bool,
     #[serde(default = "default_true")]
+    pub auto_fix_crashes: bool,
+    #[serde(default = "default_true")]
     pub discord_rpc_enabled: bool,
     #[serde(default = "default_discord_app_id", skip_serializing)]
     pub discord_app_id: String,
@@ -102,6 +104,7 @@ impl Default for LauncherSettings {
             ms_client_id: DEFAULT_MS_CLIENT_ID.to_string(),
             auto_update_sky_client: true,
             auto_update_launcher: true,
+            auto_fix_crashes: true,
             discord_rpc_enabled: true,
             discord_app_id: DEFAULT_DISCORD_APP_ID.to_string(),
         }
