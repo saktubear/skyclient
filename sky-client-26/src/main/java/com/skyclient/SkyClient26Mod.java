@@ -79,10 +79,10 @@ public class SkyClient26Mod implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenuKey.consumeClick()) {
-                if (client.screen == null) {
-                    client.setScreen(new SkyMenuScreen());
-                } else if (client.screen instanceof SkyMenuScreen) {
-                    client.setScreen(null);
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new SkyMenuScreen());
+                } else if (client.gui.screen() instanceof SkyMenuScreen) {
+                    client.gui.setScreen(null);
                 }
             }
 
@@ -99,10 +99,10 @@ public class SkyClient26Mod implements ClientModInitializer {
 
                 boolean attackDown = client.options.keyAttack.isDown();
                 boolean useDown = client.options.keyUse.isDown();
-                if (attackDown && !prevAttackDown && client.screen == null) {
+                if (attackDown && !prevAttackDown && client.gui.screen() == null) {
                     HudRenderer.recordLeftClick();
                 }
-                if (useDown && !prevUseDown && client.screen == null) {
+                if (useDown && !prevUseDown && client.gui.screen() == null) {
                     HudRenderer.recordRightClick();
                 }
                 prevAttackDown = attackDown;

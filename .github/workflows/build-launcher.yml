@@ -82,13 +82,14 @@ jobs:
         working-directory: sky-client-26
         run: |
           chmod +x gradlew || true
-          ./gradlew build --no-daemon
+          ./gradlew build --no-daemon --stacktrace
           MOD26_JAR=$(find build/libs -maxdepth 1 -name "sky-client-26-*.jar" ! -name "*-sources*" ! -name "*-dev*" 2>/dev/null | head -n 1 || true)
           if [ -n "$MOD26_JAR" ]; then
             cp "$MOD26_JAR" ../sky-launcher/src-tauri/resources/sky-client-26.x.jar
             echo "Built $MOD26_JAR -> sky-client-26.x.jar"
           else
-            echo "::warning::No sky-client-26 JAR produced."
+            echo "::error::No sky-client-26 JAR produced."
+            exit 1
           fi
 
       - name: Upload Sky Client 26.x Mod JAR

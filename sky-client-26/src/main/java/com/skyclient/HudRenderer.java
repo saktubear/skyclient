@@ -53,11 +53,11 @@ public class HudRenderer {
 
     public static void renderHud(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) {
+        if (mc.player == null || mc.gui.hud.isHidden()) {
             return;
         }
         // Hide HUD clutter while the menu screen itself is open
-        if (mc.screen instanceof SkyMenuScreen) {
+        if (mc.gui.screen() instanceof SkyMenuScreen) {
             return;
         }
 
@@ -193,7 +193,7 @@ public class HudRenderer {
 
     public static void renderCustomCrosshair(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui) {
+        if (mc.gui.hud.isHidden()) {
             return;
         }
         SkyConfig cfg = SkyConfig.get();
