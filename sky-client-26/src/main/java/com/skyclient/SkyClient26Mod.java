@@ -60,7 +60,7 @@ public class SkyClient26Mod implements ClientModInitializer {
                     if (SkyConfig.get().customCrosshair) {
                         HudRenderer.renderCustomCrosshair(graphics);
                     } else {
-                        invokeHudElement(vanilla, graphics, tickCounter);
+                        vanilla.extractRenderState(graphics, tickCounter);
                     }
                 }
         );
@@ -123,29 +123,5 @@ public class SkyClient26Mod implements ClientModInitializer {
         });
 
         LOGGER.info("Sky Client 26.x initialized (unobfuscated Fabric API mode)");
-    }
-
-    private static java.lang.reflect.Method cachedHudMethod;
-
-    private static void invokeHudElement(Object hudElement, Object graphics, Object tickCounter) {
-        if (hudElement == null) {
-            return;
-        }
-        try {
-            if (cachedHudMethod == null) {
-                for (java.lang.reflect.Method m : hudElement.getClass().getMethods()) {
-                    if (m.getParameterCount() == 2
-                            && (m.getName().equals("extractRenderState") || m.getName().equals("render"))) {
-                        m.setAccessible(true);
-                        cachedHudMethod = m;
-                        break;
-                    }
-                }
-            }
-            if (cachedHudMethod != null) {
-                cachedHudMethod.invoke(hudElement, graphics, tickCounter);
-            }
-        } catch (Throwable ignored) {
-        }
     }
 }

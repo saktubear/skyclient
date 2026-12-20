@@ -79,7 +79,6 @@ jobs:
 
       - name: Build Sky Client 26.x Mod (Linux)
         if: matrix.platform == 'ubuntu-22.04'
-        continue-on-error: true
         working-directory: sky-client-26
         run: |
           chmod +x gradlew || true
