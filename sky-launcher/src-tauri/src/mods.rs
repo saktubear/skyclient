@@ -378,8 +378,13 @@ pub async fn sync_instance_mods(
             if slug != "sky-client" && active.exists() {
                 continue;
             }
-            if slug == "sky-client" && !auto_update_sky_client && active.exists() {
-                continue;
+            if slug == "sky-client" && active.exists() {
+                let version_locked_mismatch = existing.version_number.contains('+')
+                    && existing.version_number != "1.0.0+universal"
+                    && !existing.version_number.ends_with(&format!("+{mc_version}"));
+                if !auto_update_sky_client && !version_locked_mismatch {
+                    continue;
+                }
             }
         }
 
@@ -499,45 +504,49 @@ async fn install_or_update_content(
         _ => Vec::new(),
     };
 
-    // Sky Client mod supports all versions: fall back to latest Fabric release on Modrinth, then bundled universal JAR
+    // When Modrinth doesn't have an exact release for mc_version (e.g. 26.3),
+    // install the bundled universal Sky Client JAR (minecraft: "*") instead of
+    // falling back to an older version-locked Modrinth JAR like 1.0.0+1.21.11.
     if versions.is_empty() && slug == "sky-client" {
-        let any_mc_url = "https://api.modrinth.com/v2/project/sky-client/version?loaders=%5B%22fabric%22%5D";
-        if let Ok(resp) = client.get(any_mc_url).send().await {
-            if resp.status().is_success() {
-                versions = resp.json::<Vec<ModrinthVersion>>().await.unwrap_or_default();
+        let target_dir = subfolder_for_type(inst_dir, content_type);
+        let bundled_name = "sky-client-universal.jar".to_string();
+        let target_path = target_dir.join(&bundled_name);
+        if let Some(prev) = manifest.items.get(slug) {
+            let old_path = target_dir.join(&prev.file_name);
+            let old_disabled = target_dir.join(format!("{}.disabled", prev.file_name));
+            if old_path.exists() && prev.file_name != bundled_name {
+                let _ = fs::remove_file(old_path);
+            }
+            if old_disabled.exists() {
+                let _ = fs::remove_file(old_disabled);
             }
         }
-        if versions.is_empty() {
-            let target_dir = subfolder_for_type(inst_dir, content_type);
-            let bundled_name = "sky-client-universal.jar".to_string();
-            let target_path = target_dir.join(&bundled_name);
-            if let Some(prev) = manifest.items.get(slug) {
-                let old_path = target_dir.join(&prev.file_name);
-                let old_disabled = target_dir.join(format!("{}.disabled", prev.file_name));
-                if old_path.exists() && prev.file_name != bundled_name {
-                    let _ = fs::remove_file(old_path);
-                }
-                if old_disabled.exists() {
-                    let _ = fs::remove_file(old_disabled);
+        // Also remove any leftover version-locked sky-client-*.jar files.
+        if let Ok(entries) = fs::read_dir(&target_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                let lower = name.to_ascii_lowercase();
+                if lower.starts_with("sky-client-") && lower.ends_with(".jar") && name != bundled_name {
+                    let _ = fs::remove_file(entry.path());
                 }
             }
-            fs::write(&target_path, BUNDLED_SKY_CLIENT_JAR)
-                .map_err(|e| format!("Failed writing bundled Sky Client jar: {e}"))?;
-            manifest.items.insert(
-                slug.to_string(),
-                InstalledContentEntry {
-                    slug: slug.to_string(),
-                    name: resolved_name,
-                    summary: resolved_summary,
-                    content_type: content_type.to_string(),
-                    icon_url: resolved_icon,
-                    version_number: "1.0.0+universal".to_string(),
-                    file_name: bundled_name,
-                    sha1: None,
-                },
-            );
-            return Ok(());
         }
+        fs::write(&target_path, BUNDLED_SKY_CLIENT_JAR)
+            .map_err(|e| format!("Failed writing bundled Sky Client jar: {e}"))?;
+        manifest.items.insert(
+            slug.to_string(),
+            InstalledContentEntry {
+                slug: slug.to_string(),
+                name: resolved_name,
+                summary: resolved_summary,
+                content_type: content_type.to_string(),
+                icon_url: resolved_icon,
+                version_number: "1.0.0+universal".to_string(),
+                file_name: bundled_name,
+                sha1: None,
+            },
+        );
+        return Ok(());
     }
 
     // Resource packs & shaders are frequently compatible across minor versions; fallback to latest release if strict match is empty
