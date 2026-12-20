@@ -10,7 +10,7 @@ mod screenshots;
 mod updater;
 mod utils;
 
-use crate::auth::{AuthPollResult, DeviceCodeResponse, MinecraftProfileDetails};
+use crate::auth::{AuthPollResult, DeviceCodeResponse, MinecraftProfileDetails, ResolvedPlayerSkin};
 use crate::config::{
     instance_dir, load_config, now_secs, save_config, InstanceProfile, LauncherConfig,
     LauncherSettings, MinecraftAccount,
@@ -637,6 +637,15 @@ async fn get_minecraft_profile_details(
 }
 
 #[tauri::command]
+async fn resolve_player_skin(
+    state: State<'_, AppState>,
+    username: String,
+    uuid: Option<String>,
+) -> Result<ResolvedPlayerSkin, String> {
+    auth::resolve_live_player_skin(&state.http, &username, uuid.as_deref()).await
+}
+
+#[tauri::command]
 async fn upload_minecraft_skin_file(
     state: State<'_, AppState>,
     account_id: Option<String>,
@@ -1104,6 +1113,7 @@ pub fn run() {
             select_account,
             remove_account,
             get_minecraft_profile_details,
+            resolve_player_skin,
             upload_minecraft_skin_file,
             set_minecraft_cape,
             toggle_instance_content,

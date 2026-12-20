@@ -56,6 +56,7 @@ import {
   type ModConflictWarning,
   type ModrinthSearchPage,
   type ModrinthSearchResult,
+  type ResolvedPlayerSkin,
   type ScreenshotItem,
 } from './lib/tauri';
 
@@ -197,38 +198,278 @@ function ProjectIcon({
   );
 }
 
-function PlayerAvatar({ username, size = 28, bust = false }: { username: string; size?: number; bust?: boolean }) {
+const liveSkinCache = new Map<string, ResolvedPlayerSkin>();
+const liveSkinInflight = new Map<string, Promise<ResolvedPlayerSkin>>();
+
+function skinCacheKey(username: string, uuid?: string): string {
+  const cleanName = username.trim().toLowerCase();
+  const cleanUuid = (uuid ?? '').replace(/-/g, '').trim().toLowerCase();
+  return cleanUuid ? `uuid:${cleanUuid}` : `name:${cleanName}`;
+}
+
+function extractSkinHash(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const clean = url.split('?')[0].split('#')[0];
+  const seg = clean.split('/').pop()?.trim() ?? '';
+  return /^[0-9a-f]{16,}$/i.test(seg) ? seg : null;
+}
+
+function primePlayerSkinCache(
+  username: string,
+  uuid: string | undefined,
+  skinUrl: string,
+  variant: string,
+) {
+  const httpsUrl = skinUrl.replace(/^http:\/\//i, 'https://');
+  const hash = extractSkinHash(httpsUrl);
+  if (!hash) return;
+  const model: 'slim' | 'classic' = variant.toLowerCase() === 'slim' ? 'slim' : 'classic';
+  const modelParam = model === 'slim' ? 'slim' : 'wide';
+  const prev = liveSkinCache.get(skinCacheKey(username, uuid));
+  const next: ResolvedPlayerSkin = {
+    username,
+    uuid: uuid ? uuid.replace(/-/g, '').toLowerCase() : prev?.uuid ?? null,
+    textureHash: hash,
+    skinUrl: httpsUrl,
+    model,
+    skinDataUrl: prev?.textureHash === hash ? prev.skinDataUrl : null,
+    headUrl: `https://vzge.me/face/128/${hash}.png`,
+    bodyUrl: `https://vzge.me/full/384/${hash}.png?${modelParam}`,
+  };
+  liveSkinCache.set(skinCacheKey(username, uuid), next);
+  liveSkinCache.set(skinCacheKey(username), next);
+}
+
+function clearPlayerSkinCache(username?: string, uuid?: string) {
+  if (!username && !uuid) {
+    liveSkinCache.clear();
+    liveSkinInflight.clear();
+    return;
+  }
+  if (username) {
+    const k = skinCacheKey(username);
+    liveSkinCache.delete(k);
+    liveSkinInflight.delete(k);
+  }
+  if (uuid) {
+    const k = skinCacheKey(username ?? '', uuid);
+    liveSkinCache.delete(k);
+    liveSkinInflight.delete(k);
+  }
+}
+
+function useLivePlayerSkin(username: string, uuid?: string, refreshNonce = 0) {
+  const cleanName = username.trim() || 'Steve';
+  const key = skinCacheKey(cleanName, uuid);
+  const [skin, setSkin] = useState<ResolvedPlayerSkin | null>(() => liveSkinCache.get(key) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !liveSkinCache.has(key));
+
+  useEffect(() => {
+    let active = true;
+    const cached = liveSkinCache.get(key);
+    setSkin(cached ?? null);
+    if (cached && refreshNonce === 0) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    let pending = liveSkinInflight.get(key);
+    if (!pending || refreshNonce > 0) {
+      pending = invokeCommand<ResolvedPlayerSkin>('resolve_player_skin', {
+        username: cleanName,
+        uuid: uuid || undefined,
+      }).then((resolved) => {
+        liveSkinCache.set(key, resolved);
+        if (cleanName) {
+          liveSkinCache.set(skinCacheKey(cleanName), resolved);
+        }
+        return resolved;
+      });
+      liveSkinInflight.set(key, pending);
+      pending.finally(() => {
+        if (liveSkinInflight.get(key) === pending) {
+          liveSkinInflight.delete(key);
+        }
+      });
+    }
+
+    pending
+      .then((resolved) => {
+        if (active) setSkin(resolved);
+      })
+      .catch(() => {
+        if (active && !cached) setSkin(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [cleanName, uuid, key, refreshNonce]);
+
+  return { skin, loading };
+}
+
+function SkinHeadCanvas({ dataUrl, size, alt }: { dataUrl: string; size: number; alt: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
-  }, [username]);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-  if (failed) {
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      // Base face layer (8,8 -> 8x8)
+      ctx.drawImage(img, 8, 8, 8, 8, 0, 0, canvas.width, canvas.height);
+      // Outer hat layer (40,8 -> 8x8)
+      ctx.drawImage(img, 40, 8, 8, 8, 0, 0, canvas.width, canvas.height);
+    };
+    img.onerror = () => setFailed(true);
+    img.src = dataUrl;
+  }, [dataUrl, size]);
+
+  if (failed) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={64}
+      height={64}
+      aria-label={alt}
+      style={{ width: size, height: size, imageRendering: 'pixelated' }}
+      className="rounded shrink-0 block"
+    />
+  );
+}
+
+function SkinBodyCanvas({
+  dataUrl,
+  slim,
+  alt,
+}: {
+  dataUrl: string;
+  slim: boolean;
+  alt: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      const legacy = img.height < 64;
+      const scale = 8;
+      const armW = slim ? 3 : 4;
+      const totalW = armW * 2 + 8;
+      canvas.width = totalW * scale;
+      canvas.height = 32 * scale;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+
+      const blit = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number) => {
+        ctx.drawImage(img, sx, sy, sw, sh, dx * scale, dy * scale, sw * scale, sh * scale);
+      };
+
+      const bodyX = armW;
+      // Head + hat
+      blit(8, 8, 8, 8, bodyX, 0);
+      blit(40, 8, 8, 8, bodyX, 0);
+      // Torso + jacket
+      blit(20, 20, 8, 12, bodyX, 8);
+      if (!legacy) blit(20, 36, 8, 12, bodyX, 8);
+      // Right arm (viewer left) + sleeve
+      blit(44, 20, armW, 12, 0, 8);
+      if (!legacy) blit(44, 36, armW, 12, 0, 8);
+      // Left arm (viewer right) + sleeve
+      if (!legacy) {
+        blit(36, 52, armW, 12, bodyX + 8, 8);
+        blit(52, 52, armW, 12, bodyX + 8, 8);
+      } else {
+        blit(44, 20, armW, 12, bodyX + 8, 8);
+      }
+      // Right leg (viewer left) + pants
+      blit(4, 20, 4, 12, bodyX, 20);
+      if (!legacy) blit(4, 36, 4, 12, bodyX, 20);
+      // Left leg (viewer right) + pants
+      if (!legacy) {
+        blit(20, 52, 4, 12, bodyX + 4, 20);
+        blit(4, 52, 4, 12, bodyX + 4, 20);
+      } else {
+        blit(4, 20, 4, 12, bodyX + 4, 20);
+      }
+    };
+    img.src = dataUrl;
+  }, [dataUrl, slim]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-label={alt}
+      style={{ imageRendering: 'pixelated' }}
+      className="h-[118px] sm:h-[132px] w-auto block"
+    />
+  );
+}
+
+function PlayerAvatar({
+  username,
+  uuid,
+  size = 28,
+  refreshNonce = 0,
+}: {
+  username: string;
+  uuid?: string;
+  size?: number;
+  bust?: boolean;
+  refreshNonce?: number;
+}) {
+  const { skin } = useLivePlayerSkin(username, uuid, refreshNonce);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [username, uuid, skin?.headUrl, refreshNonce]);
+
+  // 1. Prefer live Mojang skin PNG rendered crisply on canvas (0% stale cache, 0% CORS).
+  if (skin?.skinDataUrl) {
+    return <SkinHeadCanvas dataUrl={skin.skinDataUrl} size={size} alt={username} />;
+  }
+
+  // 2. Otherwise use immutable texture-hash face URL (never stale username cache).
+  if (skin?.headUrl && !imgFailed) {
     return (
-      <span
-        style={{ width: size, height: size }}
-        className="inline-flex items-center justify-center rounded-md bg-white/20 text-xs font-bold text-white shrink-0"
-      >
-        {username.slice(0, 1).toUpperCase()}
-      </span>
+      <img
+        src={skin.headUrl}
+        alt={username}
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className="rounded shrink-0 object-cover"
+      />
     );
   }
 
-  const url = bust
-    ? `https://minotar.net/armor/bust/${encodeURIComponent(username)}/${size * 2}.png`
-    : `https://minotar.net/helm/${encodeURIComponent(username)}/${size * 2}.png`;
-
   return (
-    <img
-      src={url}
-      alt={username}
-      width={size}
-      height={size}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="rounded shrink-0 object-cover"
-    />
+    <span
+      style={{ width: size, height: size }}
+      className="inline-flex items-center justify-center rounded-md bg-white/20 text-xs font-bold text-white shrink-0"
+    >
+      {(username.trim() || 'S').slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
@@ -240,20 +481,25 @@ function DiscordLogo({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function PlayerSkinModel({ username }: { username: string }) {
+function PlayerSkinModel({
+  username,
+  uuid,
+  refreshNonce = 0,
+}: {
+  username: string;
+  uuid?: string;
+  refreshNonce?: number;
+}) {
   const cleanName = username.trim() || 'Steve';
-  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  const { skin, loading } = useLivePlayerSkin(cleanName, uuid, refreshNonce);
+  const [bodyFailed, setBodyFailed] = useState(false);
 
   useEffect(() => {
-    setStage(0);
-  }, [cleanName]);
+    setBodyFailed(false);
+  }, [cleanName, uuid, skin?.bodyUrl, refreshNonce]);
 
-  const src =
-    stage === 0
-      ? `https://vzge.me/full/384/${encodeURIComponent(cleanName)}`
-      : stage === 1
-      ? 'https://visage.surgeplay.com/full/384/X-Steve'
-      : 'https://mc-heads.net/body/MHF_Steve/240';
+  const use3dHashBody = Boolean(skin?.bodyUrl && !bodyFailed);
+  const useCanvasBody = !use3dHashBody && Boolean(skin?.skinDataUrl);
 
   return (
     <div className="relative flex flex-col items-center justify-end select-none sky-skin-float">
@@ -261,15 +507,30 @@ function PlayerSkinModel({ username }: { username: string }) {
       <div className="mb-1 px-2.5 py-0.5 rounded bg-black/70 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
         {cleanName}
       </div>
-      <img
-        src={src}
-        alt={`${cleanName} Minecraft skin`}
-        referrerPolicy="no-referrer"
-        onError={() => {
-          setStage((prev) => (prev < 2 ? ((prev + 1) as 0 | 1 | 2) : prev));
-        }}
-        className="h-[118px] sm:h-[132px] w-auto object-contain"
-      />
+      {use3dHashBody ? (
+        <img
+          src={skin!.bodyUrl!}
+          alt={`${cleanName} Minecraft skin`}
+          referrerPolicy="no-referrer"
+          onError={() => setBodyFailed(true)}
+          className="h-[118px] sm:h-[132px] w-auto object-contain"
+        />
+      ) : useCanvasBody ? (
+        <SkinBodyCanvas
+          dataUrl={skin!.skinDataUrl!}
+          slim={skin!.model === 'slim'}
+          alt={`${cleanName} Minecraft skin`}
+        />
+      ) : loading ? (
+        <div className="h-[118px] sm:h-[132px] w-[72px] rounded-lg bg-white/[0.04] animate-pulse" />
+      ) : (
+        <img
+          src="https://vzge.me/full/384/X-Steve.png"
+          alt={`${cleanName} Minecraft skin`}
+          referrerPolicy="no-referrer"
+          className="h-[118px] sm:h-[132px] w-auto object-contain"
+        />
+      )}
     </div>
   );
 }
@@ -322,6 +583,7 @@ export default function App() {
   const [skinFileName, setSkinFileName] = useState<string>('');
   const [skinSaving, setSkinSaving] = useState(false);
   const [skinNotice, setSkinNotice] = useState<string | null>(null);
+  const [skinRefreshNonce, setSkinRefreshNonce] = useState(0);
   const pollTimerRef = useRef<number | null>(null);
   const pollGenRef = useRef(0);
 
@@ -955,7 +1217,14 @@ export default function App() {
     invokeCommand<MinecraftProfileDetails>('get_minecraft_profile_details', {
       accountId: activeAccount.id,
     })
-      .then((details) => setProfileDetails(details))
+      .then((details) => {
+        setProfileDetails(details);
+        const activeSkin = details.skins?.find((s) => s.state?.toUpperCase() === 'ACTIVE') ?? details.skins?.[0];
+        if (activeSkin?.url) {
+          primePlayerSkinCache(details.name || activeAccount.username, details.id || activeAccount.uuid, activeSkin.url, activeSkin.variant);
+          setSkinRefreshNonce((n) => n + 1);
+        }
+      })
       .catch(() => setProfileDetails(null));
   }, [accountModalOpen, section, activeAccount?.id, activeAccount?.accountType]);
 
@@ -1118,6 +1387,12 @@ export default function App() {
         pngBase64: skinFileBase64,
       });
       setProfileDetails(updated);
+      const activeSkin = updated.skins?.find((s) => s.state?.toUpperCase() === 'ACTIVE') ?? updated.skins?.[0];
+      clearPlayerSkinCache(activeAccount.username, activeAccount.uuid);
+      if (activeSkin?.url) {
+        primePlayerSkinCache(updated.name || activeAccount.username, updated.id || activeAccount.uuid, activeSkin.url, activeSkin.variant || skinVariant);
+      }
+      setSkinRefreshNonce((n) => n + 1);
       setSkinFileBase64(null);
       setSkinFileName('');
       setSkinNotice('Skin updated on Minecraft account.');
@@ -1341,7 +1616,12 @@ export default function App() {
             >
               {activeAccount ? (
                 <>
-                  <PlayerAvatar username={activeAccount.username} size={20} />
+                  <PlayerAvatar
+                    username={activeAccount.username}
+                    uuid={activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined}
+                    size={20}
+                    refreshNonce={skinRefreshNonce}
+                  />
                   <span className="text-xs font-semibold text-white max-w-[110px] truncate">
                     {activeAccount.username}
                   </span>
@@ -1482,7 +1762,11 @@ export default function App() {
                       onClick={() => setSection('skins')}
                       className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/85 hover:bg-black/90 border border-white/[0.12] hover:border-[#FFD400]/60 transition-colors cursor-pointer"
                     >
-                      <PlayerSkinModel username={activeAccount?.username || 'Steve'} />
+                      <PlayerSkinModel
+                        username={activeAccount?.username || 'Steve'}
+                        uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                        refreshNonce={skinRefreshNonce}
+                      />
                     </button>
 
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -2527,17 +2811,42 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                   {/* Live Skin Preview */}
                   <div className="md:col-span-5 sky-glass-panel rounded-2xl p-5 flex flex-col items-center justify-between gap-4 min-h-[260px]">
-                    <div className="w-full flex items-center justify-between">
+                    <div className="w-full flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                         Current Skin
                       </span>
-                      <span className="text-[11px] font-mono text-[#FFD400]">
-                        {activeAccount?.accountType === 'msa' ? skinVariant : 'preview'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-mono text-[#FFD400]">
+                          {activeAccount?.accountType === 'msa' ? skinVariant : 'live'}
+                        </span>
+                        <button
+                          type="button"
+                          title="Refresh live skin from Mojang / NameMC"
+                          onClick={() => {
+                            if (activeAccount) {
+                              clearPlayerSkinCache(
+                                activeAccount.username,
+                                activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
+                              );
+                            } else {
+                              clearPlayerSkinCache();
+                            }
+                            setSkinRefreshNonce((n) => n + 1);
+                            setSkinNotice('Refreshed latest skin from Mojang.');
+                          }}
+                          className="p-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="py-2 flex items-center justify-center">
-                      <PlayerSkinModel username={activeAccount?.username || 'Steve'} />
+                      <PlayerSkinModel
+                        username={activeAccount?.username || 'Steve'}
+                        uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                        refreshNonce={skinRefreshNonce}
+                      />
                     </div>
 
                     <div className="w-full pt-3 border-t border-white/[0.1] flex items-center justify-between text-xs">
@@ -3229,7 +3538,12 @@ export default function App() {
                         onClick={() => handleSelectAccount(acc.id)}
                         className="flex items-center gap-2.5 flex-1 text-left cursor-pointer min-w-0"
                       >
-                        <PlayerAvatar username={acc.username} size={24} />
+                        <PlayerAvatar
+                          username={acc.username}
+                          uuid={acc.accountType === 'msa' ? acc.uuid : undefined}
+                          size={24}
+                          refreshNonce={skinRefreshNonce}
+                        />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-white truncate">
                             {acc.username}

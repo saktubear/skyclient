@@ -1,6 +1,7 @@
 use crate::config::{MinecraftAccount, DEFAULT_MS_CLIENT_ID};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
@@ -680,4 +681,276 @@ pub async fn update_minecraft_cape(
     }
     fetch_minecraft_profile(client, access_token).await
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedPlayerSkin {
+    pub username: String,
+    pub uuid: Option<String>,
+    pub texture_hash: Option<String>,
+    pub skin_url: Option<String>,
+    pub model: String,
+    pub skin_data_url: Option<String>,
+    pub head_url: Option<String>,
+    pub body_url: Option<String>,
+}
+
+fn normalize_uuid_no_dashes(raw: &str) -> Option<String> {
+    let clean: String = raw
+        .trim()
+        .chars()
+        .filter(|c| *c != '-')
+        .collect();
+    if clean.len() == 32 && clean.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(clean.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+fn extract_texture_hash(skin_url: &str) -> Option<String> {
+    let without_query = skin_url
+        .split('?')
+        .next()
+        .unwrap_or(skin_url)
+        .split('#')
+        .next()
+        .unwrap_or(skin_url);
+    let seg = without_query.rsplit('/').next()?.trim();
+    if seg.len() >= 16 && seg.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(seg.to_string())
+    } else {
+        None
+    }
+}
+
+fn upgrade_https(url: &str) -> String {
+    if let Some(rest) = url.strip_prefix("http://") {
+        format!("https://{rest}")
+    } else {
+        url.to_string()
+    }
+}
+
+async fn fetch_skin_data_url(client: &Client, skin_url: &str) -> Option<String> {
+    let resp = client
+        .get(skin_url)
+        .header("Cache-Control", "no-cache")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let bytes = resp.bytes().await.ok()?;
+    if bytes.len() < 8 || bytes.len() > 256 * 1024 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    Some(format!(
+        "data:image/png;base64,{}",
+        crate::utils::base64_encode(&bytes)
+    ))
+}
+
+async fn resolve_via_mojang_session(
+    client: &Client,
+    username: &str,
+    uuid: &str,
+) -> Option<ResolvedPlayerSkin> {
+    let url = format!("https://sessionserver.mojang.com/session/minecraft/profile/{uuid}");
+    let resp = client
+        .get(&url)
+        .header("Cache-Control", "no-cache")
+        .header("Pragma", "no-cache")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let profile: Value = resp.json().await.ok()?;
+    let props = profile.get("properties")?.as_array()?;
+    let tex_b64 = props
+        .iter()
+        .find(|p| p.get("name").and_then(|v| v.as_str()) == Some("textures"))
+        .and_then(|p| p.get("value"))
+        .and_then(|v| v.as_str())?;
+
+    let decoded = crate::utils::base64_decode(tex_b64).ok()?;
+    let tex_json: Value = serde_json::from_slice(&decoded).ok()?;
+    let skin_obj = tex_json.get("textures")?.get("SKIN")?;
+    let raw_skin_url = skin_obj.get("url")?.as_str()?;
+    let skin_url = upgrade_https(raw_skin_url);
+    let model = if skin_obj
+        .get("metadata")
+        .and_then(|m| m.get("model"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.eq_ignore_ascii_case("slim"))
+        .unwrap_or(false)
+    {
+        "slim".to_string()
+    } else {
+        "classic".to_string()
+    };
+
+    let texture_hash = extract_texture_hash(&skin_url);
+    let skin_data_url = fetch_skin_data_url(client, &skin_url).await;
+    let model_param = if model == "slim" { "slim" } else { "wide" };
+    let head_url = texture_hash
+        .as_deref()
+        .map(|h| format!("https://vzge.me/face/128/{h}.png"));
+    let body_url = texture_hash
+        .as_deref()
+        .map(|h| format!("https://vzge.me/full/384/{h}.png?{model_param}"));
+
+    Some(ResolvedPlayerSkin {
+        username: profile
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or(username)
+            .to_string(),
+        uuid: Some(uuid.to_string()),
+        texture_hash,
+        skin_url: Some(skin_url),
+        model,
+        skin_data_url,
+        head_url,
+        body_url,
+    })
+}
+
+async fn resolve_via_ashcon(client: &Client, username: &str) -> Option<ResolvedPlayerSkin> {
+    let url = format!(
+        "https://api.ashcon.app/mojang/v2/user/{}",
+        urlencoding::encode(username)
+    );
+    let resp = client
+        .get(&url)
+        .header("Cache-Control", "no-cache")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let data: Value = resp.json().await.ok()?;
+    let textures = data.get("textures")?;
+    let model = if textures
+        .get("slim")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        "slim".to_string()
+    } else {
+        "classic".to_string()
+    };
+    let skin_url = textures
+        .get("skin")
+        .and_then(|s| s.get("url"))
+        .and_then(|v| v.as_str())
+        .map(upgrade_https)?;
+    let texture_hash = extract_texture_hash(&skin_url);
+    let skin_data_url = textures
+        .get("skin")
+        .and_then(|s| s.get("data"))
+        .and_then(|v| v.as_str())
+        .filter(|b| !b.is_empty())
+        .map(|b| format!("data:image/png;base64,{b}"));
+    let final_data_url = match skin_data_url {
+        Some(d) => Some(d),
+        None => fetch_skin_data_url(client, &skin_url).await,
+    };
+    let model_param = if model == "slim" { "slim" } else { "wide" };
+    let head_url = texture_hash
+        .as_deref()
+        .map(|h| format!("https://vzge.me/face/128/{h}.png"));
+    let body_url = texture_hash
+        .as_deref()
+        .map(|h| format!("https://vzge.me/full/384/{h}.png?{model_param}"));
+
+    Some(ResolvedPlayerSkin {
+        username: data
+            .get("username")
+            .and_then(|v| v.as_str())
+            .unwrap_or(username)
+            .to_string(),
+        uuid: data
+            .get("uuid")
+            .and_then(|v| v.as_str())
+            .and_then(normalize_uuid_no_dashes),
+        texture_hash,
+        skin_url: Some(skin_url),
+        model,
+        skin_data_url: final_data_url,
+        head_url,
+        body_url,
+    })
+}
+
+pub async fn resolve_live_player_skin(
+    client: &Client,
+    username: &str,
+    uuid_hint: Option<&str>,
+) -> Result<ResolvedPlayerSkin, String> {
+    let clean_name = username.trim();
+    if clean_name.is_empty() {
+        return Err("Username is required.".to_string());
+    }
+
+    // 1. If we already have a verified online UUID (e.g. Microsoft account), query Mojang session server directly.
+    if let Some(hint) = uuid_hint.and_then(normalize_uuid_no_dashes) {
+        if let Some(skin) = resolve_via_mojang_session(client, clean_name, &hint).await {
+            return Ok(skin);
+        }
+    }
+
+    // 2. Otherwise look up the official Mojang UUID by username (same live source NameMC reads).
+    let valid_mc_name = clean_name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if valid_mc_name {
+        let lookup_url = format!(
+            "https://api.mojang.com/users/profiles/minecraft/{}",
+            urlencoding::encode(clean_name)
+        );
+        if let Ok(resp) = client
+            .get(&lookup_url)
+            .header("Cache-Control", "no-cache")
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(json) = resp.json::<Value>().await {
+                    if let Some(id) = json
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .and_then(normalize_uuid_no_dashes)
+                    {
+                        if let Some(skin) = resolve_via_mojang_session(client, clean_name, &id).await
+                        {
+                            return Ok(skin);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback to Ashcon only if Mojang rate-limited or failed transiently.
+        if let Some(skin) = resolve_via_ashcon(client, clean_name).await {
+            return Ok(skin);
+        }
+    }
+
+    Ok(ResolvedPlayerSkin {
+        username: clean_name.to_string(),
+        uuid: uuid_hint.and_then(normalize_uuid_no_dashes),
+        texture_hash: None,
+        skin_url: None,
+        model: "classic".to_string(),
+        skin_data_url: None,
+        head_url: None,
+        body_url: None,
+    })
+}
+
 

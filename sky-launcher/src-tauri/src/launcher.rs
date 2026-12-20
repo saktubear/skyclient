@@ -48,6 +48,46 @@ pub async fn spawn_minecraft(
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
 
+    #[cfg(target_os = "linux")]
+    {
+        let appdir = std::env::var("APPDIR").ok();
+        for key in [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "APPDIR",
+            "APPIMAGE",
+            "ARGV0",
+            "OWD",
+            "GTK_PATH",
+            "GIO_MODULE_DIR",
+            "GSETTINGS_SCHEMA_DIR",
+            "QT_PLUGIN_PATH",
+            "GDK_PIXBUF_MODULEDIR",
+            "GDK_PIXBUF_MODULE_FILE",
+            "PYTHONHOME",
+            "PYTHONPATH",
+        ] {
+            cmd.env_remove(key);
+        }
+        if let Some(dir) = appdir.as_deref().filter(|d| !d.is_empty()) {
+            for key in ["LIBGL_DRIVERS_PATH", "GBM_BACKENDS_PATH", "XDG_DATA_DIRS"] {
+                if let Ok(val) = std::env::var(key) {
+                    if val.contains(dir) {
+                        let cleaned: Vec<&str> = val
+                            .split(':')
+                            .filter(|part| !part.is_empty() && !part.starts_with(dir))
+                            .collect();
+                        if cleaned.is_empty() {
+                            cmd.env_remove(key);
+                        } else {
+                            cmd.env(key, cleaned.join(":"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     cmd.arg(format!("-Xmx{}M", settings.ram_mb.max(1024)));
     cmd.arg("-Xms512M");
 

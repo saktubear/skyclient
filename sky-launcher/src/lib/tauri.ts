@@ -54,6 +54,17 @@ export interface MinecraftProfileDetails {
   capes: ProfileCapeInfo[];
 }
 
+export interface ResolvedPlayerSkin {
+  username: string;
+  uuid?: string | null;
+  textureHash?: string | null;
+  skinUrl?: string | null;
+  model: 'classic' | 'slim' | string;
+  skinDataUrl?: string | null;
+  headUrl?: string | null;
+  bodyUrl?: string | null;
+}
+
 export interface ExportedProfileArchive {
   fileName: string;
   base64Data: string;
@@ -981,6 +992,105 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         skins: [],
         capes: [],
       } as T;
+    }
+    case 'resolve_player_skin': {
+      const username = String(args?.username ?? '').trim();
+      if (!username) {
+        return {
+          username: 'Steve',
+          uuid: null,
+          textureHash: null,
+          skinUrl: null,
+          model: 'classic',
+          skinDataUrl: null,
+          headUrl: null,
+          bodyUrl: null,
+        } satisfies ResolvedPlayerSkin as T;
+      }
+
+      const extractHash = (url: string | null | undefined): string | null => {
+        if (!url) return null;
+        const clean = url.split('?')[0].split('#')[0];
+        const seg = clean.split('/').pop()?.trim() ?? '';
+        return /^[0-9a-f]{16,}$/i.test(seg) ? seg : null;
+      };
+      const toHttps = (url: string) => url.replace(/^http:\/\//i, 'https://');
+
+      try {
+        const res = await fetch(
+          `https://api.ashcon.app/mojang/v2/user/${encodeURIComponent(username)}?_=${Date.now()}`,
+          { cache: 'no-store' },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const rawUrl: string | undefined = data?.textures?.skin?.url;
+          const skinUrl = rawUrl ? toHttps(rawUrl) : null;
+          const textureHash = extractHash(skinUrl);
+          const model: 'classic' | 'slim' = data?.textures?.slim ? 'slim' : 'classic';
+          const rawData: string | undefined = data?.textures?.skin?.data;
+          const skinDataUrl = rawData ? `data:image/png;base64,${rawData}` : null;
+          const modelParam = model === 'slim' ? 'slim' : 'wide';
+          return {
+            username: data?.username || username,
+            uuid: typeof data?.uuid === 'string' ? data.uuid.replace(/-/g, '') : null,
+            textureHash,
+            skinUrl,
+            model,
+            skinDataUrl,
+            headUrl: textureHash ? `https://vzge.me/face/128/${textureHash}.png` : null,
+            bodyUrl: textureHash ? `https://vzge.me/full/384/${textureHash}.png?${modelParam}` : null,
+          } satisfies ResolvedPlayerSkin as T;
+        }
+      } catch {
+        // Fallback below
+      }
+
+      try {
+        const res = await fetch(
+          `https://playerdb.co/api/player/minecraft/${encodeURIComponent(username)}?_=${Date.now()}`,
+          { cache: 'no-store' },
+        );
+        if (res.ok) {
+          const json = await res.json();
+          const player = json?.data?.player;
+          const prop = Array.isArray(player?.properties)
+            ? player.properties.find((p: { name?: string }) => p.name === 'textures')
+            : null;
+          let skinUrl: string | null = null;
+          let model: 'classic' | 'slim' = 'classic';
+          if (prop?.value) {
+            const decoded = JSON.parse(atob(prop.value));
+            const rawUrl: string | undefined = decoded?.textures?.SKIN?.url;
+            if (rawUrl) skinUrl = toHttps(rawUrl);
+            if (decoded?.textures?.SKIN?.metadata?.model === 'slim') model = 'slim';
+          }
+          const textureHash = extractHash(skinUrl);
+          const modelParam = model === 'slim' ? 'slim' : 'wide';
+          return {
+            username: player?.username || username,
+            uuid: typeof player?.id === 'string' ? player.id.replace(/-/g, '') : null,
+            textureHash,
+            skinUrl,
+            model,
+            skinDataUrl: null,
+            headUrl: textureHash ? `https://vzge.me/face/128/${textureHash}.png` : null,
+            bodyUrl: textureHash ? `https://vzge.me/full/384/${textureHash}.png?${modelParam}` : null,
+          } satisfies ResolvedPlayerSkin as T;
+        }
+      } catch {
+        // Return empty skin below
+      }
+
+      return {
+        username,
+        uuid: null,
+        textureHash: null,
+        skinUrl: null,
+        model: 'classic',
+        skinDataUrl: null,
+        headUrl: null,
+        bodyUrl: null,
+      } satisfies ResolvedPlayerSkin as T;
     }
     case 'upload_minecraft_skin_file': {
       throw new Error('Skin uploads require the desktop Sky Launcher with a signed-in Microsoft account.');

@@ -206,6 +206,23 @@ fn read_recent_file_tail(path: &Path, max_lines: usize) -> Option<String> {
     Some(lines[start..].join("\n"))
 }
 
+fn read_crash_report_head_and_tail(
+    path: &Path,
+    head_lines: usize,
+    tail_lines: usize,
+) -> Option<String> {
+    let raw = fs::read_to_string(path).ok()?;
+    let lines: Vec<&str> = raw.lines().collect();
+    if lines.len() <= head_lines + tail_lines {
+        return Some(lines.join("\n"));
+    }
+    let mut out = Vec::with_capacity(head_lines + tail_lines + 1);
+    out.extend_from_slice(&lines[..head_lines]);
+    out.push("...");
+    out.extend_from_slice(&lines[lines.len().saturating_sub(tail_lines)..]);
+    Some(out.join("\n"))
+}
+
 fn read_recent_crash_artifacts(
     game_dir: &Path,
     launch_started_secs: u64,
@@ -230,7 +247,7 @@ fn read_recent_crash_artifacts(
             if modified < min_time {
                 continue;
             }
-            if let Some(content) = read_recent_file_tail(&path, 140) {
+            if let Some(content) = read_crash_report_head_and_tail(&path, 100, 80) {
                 if best_crash
                     .as_ref()
                     .map(|(ts, _, _)| modified > *ts)
@@ -255,7 +272,7 @@ fn read_recent_crash_artifacts(
             .map(|d| d.as_secs())
             .unwrap_or(0);
         if modified >= min_time {
-            if let Some(content) = read_recent_file_tail(&latest_log, 120) {
+            if let Some(content) = read_recent_file_tail(&latest_log, 160) {
                 return (Some(latest_log.to_string_lossy().to_string()), Some(content));
             }
         }
@@ -275,28 +292,54 @@ fn build_snippet(combined: &str) -> String {
         return "No error details were printed before the game closed.".to_string();
     }
 
-    // Prefer lines around the key error if present
-    let marker = lines.iter().position(|l| {
-        let low = l.to_ascii_lowercase();
-        low.contains("incompatible mods found")
-            || low.contains("unsupportedclassversionerror")
-            || low.contains("outofmemoryerror")
-            || low.contains("could not find required mod")
-            || low.contains("exception in thread")
-            || low.contains("fatal")
-    });
+    // Prefer the top of a crash report or the key error/exception lines over System Details boilerplate
+    let marker = lines
+        .iter()
+        .position(|l| {
+            let low = l.to_ascii_lowercase();
+            low.contains("---- minecraft crash report ----")
+                || low.starts_with("description:")
+                || low.contains("incompatible mods found")
+                || low.contains("unsupportedclassversionerror")
+                || low.contains("outofmemoryerror")
+                || low.contains("could not find required mod")
+                || low.contains("mixinapplyerror")
+                || low.contains("noclassdeffounderror")
+                || low.contains("nosuchmethoderror")
+                || low.contains("exception in thread")
+                || low.contains("caused by:")
+                || low.contains("sdl error")
+                || low.contains("glfw error")
+        })
+        .or_else(|| {
+            lines.iter().position(|l| {
+                let low = l.to_ascii_lowercase();
+                low.contains("/error]")
+                    || low.contains("/fatal]")
+                    || low.contains("fatal")
+                    || low.contains("java.lang.")
+            })
+        });
 
     let slice = if let Some(idx) = marker {
-        let end = (idx + 14).min(lines.len());
+        let mut end = (idx + 24).min(lines.len());
+        if let Some(sys_rel) = lines[idx..end]
+            .iter()
+            .position(|l| l.to_ascii_lowercase().contains("-- system details --"))
+        {
+            if sys_rel >= 4 {
+                end = idx + sys_rel;
+            }
+        }
         &lines[idx..end]
     } else {
-        let start = lines.len().saturating_sub(14);
+        let start = lines.len().saturating_sub(24);
         &lines[start..]
     };
 
     let joined = slice.join("\n");
-    if joined.chars().count() > 1400 {
-        joined.chars().take(1400).collect()
+    if joined.chars().count() > 2200 {
+        joined.chars().take(2200).collect()
     } else {
         joined
     }
@@ -475,7 +518,77 @@ pub fn analyze_crash(
         };
     }
 
-    // 7. Unknown crash fallback
+    // 7. Sky Client incompatibility / linkage error on newer Minecraft versions (e.g. 26.x)
+    let mentions_sky_client = lower.contains("com.skyclient")
+        || lower.contains("skyclient")
+        || lower.contains("sky-client");
+    let has_linkage_or_mixin_error = lower.contains("noclassdeffounderror")
+        || lower.contains("nosuchmethoderror")
+        || lower.contains("nosuchfielderror")
+        || lower.contains("incompatibleclasschangeerror")
+        || lower.contains("mixinapplyerror")
+        || lower.contains("invalidinjections")
+        || lower.contains("invalidinjectionexception")
+        || lower.contains("classnotfoundexception")
+        || lower.contains("abstractmethoderror")
+        || lower.contains("linkageerror");
+    let sky_client_enabled = enabled_mods.iter().any(|m| m.eq_ignore_ascii_case("sky-client"));
+    if mentions_sky_client && has_linkage_or_mixin_error && sky_client_enabled {
+        return CrashReport {
+            instance_id: instance_id.to_string(),
+            instance_name: instance_name.to_string(),
+            mc_version: mc_version.to_string(),
+            exit_code,
+            category: "sky-client-incompatible".to_string(),
+            title: format!("Sky Client isn't compatible with Minecraft {mc_version} yet"),
+            summary: format!(
+                "Sky Client hit a mixin or class error while starting Minecraft {mc_version}. Sky Launcher can disable Sky Client in this profile and relaunch cleanly."
+            ),
+            fix_label: Some("Disable Sky Client & Relaunch".to_string()),
+            can_auto_fix: true,
+            required_java: None,
+            target_mod_slug: Some("sky-client".to_string()),
+            ram_mb_target: None,
+            snippet,
+            log_path,
+        };
+    }
+
+    // 8. Graphics / window initialization failure (common with SDL / LWJGL 3.4+ / Mesa / AppImage)
+    if lower.contains("window size: <not initialized>")
+        || lower.contains("graphics device: <none>")
+        || lower.contains("no renderer available")
+        || lower.contains("could not initialize sdl")
+        || lower.contains("sdl error")
+        || lower.contains("glfw error")
+        || lower.contains("pixel format not accelerated")
+        || lower.contains("failed to create window")
+        || lower.contains("glx error")
+        || lower.contains("glxcreatecontext")
+        || lower.contains("wgl error")
+        || lower.contains("wglcreatecontext")
+    {
+        return CrashReport {
+            instance_id: instance_id.to_string(),
+            instance_name: instance_name.to_string(),
+            mc_version: mc_version.to_string(),
+            exit_code,
+            category: "graphics-init".to_string(),
+            title: "Graphics / window failed to initialize".to_string(),
+            summary: format!(
+                "Minecraft {mc_version} closed before creating a graphics renderer (SDL/LWJGL/OpenGL). Check the error lines at the top of the log below—if you're on Linux, make sure your GPU/Mesa drivers are up to date and launch with isolated system libraries."
+            ),
+            fix_label: None,
+            can_auto_fix: false,
+            required_java: None,
+            target_mod_slug: None,
+            ram_mb_target: None,
+            snippet,
+            log_path,
+        };
+    }
+
+    // 9. Unknown crash fallback
     CrashReport {
         instance_id: instance_id.to_string(),
         instance_name: instance_name.to_string(),
@@ -587,6 +700,48 @@ pub async fn apply_crash_fix(
             clear_version_natives(&report.mc_version)?;
             Ok(format!(
                 "Cleared native library cache for Minecraft {}. Clean natives will be extracted on relaunch.",
+                report.mc_version
+            ))
+        }
+        "sky-client-incompatible" => {
+            {
+                let mut cfg = config_mutex.lock().await;
+                if let Some(inst) = cfg
+                    .instances
+                    .iter_mut()
+                    .find(|i| i.id == report.instance_id)
+                {
+                    inst.include_sky_client = false;
+                    inst.enabled_mods
+                        .retain(|m| !m.eq_ignore_ascii_case("sky-client"));
+                }
+                save_config(&cfg)?;
+            }
+            let _ = toggle_content_file(&report.instance_id, "sky-client", false);
+            if let Ok(inst_dir) = instance_dir(&report.instance_id) {
+                let mods_dir = inst_dir.join("mods");
+                if let Ok(entries) = fs::read_dir(&mods_dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        let name = path
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("")
+                            .to_ascii_lowercase();
+                        if name.starts_with("sky-client") && name.ends_with(".jar") {
+                            let disabled = path.with_file_name(format!(
+                                "{}.disabled",
+                                path.file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or("sky-client.jar")
+                            ));
+                            let _ = fs::rename(&path, &disabled);
+                        }
+                    }
+                }
+            }
+            Ok(format!(
+                "Disabled Sky Client for Minecraft {} so this profile can launch cleanly.",
                 report.mc_version
             ))
         }
