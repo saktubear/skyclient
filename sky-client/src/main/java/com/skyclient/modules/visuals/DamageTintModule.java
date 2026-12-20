@@ -12,6 +12,7 @@ import net.minecraft.client.gui.DrawContext;
 public class DamageTintModule extends Module {
     public final ColorSetting tintColor = addSetting(new ColorSetting("color", "Tint Color", "Color of the hurt screen-edge vignette", 0xFFF43F5E));
     public final NumberSetting intensity = addSetting(new NumberSetting("intensity", "Intensity", "Maximum edge tint opacity on hit", 0.35, 0.05, 0.85, 0.05, false, ""));
+    public final NumberSetting edgeWidth = addSetting(new NumberSetting("edgeWidth", "Vignette Depth", "Thickness of the screen-edge hurt gradient", 1.0, 0.5, 2.5, 0.25, false, "x"));
     public final BooleanSetting reduceHurtTilt = addSetting(new BooleanSetting("reduceTilt", "Reduce Hurt Shake", "Softens camera shake when taking damage", false));
 
     public DamageTintModule() {
@@ -26,7 +27,7 @@ public class DamageTintModule extends Module {
 
         int w = ctx.getScaledWindowWidth();
         int h = ctx.getScaledWindowHeight();
-        int edge = Math.max(18, Math.min(w, h) / 10);
+        int edge = Math.max(16, Math.round(Math.min(w, h) / 10f * edgeWidth.getFloatValue()));
         int solid = RenderUtils.withAlpha(tintColor.getValue(), alpha);
         int clear = RenderUtils.withAlpha(tintColor.getValue(), 0f);
 

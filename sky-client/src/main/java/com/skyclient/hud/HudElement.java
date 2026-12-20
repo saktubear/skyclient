@@ -42,8 +42,12 @@ public abstract class HudElement {
     private boolean useThemeBackground = false;
     private float backgroundOpacity = 0.55f;
     private boolean showBorder = false;
-    private int borderColor = 0xFFFACC15;
+    private int borderColor = 0xFF5B8DEF;
+    private float borderOpacity = 0.85f;
     private int cornerRadius = 4;
+    private int paddingX = 5;
+    private int paddingY = 3;
+    private boolean textShadow = true;
     private int textColor = 0xFFFFFFFF;
     private boolean useThemeColor = false;
     private boolean visible;
@@ -238,6 +242,111 @@ public abstract class HudElement {
         ConfigManager.getInstance().markDirty();
     }
 
+    public float getBorderOpacity() {
+        return borderOpacity;
+    }
+
+    public void setBorderOpacity(float borderOpacity) {
+        this.borderOpacity = Math.max(0.1f, Math.min(1.0f, borderOpacity));
+        ConfigManager.getInstance().markDirty();
+    }
+
+    public int getPaddingX() {
+        return paddingX;
+    }
+
+    public void setPaddingX(int paddingX) {
+        this.paddingX = Math.max(2, Math.min(14, paddingX));
+        this.dirty = true;
+        ConfigManager.getInstance().markDirty();
+    }
+
+    public int getPaddingY() {
+        return paddingY;
+    }
+
+    public void setPaddingY(int paddingY) {
+        this.paddingY = Math.max(1, Math.min(10, paddingY));
+        this.dirty = true;
+        ConfigManager.getInstance().markDirty();
+    }
+
+    public boolean isTextShadow() {
+        return textShadow;
+    }
+
+    public void setTextShadow(boolean textShadow) {
+        this.textShadow = textShadow;
+        ConfigManager.getInstance().markDirty();
+    }
+
+    public void applyQuickStyle(String preset) {
+        if (preset == null) return;
+        switch (preset) {
+            case "GLASS" -> {
+                showBackground = true;
+                backgroundColor = 0xFF14161B;
+                useThemeBackground = false;
+                backgroundOpacity = 0.56f;
+                showBorder = true;
+                borderColor = 0xFFFFFFFF;
+                borderOpacity = 0.22f;
+                cornerRadius = 5;
+            }
+            case "SOLID" -> {
+                showBackground = true;
+                backgroundColor = 0xFF0B0D11;
+                useThemeBackground = false;
+                backgroundOpacity = 0.90f;
+                showBorder = true;
+                borderColor = 0xFF5B8DEF;
+                borderOpacity = 0.70f;
+                cornerRadius = 4;
+            }
+            case "MINIMAL" -> {
+                showBackground = false;
+                backgroundOpacity = 0.0f;
+                showBorder = false;
+                cornerRadius = 0;
+                textShadow = true;
+            }
+            case "OUTLINE" -> {
+                showBackground = true;
+                backgroundColor = 0xFF111318;
+                useThemeBackground = false;
+                backgroundOpacity = 0.30f;
+                showBorder = true;
+                borderColor = 0xFF00B86B;
+                borderOpacity = 0.90f;
+                cornerRadius = 6;
+            }
+        }
+        this.dirty = true;
+        ConfigManager.getInstance().markDirty();
+    }
+
+    public void copyStyleFrom(HudElement other) {
+        if (other == null || other == this) return;
+        this.opacity = other.opacity;
+        this.showBackground = other.showBackground;
+        this.backgroundColor = other.backgroundColor;
+        this.useThemeBackground = other.useThemeBackground;
+        this.backgroundOpacity = other.backgroundOpacity;
+        this.showBorder = other.showBorder;
+        this.borderColor = other.borderColor;
+        this.borderOpacity = other.borderOpacity;
+        this.cornerRadius = other.cornerRadius;
+        this.paddingX = other.paddingX;
+        this.paddingY = other.paddingY;
+        this.textColor = other.textColor;
+        this.useThemeColor = other.useThemeColor;
+        this.textShadow = other.textShadow;
+        this.alignment = other.alignment;
+        this.fontStyle = other.fontStyle;
+        this.dirty = true;
+        ConfigManager.getInstance().markDirty();
+    }
+
     public int getCornerRadius() {
         return cornerRadius;
     }
@@ -305,8 +414,12 @@ public abstract class HudElement {
         this.useThemeBackground = false;
         this.backgroundOpacity = defaultBgOpacity;
         this.showBorder = false;
-        this.borderColor = 0xFFFACC15;
+        this.borderColor = 0xFF5B8DEF;
+        this.borderOpacity = 0.85f;
         this.cornerRadius = defaultCornerRadius;
+        this.paddingX = 5;
+        this.paddingY = 3;
+        this.textShadow = true;
         this.textColor = 0xFFFFFFFF;
         this.useThemeColor = false;
         this.visible = defaultVisible;
@@ -385,7 +498,7 @@ public abstract class HudElement {
 
     protected int resolveAccentColor() {
         ClientThemeModule theme = getThemeModule();
-        int base = theme != null ? theme.getAccentColor() : 0xFFFACC15;
+        int base = theme != null ? theme.getAccentColor() : 0xFF5B8DEF;
         return RenderUtils.withAlpha(base, opacity);
     }
 
@@ -394,7 +507,7 @@ public abstract class HudElement {
         int baseBg;
         if (useThemeBackground) {
             ClientThemeModule theme = getThemeModule();
-            baseBg = theme != null ? theme.getActiveTheme().getHudBackground() : 0xAA000000;
+            baseBg = theme != null ? theme.getActiveTheme().getHudBackground() : 0xB8111317;
         } else {
             baseBg = backgroundColor;
         }
@@ -408,7 +521,8 @@ public abstract class HudElement {
             RenderUtils.drawRoundedRect(ctx, 0, 0, cachedWidth, cachedHeight, cornerRadius, bg);
         }
         if (showBorder) {
-            RenderUtils.drawRoundedOutline(ctx, 0, 0, cachedWidth, cachedHeight, cornerRadius, RenderUtils.withAlpha(borderColor, opacity));
+            RenderUtils.drawRoundedOutline(ctx, 0, 0, cachedWidth, cachedHeight, cornerRadius,
+                    RenderUtils.withAlpha(borderColor, opacity * borderOpacity));
         }
     }
 
@@ -417,7 +531,7 @@ public abstract class HudElement {
         if (perf != null && perf.isEnabled() && perf.shouldDisableTextShadows()) {
             return false;
         }
-        return fontStyle != HudFontStyle.CLEAN;
+        return textShadow && fontStyle != HudFontStyle.CLEAN;
     }
 
     /**
@@ -431,9 +545,7 @@ public abstract class HudElement {
     protected void drawCached(DrawContext ctx, MinecraftClient mc, boolean editorPreview) {
         TextRenderer tr = mc.textRenderer;
         drawElementFrame(ctx);
-        int padX = 5;
-        int padY = 3;
-        drawScaledText(ctx, tr, cachedText, padX, padY, cachedWidth - padX * 2, resolveTextColor());
+        drawScaledText(ctx, tr, cachedText, paddingX, paddingY, cachedWidth - paddingX * 2, resolveTextColor());
     }
 
     protected void drawScaledText(DrawContext ctx, TextRenderer tr, String text, int boxX, int boxY, int boxW, int color) {
@@ -479,7 +591,11 @@ public abstract class HudElement {
         obj.addProperty("backgroundOpacity", backgroundOpacity);
         obj.addProperty("showBorder", showBorder);
         obj.addProperty("borderColor", String.format("#%08X", borderColor));
+        obj.addProperty("borderOpacity", borderOpacity);
         obj.addProperty("cornerRadius", cornerRadius);
+        obj.addProperty("paddingX", paddingX);
+        obj.addProperty("paddingY", paddingY);
+        obj.addProperty("textShadow", textShadow);
         obj.addProperty("textColor", String.format("#%08X", textColor));
         obj.addProperty("useThemeColor", useThemeColor);
         obj.addProperty("visible", visible);
@@ -511,7 +627,11 @@ public abstract class HudElement {
                 borderColor = (int) Long.parseLong(s, 16);
             } catch (Exception ignored) {}
         }
+        if (obj.has("borderOpacity")) borderOpacity = Math.max(0.1f, Math.min(1.0f, obj.get("borderOpacity").getAsFloat()));
         if (obj.has("cornerRadius")) cornerRadius = Math.max(0, Math.min(8, obj.get("cornerRadius").getAsInt()));
+        if (obj.has("paddingX")) paddingX = Math.max(2, Math.min(14, obj.get("paddingX").getAsInt()));
+        if (obj.has("paddingY")) paddingY = Math.max(1, Math.min(10, obj.get("paddingY").getAsInt()));
+        if (obj.has("textShadow")) textShadow = obj.get("textShadow").getAsBoolean();
         if (obj.has("textColor")) {
             try {
                 String s = obj.get("textColor").getAsString().replace("#", "");

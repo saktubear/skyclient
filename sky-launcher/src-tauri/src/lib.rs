@@ -21,7 +21,9 @@ use crate::mods::{
     search_modrinth, sync_instance_mods, toggle_content_file, LauncherContentItem,
     ModConflictWarning, ModrinthSearchPage,
 };
-use crate::profiles::{export_mrpack_profile, import_mrpack_profile, ExportedProfileArchive};
+use crate::profiles::{
+    export_mrpack_profile, import_mrpack_profile, import_prism_profile, ExportedProfileArchive,
+};
 use crate::screenshots::{
     delete_instance_screenshot, list_instance_screenshots, open_screenshots_folder, ScreenshotItem,
 };
@@ -711,6 +713,32 @@ async fn import_profile_mrpack(
 }
 
 #[tauri::command]
+async fn import_profile_prism(
+    state: State<'_, AppState>,
+    name: Option<String>,
+    zip_base64: String,
+) -> Result<LauncherSnapshot, String> {
+    let bytes = utils::base64_decode(&zip_base64)?;
+    let inst = tokio::task::spawn_blocking(move || import_prism_profile(name, bytes))
+        .await
+        .map_err(|e| format!("Failed joining Prism import task: {e}"))??;
+    let mut cfg = state.config.lock().await;
+    let inst_id = inst.id.clone();
+    let inst_name = inst.name.clone();
+    let inst_ver = inst.mc_version.clone();
+    cfg.instances.push(inst);
+    cfg.active_instance_id = inst_id;
+    save_config(&cfg)?;
+    state.discord_rpc.update_launcher_presence(
+        cfg.settings.discord_rpc_enabled,
+        cfg.settings.discord_app_id.clone(),
+        inst_name,
+        inst_ver,
+    );
+    build_snapshot(&cfg)
+}
+
+#[tauri::command]
 async fn export_profile_mrpack(
     state: State<'_, AppState>,
     instance_id: String,
@@ -1059,6 +1087,7 @@ pub fn run() {
             search_modrinth_content,
             install_modrinth_content,
             import_profile_mrpack,
+            import_profile_prism,
             export_profile_mrpack,
             check_profile_conflicts,
             get_instance_screenshots,

@@ -10,6 +10,7 @@ import org.lwjgl.glfw.GLFW;
 public class ToggleSneakModule extends Module {
     public final KeybindSetting sneakKey = addSetting(new KeybindSetting("sneakKey", "Sneak Toggle Key", "Optional dedicated key to toggle crouch active state", GLFW.GLFW_KEY_UNKNOWN));
     public final BooleanSetting disableInGui = addSetting(new BooleanSetting("disableInGui", "Pause in Menus", "Temporarily pause sneak while inventory/menus are open", true));
+    public final BooleanSetting disableWhileFlying = addSetting(new BooleanSetting("disableFlying", "Pause While Flying", "Do not lock sneak while creative/elytra flying", true));
 
     private boolean sneakToggled = false;
     private boolean wasSneakKeyDown = false;
@@ -47,6 +48,9 @@ public class ToggleSneakModule extends Module {
         wasSneakKeyDown = keyDown;
 
         if (disableInGui.getValue() && mc.currentScreen != null) {
+            return;
+        }
+        if (disableWhileFlying.getValue() && (mc.player.getAbilities().flying || mc.player.isGliding())) {
             return;
         }
         if (sneakToggled) {

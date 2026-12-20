@@ -169,7 +169,7 @@ function ProjectIcon({
     return (
       <div
         style={{ width: size, height: size }}
-        className="rounded-lg bg-[#14141A] border border-white/[0.12] flex items-center justify-center text-[#00AF5C] shrink-0"
+        className="rounded-lg bg-[#141414] border border-white/[0.14] flex items-center justify-center text-[#FFD400] shrink-0"
       >
         {contentType === 'resourcepack' ? (
           <ImageIcon className="w-4 h-4" />
@@ -190,7 +190,7 @@ function ProjectIcon({
       height={size}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="rounded-lg object-cover bg-[#14141A] border border-white/[0.12] shrink-0"
+      className="rounded-lg object-cover bg-[#181818] border border-white/[0.12] shrink-0"
     />
   );
 }
@@ -295,8 +295,10 @@ export default function App() {
   const [includeSkyClient, setIncludeSkyClient] = useState(true);
   const [versionFilter, setVersionFilter] = useState('');
   const [importingPack, setImportingPack] = useState(false);
+  const [importingPrism, setImportingPrism] = useState(false);
   const [exportingPack, setExportingPack] = useState(false);
   const mrpackInputRef = useRef<HTMLInputElement | null>(null);
+  const prismInputRef = useRef<HTMLInputElement | null>(null);
 
   // Account, Skin & Cape modal
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -906,6 +908,38 @@ export default function App() {
     }
   };
 
+  const handleImportPrismFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingPrism(true);
+    setErrorMsg(null);
+    try {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result ?? '');
+          const comma = result.indexOf(',');
+          resolve(comma >= 0 ? result.slice(comma + 1) : result);
+        };
+        reader.onerror = () => reject(new Error('Failed reading .zip file.'));
+        reader.readAsDataURL(file);
+      });
+      const baseName = file.name.replace(/\.zip$/i, '');
+      const updated = await invokeCommand<LauncherSnapshot>('import_profile_prism', {
+        name: baseName,
+        zipBase64: b64,
+      });
+      setSnapshot(updated);
+      setSelectedInstanceId(updated.activeInstanceId);
+      setSection('instance-detail');
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setImportingPrism(false);
+    }
+  };
+
   const handleExportMrpack = async (instanceId: string) => {
     setExportingPack(true);
     setErrorMsg(null);
@@ -1035,7 +1069,7 @@ export default function App() {
   if (!snapshot || !draftSettings || !activeInstance || !viewedInstance) {
     return (
       <div className="h-full w-full sky-textured-canvas flex items-center justify-center text-zinc-400 text-sm">
-        <Loader2 className="w-5 h-5 animate-spin text-[#00AF5C]" />
+        <Loader2 className="w-5 h-5 animate-spin text-white" />
       </div>
     );
   }
@@ -1092,8 +1126,8 @@ export default function App() {
                   onClick={() => setSection(item.id)}
                   className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
                     active
-                      ? 'bg-[#FACC15] text-black border border-[#EAB308]'
-                      : 'text-zinc-400 hover:text-white hover:bg-[#14141A] border border-transparent'
+                      ? 'bg-white text-black border border-white'
+                      : 'text-zinc-400 hover:text-white hover:bg-[#181818] border border-transparent'
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px]" />
@@ -1141,15 +1175,15 @@ export default function App() {
             onClick={() => setSection('settings')}
             className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
               section === 'settings'
-                ? 'bg-[#FACC15] text-black border border-[#EAB308]'
-                : 'text-zinc-400 hover:text-white hover:bg-[#14141A] border border-transparent'
+                ? 'bg-white text-black border border-white'
+                : 'text-zinc-400 hover:text-white hover:bg-[#181818] border border-transparent'
             }`}
           >
             <SettingsIcon className="w-[18px] h-[18px]" />
             {updateStatus?.updateAvailable && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#00AF5C] border border-[#09090C]"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D71921] border border-[#0A0A0A]"
               />
             )}
             <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
@@ -1172,9 +1206,12 @@ export default function App() {
         >
           <div data-tauri-drag-region className="flex items-center gap-2.5 min-w-0">
             <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
-            <span className="text-sm font-bold text-white whitespace-nowrap">Sky Launcher</span>
-            <span className="text-zinc-600 text-xs">/</span>
-            <span className="text-xs font-medium text-zinc-300 truncate">{sectionLabel}</span>
+            <span className="font-display text-sm font-extrabold tracking-tight text-white whitespace-nowrap inline-flex items-center gap-1.5">
+              <span>Sky Launcher</span>
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#D71921] shrink-0" />
+            </span>
+            <span className="text-zinc-600 font-mono text-xs">/</span>
+            <span className="font-mono text-[11px] font-semibold text-zinc-300 truncate">( {sectionLabel} )</span>
             <span className="text-zinc-600 text-xs hidden sm:inline">·</span>
             <button
               type="button"
@@ -1182,7 +1219,7 @@ export default function App() {
               className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer truncate"
             >
               <span className="truncate">{activeInstance.name}</span>
-              <span className="text-[11px] text-[#00AF5C] tabular-nums">
+              <span className="font-mono text-[11px] font-semibold text-[#FFD400] tabular-nums">
                 {activeInstance.mcVersion}
               </span>
             </button>
@@ -1229,7 +1266,7 @@ export default function App() {
                   type="button"
                   aria-label="Close window"
                   onClick={closeWindow}
-                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-[#DC2626] border border-white/[0.12] hover:border-[#EF4444] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-[#D71921] border border-white/[0.12] hover:border-[#EF4444] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1242,13 +1279,13 @@ export default function App() {
           (updateStatus.updateAvailable ||
             updateStatus.stage === 'downloading' ||
             updateStatus.stage === 'installing') && (
-            <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2.5 rounded-xl sky-glass-panel border border-[#00AF5C]/40 text-xs text-zinc-100 space-y-2 shrink-0">
+            <div className="mx-4 sm:mx-6 mt-3 px-3.5 py-2.5 rounded-xl sky-glass-panel border border-[#D71921]/55 text-xs text-white space-y-2 shrink-0">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   {installingUpdate ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AF5C] shrink-0" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EF4444] shrink-0" />
                   ) : (
-                    <Download className="w-3.5 h-3.5 text-[#00AF5C] shrink-0" />
+                    <Download className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
                   )}
                   <span className="truncate">
                     {updateStatus.message ||
@@ -1259,7 +1296,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleInstallLauncherUpdate}
-                    className="sky-btn h-7 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-[11px] font-bold text-[#041C0F] cursor-pointer shrink-0"
+                    className="sky-btn h-7 px-3 rounded-lg bg-white hover:bg-neutral-200 text-[11px] font-bold text-black cursor-pointer shrink-0"
                   >
                     {updateStatus.stage === 'error' ? 'Retry Update' : 'Update & Restart'}
                   </button>
@@ -1268,7 +1305,7 @@ export default function App() {
               {(updateStatus.stage === 'downloading' || updateStatus.stage === 'installing') && (
                 <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                   <div
-                    className="h-full bg-[#00AF5C] transition-[width] duration-150"
+                    className="h-full bg-[#D71921] transition-[width] duration-150"
                     style={{
                       width: `${
                         updateStatus.stage === 'installing'
@@ -1302,7 +1339,7 @@ export default function App() {
             <div key="view-home" className="flex-1 overflow-y-auto p-4 sm:p-6 sky-view-enter">
               <div className="max-w-5xl mx-auto space-y-5">
                 {/* 1. Full-Width Active Profile Hero Banner */}
-                <section className="group relative rounded-2xl border border-white/[0.11] overflow-hidden bg-[#09090C] min-h-[188px] sm:min-h-[208px] flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-7">
+                <section className="group relative rounded-2xl border border-white/[0.11] overflow-hidden bg-[#0A0A0A] min-h-[188px] sm:min-h-[208px] flex flex-col sm:flex-row sm:items-center justify-between gap-5 px-5 py-6 sm:px-7">
                   <img
                     src="/hero-banner.jpg"
                     alt={activeInstance.name}
@@ -1312,12 +1349,24 @@ export default function App() {
 
                   {/* Left: Profile Metadata */}
                   <div className="relative z-10 min-w-0 max-w-md space-y-1.5">
-                    <div className="text-xs font-medium text-zinc-300 tabular-nums">
-                      Active Profile · Fabric {activeInstance.mcVersion}
+                    <div className="font-mono text-[11px] font-semibold text-[#FFD400] tabular-nums flex items-center gap-2">
+                      <span>( Active Profile )</span>
+                      <span className="text-zinc-400">Fabric {activeInstance.mcVersion}</span>
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white truncate">
+                    <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] leading-[1.06] text-white truncate">
                       {activeInstance.name}
+                      <span className="text-[#EF4444]">.</span>
                     </h1>
+                    <p className="text-xs text-zinc-300/90 font-medium">
+                      <span className="font-script text-[1.28em] font-bold text-[#FFD400] mr-1">Simple</span>
+                      launch, clean frames<span className="text-[#EF4444]">.</span>
+                    </p>
+                    <div className="hidden sm:flex items-center gap-1.5 pt-1 pointer-events-none">
+                      <span className="font-script text-base font-bold text-[#FFD400] -rotate-2">
+                        ready to play
+                      </span>
+                      <RedDashedArrow className="w-16 h-6 rotate-180 text-[#E11D48]" />
+                    </div>
                   </div>
 
                   {/* Right Group: Posed Player Skin + Nametag & Launch Actions */}
@@ -1326,7 +1375,7 @@ export default function App() {
                       type="button"
                       title="Open Skin & Cape changer"
                       onClick={() => setSection('skins')}
-                      className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/85 hover:bg-black/90 border border-white/[0.12] hover:border-[#FACC15]/50 transition-colors cursor-pointer"
+                      className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/85 hover:bg-black/90 border border-white/[0.12] hover:border-[#FFD400]/60 transition-colors cursor-pointer"
                     >
                       <PlayerSkinModel username={activeAccount?.username || 'Steve'} />
                     </button>
@@ -1341,10 +1390,10 @@ export default function App() {
                       </button>
 
                       {isActiveLaunching && progress ? (
-                        <div className="min-w-[210px] rounded-xl bg-[#09090C]/90 border border-white/[0.12] px-3.5 py-2">
+                        <div className="min-w-[210px] rounded-xl bg-[#0A0A0A]/90 border border-white/[0.12] px-3.5 py-2">
                           <div className="flex items-center justify-between text-[11px] mb-1.5 gap-3">
                             <span className="text-zinc-200 truncate">{progress.message}</span>
-                            <span className="font-semibold text-[#00AF5C] tabular-nums">
+                            <span className="font-semibold text-[#FFD400] tabular-nums">
                               {progress.percent}%
                             </span>
                           </div>
@@ -1359,7 +1408,7 @@ export default function App() {
                         <button
                           type="button"
                           disabled
-                          className="h-10 px-5 rounded-xl bg-[#09170F]/90 border border-[#00AF5C]/45 text-xs font-bold text-[#00AF5C] flex items-center gap-2 cursor-default whitespace-nowrap"
+                          className="h-10 px-5 rounded-xl bg-[#160506]/90 border border-[#D71921]/60 text-xs font-bold text-[#EF4444] flex items-center gap-2 cursor-default whitespace-nowrap"
                         >
                           <Check className="w-4 h-4" />
                           <span>Running</span>
@@ -1369,7 +1418,7 @@ export default function App() {
                           type="button"
                           disabled={launchingInstanceId !== null}
                           onClick={() => handleLaunch(activeInstance.id)}
-                          className="sky-btn sky-btn-launch h-10 px-5 rounded-xl bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-55 text-[#041C0F] text-xs font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                          className="sky-btn sky-btn-launch h-10 px-5 rounded-xl bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-55 text-[#041C0F] font-display text-xs font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap"
                         >
                           <Play className="w-4 h-4 fill-current" />
                           <span>Launch</span>
@@ -1381,12 +1430,20 @@ export default function App() {
 
                 {/* 2. Jump back in */}
                 <section className="sky-glass-panel rounded-2xl border border-white/[0.12] p-4 sm:p-5 space-y-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-bold text-white">Jump back in</h2>
+                  <div className="flex items-end justify-between gap-3 pb-3 border-b border-dashed border-white/15">
+                    <div className="space-y-0.5">
+                      <p className="font-mono text-[10px] font-bold text-[#EF4444]">( 01 )</p>
+                      <h2 className="font-display text-lg font-extrabold tracking-[-0.02em] leading-none text-white">
+                        <span className="font-script text-[1.22em] font-bold text-[#FFD400] mr-1.5">
+                          Jump
+                        </span>
+                        back in<span className="text-[#EF4444]">.</span>
+                      </h2>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setSection('instances')}
-                      className="text-xs font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                      className="font-mono text-[11px] font-semibold text-zinc-400 hover:text-[#FFD400] flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <span>All Instances</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -1417,7 +1474,7 @@ export default function App() {
                             <img
                               src={inst.icon}
                               alt={inst.name}
-                              className="w-10 h-10 rounded-lg object-cover bg-[#09090C] border border-white/[0.12] shrink-0"
+                              className="w-10 h-10 rounded-lg object-cover bg-[#0A0A0A] border border-white/[0.12] shrink-0"
                             />
                             <div className="min-w-0">
                               <div className="text-sm font-semibold text-white truncate">
@@ -1444,7 +1501,7 @@ export default function App() {
                                 type="button"
                                 disabled
                                 title={`${inst.name} is running`}
-                                className="h-8 px-2.5 rounded-lg bg-[#09170F] border border-[#00AF5C]/40 text-[#00AF5C] text-[11px] font-semibold flex items-center gap-1 cursor-default"
+                                className="h-8 px-2.5 rounded-lg bg-[#160506] border border-[#D71921]/55 text-[#EF4444] text-[11px] font-semibold flex items-center gap-1 cursor-default"
                               >
                                 <Check className="w-3 h-3" />
                                 <span>Running</span>
@@ -1455,7 +1512,7 @@ export default function App() {
                                 disabled={launchingInstanceId !== null}
                                 title={`Play ${inst.name}`}
                                 onClick={() => handleLaunch(inst.id)}
-                                className="sky-btn w-8 h-8 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-55 text-[#041C0F] flex items-center justify-center cursor-pointer"
+                                className="sky-btn sky-btn-launch w-8 h-8 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-55 text-[#041C0F] flex items-center justify-center cursor-pointer"
                               >
                                 {isInstLaunching ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1482,9 +1539,17 @@ export default function App() {
 
                 {/* 3. Sky Client Showcase (3 In-Game Screenshots) */}
                 <section className="sky-glass-panel rounded-2xl border border-white/[0.12] p-4 sm:p-5 space-y-3.5">
-                  <div>
-                    <h2 className="text-sm font-bold text-white">Sky Client Showcase</h2>
-                    <p className="text-xs text-zinc-400">
+                  <div className="flex items-end justify-between gap-3 pb-3 border-b border-dashed border-white/15">
+                    <div className="space-y-0.5">
+                      <p className="font-mono text-[10px] font-bold text-[#EF4444]">( 02 )</p>
+                      <h2 className="font-display text-lg font-extrabold tracking-[-0.02em] leading-none text-white">
+                        <span className="font-script text-[1.22em] font-bold text-[#FFD400] mr-1.5">
+                          Visual
+                        </span>
+                        Showcase<span className="text-[#EF4444]">.</span>
+                      </h2>
+                    </div>
+                    <p className="font-mono text-[11px] text-zinc-400 hidden sm:block">
                       In-game screenshots from Sky Client
                     </p>
                   </div>
@@ -1497,7 +1562,7 @@ export default function App() {
                         onClick={() => setLightboxItem(item)}
                         className="sky-glass-card group rounded-xl border border-white/[0.12] hover:border-white/[0.18] overflow-hidden text-left flex flex-col cursor-pointer"
                       >
-                        <div className="relative aspect-[16/9] w-full bg-[#09090C] overflow-hidden">
+                        <div className="relative aspect-[16/9] w-full bg-[#0A0A0A] overflow-hidden">
                           <img
                             src={item.image}
                             alt={item.title}
@@ -1511,7 +1576,7 @@ export default function App() {
                         </div>
 
                         <div className="p-3 space-y-1 flex-1">
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#FACC15]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#FFD400]">
                             {item.kicker}
                           </div>
                           <div className="text-xs font-bold text-white truncate">{item.title}</div>
@@ -1531,15 +1596,50 @@ export default function App() {
           {section === 'instances' && (
             <div key="view-instances" className="flex-1 overflow-y-auto p-4 sm:p-5 sky-view-enter">
               <div className="max-w-5xl mx-auto space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.12]">
-                  <div>
-                    <h2 className="text-base font-bold text-white">Profiles</h2>
-                    <p className="text-xs text-zinc-400 mt-0.5">
+                <div className="flex flex-wrap items-end justify-between gap-3 pb-3.5 border-b border-dashed border-white/15">
+                  <div className="space-y-0.5">
+                    <p className="font-mono text-[10px] font-bold text-[#EF4444]">( Profiles )</p>
+                    <h2 className="font-display text-xl font-extrabold tracking-[-0.02em] leading-none text-white">
+                      <span className="font-script text-[1.2em] font-bold text-[#FFD400] mr-1.5">
+                        Your
+                      </span>
+                      Instances<span className="text-[#EF4444]">.</span>
+                    </h2>
+                    <p className="text-xs text-zinc-400 pt-1">
                       Click any profile to manage Mods, Resource Packs, and Shaders
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <div className="hidden xl:flex items-center gap-1 mr-1 pointer-events-none">
+                      <span className="font-script text-[15px] font-bold text-[#FFD400] leading-none -rotate-2">
+                        mods &amp; packs
+                      </span>
+                      <RedDashedArrow className="w-12 h-4 rotate-180 text-[#E11D48]" />
+                    </div>
+
+                    <input
+                      ref={prismInputRef}
+                      type="file"
+                      accept=".zip"
+                      onChange={handleImportPrismFile}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={importingPrism}
+                      onClick={() => prismInputRef.current?.click()}
+                      title="Import a Prism Launcher exported .zip instance (mods, resourcepacks, shaderpacks, configs, saves)"
+                      className="sky-btn h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] hover:border-white/25 text-xs font-medium text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      {importingPrism ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                      ) : (
+                        <Package className="w-3.5 h-3.5 text-[#EF4444]" />
+                      )}
+                      <span>{importingPrism ? 'Importing...' : 'Import Prism (.zip)'}</span>
+                    </button>
+
                     <input
                       ref={mrpackInputRef}
                       type="file"
@@ -1554,9 +1654,9 @@ export default function App() {
                       className="sky-btn h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-medium text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       {importingPack ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AF5C]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                       ) : (
-                        <Upload className="w-3.5 h-3.5 text-[#00AF5C]" />
+                        <Upload className="w-3.5 h-3.5 text-[#FFD400]" />
                       )}
                       <span>{importingPack ? 'Importing...' : 'Import .mrpack'}</span>
                     </button>
@@ -1564,7 +1664,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setCreateModalOpen(true)}
-                      className="sky-btn h-9 px-3.5 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="sky-btn h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-200 border border-white text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Create New Profile</span>
@@ -1600,7 +1700,7 @@ export default function App() {
                             <img
                               src={inst.icon}
                               alt={inst.name}
-                              className="w-11 h-11 rounded-lg object-cover bg-[#09090C] border border-white/[0.12] shrink-0"
+                              className="w-11 h-11 rounded-lg object-cover bg-[#0A0A0A] border border-white/[0.12] shrink-0"
                             />
                             <div className="min-w-0">
                               <span className="text-sm font-semibold text-white truncate block">
@@ -1639,7 +1739,7 @@ export default function App() {
                             <button
                               type="button"
                               disabled
-                              className="h-8.5 px-4 rounded-lg bg-[#09170F] border border-[#00AF5C]/40 text-[#00AF5C] text-xs font-bold flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                              className="h-8.5 px-4 rounded-lg bg-[#160506] border border-[#D71921]/55 text-[#EF4444] text-xs font-bold flex items-center gap-1.5 cursor-default whitespace-nowrap"
                             >
                               <Check className="w-3.5 h-3.5" />
                               <span>Running</span>
@@ -1649,7 +1749,7 @@ export default function App() {
                               type="button"
                               disabled={launchingInstanceId !== null}
                               onClick={() => handleLaunch(inst.id)}
-                              className="sky-btn sky-btn-launch h-8.5 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-60 text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              className="sky-btn sky-btn-launch h-8.5 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-60 font-display text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               {isInstLaunching ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1684,7 +1784,7 @@ export default function App() {
                     <img
                       src={viewedInstance.icon}
                       alt={viewedInstance.name}
-                      className="w-11 h-11 rounded-lg object-cover bg-[#09090C] border border-white/[0.1] shrink-0"
+                      className="w-11 h-11 rounded-lg object-cover bg-[#0A0A0A] border border-white/[0.1] shrink-0"
                     />
                     <div className="min-w-0">
                       <h2 className="text-base font-bold text-white truncate">
@@ -1731,7 +1831,7 @@ export default function App() {
                       className="sky-btn h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 text-[#00AF5C] ${modSyncing ? 'animate-spin' : ''}`}
+                        className={`w-3.5 h-3.5 text-white ${modSyncing ? 'animate-spin' : ''}`}
                       />
                       <span>{modSyncing ? 'Syncing...' : 'Sync Modrinth'}</span>
                     </button>
@@ -1740,7 +1840,7 @@ export default function App() {
                       <button
                         type="button"
                         disabled
-                        className="h-9 px-4 rounded-lg bg-[#09170F] border border-[#00AF5C]/40 text-xs font-bold text-[#00AF5C] flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                        className="h-9 px-4 rounded-lg bg-[#160506] border border-[#D71921]/55 text-xs font-bold text-[#EF4444] flex items-center gap-1.5 cursor-default whitespace-nowrap"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Running</span>
@@ -1750,7 +1850,7 @@ export default function App() {
                         type="button"
                         disabled={launchingInstanceId !== null}
                         onClick={() => handleLaunch(viewedInstance.id)}
-                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-60 text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-60 font-display text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         {launchingInstanceId === viewedInstance.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1766,7 +1866,7 @@ export default function App() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#09090C] border border-white/[0.12]">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.12]">
                     {(
                       [
                         { id: 'mod', label: 'Mods' },
@@ -1815,7 +1915,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
-                      className="sky-btn sky-btn-launch h-8 px-3.5 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-[#041C0F] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="sky-btn sky-btn-launch h-8 px-3.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>
@@ -1877,7 +1977,7 @@ export default function App() {
                   {profileContentTab === 'screenshots' ? (
                     loadingScreenshots ? (
                       <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-10 flex items-center justify-center">
-                        <Loader2 className="w-5 h-5 animate-spin text-[#00AF5C]" />
+                        <Loader2 className="w-5 h-5 animate-spin text-white" />
                       </div>
                     ) : screenshots.length === 0 ? (
                       <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-8 text-center space-y-3">
@@ -1915,7 +2015,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => setActiveScreenshot(shot)}
-                              className="relative aspect-video bg-[#09090C] overflow-hidden cursor-pointer group"
+                              className="relative aspect-video bg-[#0A0A0A] overflow-hidden cursor-pointer group"
                             >
                               <img
                                 src={shot.dataUrl}
@@ -1952,7 +2052,7 @@ export default function App() {
                     )
                   ) : filteredProfileItems.length === 0 ? (
                     <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-8 text-center space-y-3">
-                      <div className="w-10 h-10 rounded-lg bg-[#09170F] border border-[#00AF5C]/30 text-[#00AF5C] flex items-center justify-center mx-auto">
+                      <div className="w-10 h-10 rounded-lg bg-[#111111] border border-white/[0.16] text-white flex items-center justify-center mx-auto">
                         <ModrinthLogo className="w-5 h-5" />
                       </div>
                       <div>
@@ -1972,7 +2072,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openDiscoverForProfile(profileContentTab, viewedInstance.id)}
-                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] inline-flex items-center gap-1.5 cursor-pointer"
+                        className="sky-btn sky-btn-launch h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 text-xs font-bold text-black inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Compass className="w-3.5 h-3.5" />
                         <span>Browse Modrinth</span>
@@ -2001,7 +2101,7 @@ export default function App() {
                               {item.installedVersion && (
                                 <>
                                   <span className="text-zinc-600 hidden sm:inline">·</span>
-                                  <span className="text-[11px] text-[#00AF5C] tabular-nums hidden sm:inline">
+                                  <span className="text-[11px] text-neutral-400 tabular-nums hidden sm:inline">
                                     {item.installedVersion}
                                   </span>
                                 </>
@@ -2025,7 +2125,7 @@ export default function App() {
                           </a>
 
                           {item.pinned ? (
-                            <span className="text-[11px] font-medium text-[#00AF5C] whitespace-nowrap">
+                            <span className="text-[11px] font-semibold text-[#FFD400] whitespace-nowrap">
                               Core
                             </span>
                           ) : (
@@ -2038,12 +2138,12 @@ export default function App() {
                                   handleToggleContent(viewedInstance.id, item.slug, !item.enabled)
                                 }
                                 className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer ${
-                                  item.enabled ? 'bg-[#00AF5C]' : 'bg-white/[0.14]'
+                                  item.enabled ? 'bg-white' : 'bg-[#222222]'
                                 }`}
                               >
                                 <span
-                                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                                    item.enabled ? 'translate-x-4' : 'translate-x-0'
+                                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
+                                    item.enabled ? 'translate-x-4 bg-black' : 'translate-x-0 bg-white'
                                   }`}
                                 />
                               </button>
@@ -2071,16 +2171,22 @@ export default function App() {
           {section === 'discover' && (
             <div className="sky-view-enter flex-1 flex flex-col min-h-0 p-4 sm:p-5">
               <div className="max-w-5xl w-full mx-auto flex-1 flex flex-col min-h-0">
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-3.5 border-b border-white/[0.12] shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-3.5 border-b border-dashed border-white/15 shrink-0">
                   <div className="flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-lg bg-[#09170F] border border-[#00AF5C]/30 flex items-center justify-center text-[#00AF5C]">
+                    <span className="w-9 h-9 rounded-lg bg-[#09170F] border border-[#00AF5C]/40 flex items-center justify-center text-[#00AF5C]">
                       <ModrinthLogo className="w-5 h-5" />
                     </span>
                     <div>
-                      <h2 className="text-base font-bold text-white flex items-center gap-2">
-                        <span>Discover Modrinth</span>
+                      <p className="font-mono text-[10px] font-bold text-[#00AF5C] leading-none mb-1">( Modrinth )</p>
+                      <h2 className="font-display text-lg font-extrabold tracking-[-0.02em] leading-none text-white flex items-center gap-2">
+                        <span>
+                          <span className="font-script text-[1.2em] font-bold text-[#FFD400] mr-1">
+                            Discover
+                          </span>
+                          Modrinth<span className="text-[#EF4444]">.</span>
+                        </span>
                         {totalHits > 0 && (
-                          <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
+                          <span className="font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
                             {searchResults.length.toLocaleString()} / {totalHits.toLocaleString()}
                           </span>
                         )}
@@ -2099,7 +2205,7 @@ export default function App() {
                       onClick={() => setFilterByInstanceVersion((v) => !v)}
                       className={`sky-btn h-8 px-3 rounded-lg border text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                         filterByInstanceVersion
-                          ? 'bg-[#09170F] border-[#00AF5C]/45 text-[#00AF5C]'
+                          ? 'bg-white border-white text-black font-semibold'
                           : 'bg-white/[0.05] border-white/[0.12] text-zinc-300'
                       }`}
                     >
@@ -2123,7 +2229,7 @@ export default function App() {
                 </div>
 
                 <div className="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[#09090C] border border-white/[0.12]">
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.12]">
                     {(
                       [
                         { id: 'mod', label: 'Mods' },
@@ -2163,7 +2269,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={searchingMods}
-                      className="sky-btn h-9 px-4 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black cursor-pointer whitespace-nowrap"
+                      className="sky-btn h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black cursor-pointer whitespace-nowrap"
                     >
                       {searchingMods ? 'Searching...' : 'Search'}
                     </button>
@@ -2174,7 +2280,7 @@ export default function App() {
                 <div ref={discoverScrollRef} className="flex-1 overflow-y-auto mt-3.5 pr-1">
                   {searchingMods && searchResults.length === 0 ? (
                     <div className="h-52 flex items-center justify-center text-xs text-zinc-400 gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#00AF5C]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
                       <span>Loading Modrinth catalog...</span>
                     </div>
                   ) : searchResults.length === 0 ? (
@@ -2226,7 +2332,7 @@ export default function App() {
                                 type="button"
                                 disabled={alreadyInstalled || installingSlug === hit.slug}
                                 onClick={() => handleInstallContent(hit)}
-                                className="sky-btn h-8 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:bg-[#111116] disabled:text-[#00AF5C] text-[#041C0F] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                                className="sky-btn h-8 px-3 rounded-lg bg-white hover:bg-neutral-200 disabled:bg-[#111111] disabled:text-[#FFD400] text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                               >
                                 {installingSlug === hit.slug ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2246,7 +2352,7 @@ export default function App() {
                       <div ref={sentinelRef} className="py-5 flex items-center justify-center">
                         {loadingMore ? (
                           <div className="flex items-center gap-2 text-xs text-zinc-400">
-                            <Loader2 className="w-4 h-4 animate-spin text-[#00AF5C]" />
+                            <Loader2 className="w-4 h-4 animate-spin text-white" />
                             <span>Loading more from Modrinth...</span>
                           </div>
                         ) : hasMoreResults ? (
@@ -2274,21 +2380,27 @@ export default function App() {
           {section === 'skins' && (
             <div key="view-skins" className="sky-view-enter flex-1 overflow-y-auto p-4 sm:p-5">
               <div className="max-w-5xl mx-auto space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.12]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-dashed border-white/15">
                   <div className="flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-lg bg-[#111116] border border-[#FACC15]/40 flex items-center justify-center text-[#FACC15]">
+                    <span className="w-9 h-9 rounded-lg bg-[#111111] border border-[#FFD400]/50 flex items-center justify-center text-[#FFD400]">
                       <Shirt className="w-4 h-4" />
                     </span>
                     <div>
-                      <h2 className="text-base font-bold text-white">Skin &amp; Cape</h2>
-                      <p className="text-xs text-zinc-400">
+                      <p className="font-mono text-[10px] font-bold text-[#EF4444] leading-none mb-1">( Appearance )</p>
+                      <h2 className="font-display text-lg font-extrabold tracking-[-0.02em] leading-none text-white">
+                        <span className="font-script text-[1.2em] font-bold text-[#FFD400] mr-1">
+                          Skin
+                        </span>
+                        &amp; Cape<span className="text-[#EF4444]">.</span>
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-1">
                         Manage your Minecraft skin texture, arm model, and owned capes
                       </p>
                     </div>
                   </div>
 
                   {activeAccount?.accountType === 'msa' ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-[#09090C] border border-[#00AF5C]/45 text-[11px] text-[#00AF5C] font-semibold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#0A0A0A] border border-white/[0.2] text-[11px] text-[#FFD400] font-semibold">
                       Microsoft Linked · {activeAccount.username}
                     </span>
                   ) : (
@@ -2299,7 +2411,7 @@ export default function App() {
                         setAuthError(null);
                         setAccountModalOpen(true);
                       }}
-                      className="sky-btn h-8.5 px-3.5 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="sky-btn h-8.5 px-3.5 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Shield className="w-3.5 h-3.5" />
                       <span>Sign in with Microsoft</span>
@@ -2314,7 +2426,7 @@ export default function App() {
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                         Current Skin
                       </span>
-                      <span className="text-[11px] font-mono text-[#FACC15]">
+                      <span className="text-[11px] font-mono text-[#FFD400]">
                         {activeAccount?.accountType === 'msa' ? skinVariant : 'preview'}
                       </span>
                     </div>
@@ -2347,8 +2459,8 @@ export default function App() {
                             Skin File &amp; Model
                           </div>
                           <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-black border border-white/[0.12]">
-                            <label className="sky-btn h-9 px-3.5 rounded-lg bg-[#14141A] hover:bg-[#1A1A22] border border-white/[0.18] text-xs font-semibold text-white flex items-center gap-2 cursor-pointer">
-                              <Upload className="w-3.5 h-3.5 text-[#FACC15]" />
+                            <label className="sky-btn h-9 px-3.5 rounded-lg bg-[#181818] hover:bg-[#202020] border border-white/[0.18] text-xs font-semibold text-white flex items-center gap-2 cursor-pointer">
+                              <Upload className="w-3.5 h-3.5 text-[#FFD400]" />
                               <span className="truncate max-w-[200px]">
                                 {skinFileName || 'Choose .png Skin'}
                               </span>
@@ -2360,7 +2472,7 @@ export default function App() {
                               />
                             </label>
 
-                            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#09090C] border border-white/[0.12]">
+                            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0A0A0A] border border-white/[0.12]">
                               {(['classic', 'slim'] as const).map((variant) => (
                                 <button
                                   key={variant}
@@ -2368,7 +2480,7 @@ export default function App() {
                                   onClick={() => setSkinVariant(variant)}
                                   className={`px-3 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
                                     skinVariant === variant
-                                      ? 'bg-[#FACC15] text-black'
+                                      ? 'bg-white text-black'
                                       : 'text-zinc-400 hover:text-white'
                                   }`}
                                 >
@@ -2383,7 +2495,7 @@ export default function App() {
                               type="button"
                               disabled={skinSaving}
                               onClick={handleUploadSkin}
-                              className="sky-btn w-full h-9 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] disabled:opacity-55 text-xs font-bold text-black cursor-pointer"
+                              className="sky-btn w-full h-9 rounded-lg bg-white hover:bg-neutral-200 border border-white disabled:opacity-55 text-xs font-bold text-black cursor-pointer"
                             >
                               {skinSaving ? 'Uploading Skin...' : 'Upload Skin to Minecraft'}
                             </button>
@@ -2400,8 +2512,8 @@ export default function App() {
                                 onClick={() => handleSetCape(null)}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                                   !profileDetails.capes.some((c) => c.state === 'ACTIVE')
-                                    ? 'bg-[#FACC15] border-[#EAB308] text-black'
-                                    : 'bg-[#111116] border-white/[0.12] text-zinc-300 hover:text-white'
+                                    ? 'bg-white border-white text-black'
+                                    : 'bg-[#111111] border-white/[0.12] text-zinc-300 hover:text-white'
                                 }`}
                               >
                                 No Cape
@@ -2414,8 +2526,8 @@ export default function App() {
                                   onClick={() => handleSetCape(cape.id)}
                                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                                     cape.state === 'ACTIVE'
-                                      ? 'bg-[#FACC15] border-[#EAB308] text-black'
-                                      : 'bg-[#111116] border-white/[0.12] text-zinc-300 hover:text-white'
+                                      ? 'bg-white border-white text-black'
+                                      : 'bg-[#111111] border-white/[0.12] text-zinc-300 hover:text-white'
                                   }`}
                                 >
                                   {cape.alias || 'Cape'}
@@ -2430,14 +2542,14 @@ export default function App() {
                         </div>
 
                         {skinNotice && (
-                          <div className="px-3 py-2 rounded-lg bg-[#09090C] border border-[#00AF5C]/45 text-xs text-[#00AF5C] font-medium">
+                          <div className="px-3 py-2 rounded-lg bg-[#0A0A0A] border border-[#FFD400]/45 text-xs text-[#FFD400] font-medium">
                             {skinNotice}
                           </div>
                         )}
                       </div>
                     ) : (
                       <div className="rounded-xl bg-black border border-white/[0.12] p-4 space-y-3">
-                        <div className="text-xs font-semibold text-[#FACC15]">
+                        <div className="text-xs font-semibold text-[#FFD400]">
                           Microsoft account required
                         </div>
                         <p className="text-xs text-zinc-400 leading-relaxed">
@@ -2450,7 +2562,7 @@ export default function App() {
                             setAuthError(null);
                             setAccountModalOpen(true);
                           }}
-                          className="sky-btn h-9 px-4 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black inline-flex items-center gap-2 cursor-pointer"
+                          className="sky-btn h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black inline-flex items-center gap-2 cursor-pointer"
                         >
                           <Shield className="w-3.5 h-3.5" />
                           <span>Connect Microsoft Account</span>
@@ -2467,20 +2579,26 @@ export default function App() {
           {section === 'settings' && (
             <div className="sky-view-enter flex-1 overflow-y-auto p-4 sm:p-5">
               <div className="max-w-3xl mx-auto space-y-4">
-                <div className="flex items-center justify-between pb-3.5 border-b border-white/[0.12]">
-                  <div>
-                    <h2 className="text-base font-bold text-white">Launcher Settings</h2>
-                    <p className="text-xs text-zinc-400 mt-0.5">
+                <div className="flex items-end justify-between pb-3.5 border-b border-dashed border-white/15">
+                  <div className="space-y-0.5">
+                    <p className="font-mono text-[10px] font-bold text-[#EF4444]">( Preferences )</p>
+                    <h2 className="font-display text-xl font-extrabold tracking-[-0.02em] leading-none text-white">
+                      <span className="font-script text-[1.2em] font-bold text-[#FFD400] mr-1.5">
+                        Launcher
+                      </span>
+                      Settings<span className="text-[#EF4444]">.</span>
+                    </h2>
+                    <p className="text-xs text-zinc-400 pt-1">
                       Java runtime, memory allocation, Discord Rich Presence, and window behavior
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => applySettings(draftSettings, true)}
-                    className="sky-btn h-8.5 px-3.5 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    className="sky-btn h-8.5 px-3.5 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {savedNotice ? (
-                      <Check className="w-3.5 h-3.5 text-[#00AF5C]" />
+                      <Check className="w-3.5 h-3.5 text-[#FFD400]" />
                     ) : (
                       <SettingsIcon className="w-3.5 h-3.5" />
                     )}
@@ -2492,7 +2610,7 @@ export default function App() {
                   <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-white">Memory Allocation (RAM)</span>
-                      <span className="font-semibold text-[#00AF5C] tabular-nums">
+                      <span className="font-semibold text-[#FFD400] tabular-nums">
                         {(draftSettings.ramMb / 1024).toFixed(1)} GB ({draftSettings.ramMb} MB)
                       </span>
                     </div>
@@ -2505,7 +2623,7 @@ export default function App() {
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, ramMb: Number(e.target.value) })
                       }
-                      className="w-full accent-[#FACC15] cursor-pointer"
+                      className="w-full accent-[#FFD400] cursor-pointer"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       {RAM_PRESETS.map((mb) => (
@@ -2515,7 +2633,7 @@ export default function App() {
                           onClick={() => setDraftSettings({ ...draftSettings, ramMb: mb })}
                           className={`sky-btn px-2.5 py-1 rounded text-[11px] font-medium tabular-nums cursor-pointer ${
                             draftSettings.ramMb === mb
-                              ? 'bg-[#FACC15] text-black font-bold'
+                              ? 'bg-white text-black font-bold'
                               : 'bg-white/[0.06] text-zinc-400 hover:text-white border border-white/[0.12]'
                           }`}
                         >
@@ -2590,7 +2708,7 @@ export default function App() {
                               }
                               className={`sky-btn h-8 px-2.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
                                 isCurrent
-                                  ? 'bg-[#FACC15] border-[#EAB308] text-black font-bold'
+                                  ? 'bg-white border-white text-black font-bold'
                                   : 'bg-white/[0.05] border-white/[0.12] text-zinc-400 hover:text-white'
                               }`}
                             >
@@ -2619,7 +2737,7 @@ export default function App() {
                             autoUpdateSkyClient: e.target.checked,
                           })
                         }
-                        className="w-4 h-4 accent-[#FACC15] cursor-pointer shrink-0"
+                        className="w-4 h-4 accent-[#FFD400] cursor-pointer shrink-0"
                       />
                     </label>
 
@@ -2639,7 +2757,7 @@ export default function App() {
                             autoUpdateLauncher: e.target.checked,
                           })
                         }
-                        className="w-4 h-4 accent-[#FACC15] cursor-pointer shrink-0"
+                        className="w-4 h-4 accent-[#FFD400] cursor-pointer shrink-0"
                       />
                     </label>
 
@@ -2656,7 +2774,7 @@ export default function App() {
                         onChange={(e) =>
                           setDraftSettings({ ...draftSettings, closeOnLaunch: e.target.checked })
                         }
-                        className="w-4 h-4 accent-[#FACC15] cursor-pointer shrink-0"
+                        className="w-4 h-4 accent-[#FFD400] cursor-pointer shrink-0"
                       />
                     </label>
 
@@ -2682,7 +2800,7 @@ export default function App() {
                               updateStatus?.stage === 'error'
                                 ? 'text-[#EF4444]'
                                 : updateStatus?.updateAvailable
-                                ? 'text-[#00AF5C]'
+                                ? 'text-[#FFD400]'
                                 : 'text-zinc-400'
                             }`}
                           >
@@ -2700,7 +2818,7 @@ export default function App() {
                               type="button"
                               disabled={installingUpdate}
                               onClick={handleInstallLauncherUpdate}
-                              className="sky-btn h-8 px-3 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] cursor-pointer disabled:opacity-60"
+                              className="sky-btn h-8 px-3 rounded-lg bg-white hover:bg-neutral-200 text-xs font-bold text-black cursor-pointer disabled:opacity-60"
                             >
                               {installingUpdate
                                 ? 'Updating...'
@@ -2716,7 +2834,7 @@ export default function App() {
                             className="sky-btn h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.12] text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                           >
                             <RefreshCw
-                              className={`w-3.5 h-3.5 text-[#00AF5C] ${checkingUpdate ? 'animate-spin' : ''}`}
+                              className={`w-3.5 h-3.5 text-white ${checkingUpdate ? 'animate-spin' : ''}`}
                             />
                             <span>{checkingUpdate ? 'Checking...' : 'Check for Updates'}</span>
                           </button>
@@ -2726,7 +2844,7 @@ export default function App() {
                         updateStatus?.stage === 'installing') && (
                         <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                           <div
-                            className="h-full bg-[#00AF5C] transition-[width] duration-150"
+                            className="h-full bg-[#D71921] transition-[width] duration-150"
                             style={{
                               width: `${
                                 updateStatus.stage === 'installing'
@@ -2763,12 +2881,12 @@ export default function App() {
                           })
                         }
                         className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                          draftSettings.discordRpcEnabled ? 'bg-[#00AF5C]' : 'bg-white/[0.14]'
+                          draftSettings.discordRpcEnabled ? 'bg-white' : 'bg-[#222222]'
                         }`}
                       >
                         <span
-                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                            draftSettings.discordRpcEnabled ? 'translate-x-4' : 'translate-x-0'
+                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
+                            draftSettings.discordRpcEnabled ? 'translate-x-4 bg-black' : 'translate-x-0 bg-white'
                           }`}
                         />
                       </button>
@@ -2812,7 +2930,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                  active ? 'text-[#FACC15]' : 'text-zinc-400 hover:text-white'
+                  active ? 'text-[#FFD400]' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -2865,7 +2983,7 @@ export default function App() {
                     className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                       includeSkyClient
                         ? 'bg-white/[0.1] border-white/[0.28] text-white'
-                        : 'bg-[#09090C] border-white/[0.12] text-zinc-400 hover:border-white/[0.18]'
+                        : 'bg-[#0A0A0A] border-white/[0.12] text-zinc-400 hover:border-white/[0.18]'
                     }`}
                   >
                     <div className="font-semibold text-xs text-white">Add Sky Client</div>
@@ -2880,7 +2998,7 @@ export default function App() {
                     className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
                       !includeSkyClient
                         ? 'bg-white/[0.1] border-white/[0.28] text-white'
-                        : 'bg-[#09090C] border-white/[0.12] text-zinc-400 hover:border-white/[0.18]'
+                        : 'bg-[#0A0A0A] border-white/[0.12] text-zinc-400 hover:border-white/[0.18]'
                     }`}
                   >
                     <div className="font-semibold text-xs text-white">Keep Vanilla</div>
@@ -2896,7 +3014,7 @@ export default function App() {
                   <label className="font-medium text-zinc-300">
                     Minecraft Version (1.7.10 – 26.3)
                   </label>
-                  <span className="font-semibold text-[#00AF5C]">{newInstanceVersion}</span>
+                  <span className="font-semibold text-[#FFD400]">{newInstanceVersion}</span>
                 </div>
                 <input
                   type="text"
@@ -2905,7 +3023,7 @@ export default function App() {
                   placeholder="Filter version (e.g. 26.3, 1.21, 1.8.9)..."
                   className="w-full h-8 px-3 rounded-lg bg-black border border-white/[0.12] text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
                 />
-                <div className="max-h-36 overflow-y-auto rounded-lg bg-[#09090C] border border-white/[0.12] p-1.5 grid grid-cols-4 gap-1">
+                <div className="max-h-36 overflow-y-auto rounded-lg bg-[#0A0A0A] border border-white/[0.12] p-1.5 grid grid-cols-4 gap-1">
                   {filteredVersions.map((ver) => {
                     const selected = newInstanceVersion === ver;
                     return (
@@ -2915,7 +3033,7 @@ export default function App() {
                         onClick={() => setNewInstanceVersion(ver)}
                         className={`h-7 rounded text-[11px] font-medium tabular-nums cursor-pointer transition-colors ${
                           selected
-                            ? 'bg-[#FACC15] text-black font-bold'
+                            ? 'bg-white text-black font-bold'
                             : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.12]'
                         }`}
                       >
@@ -2937,7 +3055,7 @@ export default function App() {
               </button>
               <button
                 type="submit"
-                className="sky-btn h-9 px-4 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black cursor-pointer"
+                className="sky-btn h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black cursor-pointer"
               >
                 Create Profile
               </button>
@@ -2978,7 +3096,7 @@ export default function App() {
                       className={`px-3 py-2 rounded-lg border flex items-center justify-between transition-colors ${
                         selected
                           ? 'bg-white/[0.1] border-white/[0.25]'
-                          : 'bg-[#09090C] border-white/[0.12]'
+                          : 'bg-[#0A0A0A] border-white/[0.12]'
                       }`}
                     >
                       <button
@@ -3047,7 +3165,7 @@ export default function App() {
 
             {authError && (
               <div className="px-3 py-2.5 rounded-lg bg-[#EF4444]/12 border border-[#EF4444]/40 text-xs text-red-200 flex items-start gap-2">
-                <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444] shrink-0 mt-0.5" />
+                <AlertTriangle className="w-3.5 h-3.5 text-[#D71921] shrink-0 mt-0.5" />
                 <span className="break-words leading-relaxed flex-1">{authError}</span>
                 <button
                   type="button"
@@ -3080,7 +3198,7 @@ export default function App() {
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="sky-btn h-9 px-4 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black cursor-pointer whitespace-nowrap"
+                    className="sky-btn h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black cursor-pointer whitespace-nowrap"
                   >
                     Use Offline Account
                   </button>
@@ -3120,10 +3238,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={handleCopyCode}
-                          className="sky-btn h-8 px-2.5 rounded-md bg-[#14141A] hover:bg-[#1C1C24] border border-white/[0.14] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
+                          className="sky-btn h-8 px-2.5 rounded-md bg-[#181818] hover:bg-[#222222] border border-white/[0.14] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
                         >
                           {copiedCode ? (
-                            <Check className="w-3.5 h-3.5 text-[#00AF5C]" />
+                            <Check className="w-3.5 h-3.5 text-[#FFD400]" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -3132,10 +3250,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={handleCopyLink}
-                          className="sky-btn h-8 px-2.5 rounded-md bg-[#14141A] hover:bg-[#1C1C24] border border-white/[0.14] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
+                          className="sky-btn h-8 px-2.5 rounded-md bg-[#181818] hover:bg-[#222222] border border-white/[0.14] text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
                         >
                           {copiedLink ? (
-                            <Check className="w-3.5 h-3.5 text-[#00AF5C]" />
+                            <Check className="w-3.5 h-3.5 text-[#FFD400]" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -3145,7 +3263,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleOpenMsLink(deviceCode.verificationUri)}
-                            className="sky-btn h-8 px-2.5 rounded-md bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black flex items-center gap-1 cursor-pointer"
+                            className="sky-btn h-8 px-2.5 rounded-md bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1 cursor-pointer"
                           >
                             <ExternalLink className="w-3 h-3" />
                             <span>Open</span>
@@ -3155,7 +3273,7 @@ export default function App() {
                             href={deviceCode.verificationUri}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="sky-btn h-8 px-2.5 rounded-md bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black flex items-center gap-1"
+                            className="sky-btn h-8 px-2.5 rounded-md bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1"
                           >
                             <ExternalLink className="w-3 h-3" />
                             <span>Open</span>
@@ -3186,7 +3304,7 @@ export default function App() {
                     type="button"
                     disabled={authLoading}
                     onClick={handleStartMsLogin}
-                    className="sky-btn w-full h-9 rounded-lg bg-[#FACC15] hover:bg-[#FDE047] border border-[#EAB308] text-xs font-bold text-black flex items-center justify-center gap-2 cursor-pointer"
+                    className="sky-btn w-full h-9 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {authLoading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3206,10 +3324,10 @@ export default function App() {
                 setAccountModalOpen(false);
                 setSection('skins');
               }}
-              className="sky-btn w-full px-3.5 py-2.5 rounded-xl bg-[#111116] hover:bg-[#14141A] border border-white/[0.12] hover:border-[#FACC15]/50 flex items-center justify-between gap-2 text-xs cursor-pointer"
+              className="sky-btn w-full px-3.5 py-2.5 rounded-xl bg-[#111111] hover:bg-[#181818] border border-white/[0.12] hover:border-[#FFD400]/60 flex items-center justify-between gap-2 text-xs cursor-pointer"
             >
               <span className="flex items-center gap-2 font-semibold text-white">
-                <Shirt className="w-3.5 h-3.5 text-[#FACC15]" />
+                <Shirt className="w-3.5 h-3.5 text-[#FFD400]" />
                 <span>Manage Skins &amp; Capes</span>
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
@@ -3287,7 +3405,7 @@ export default function App() {
 
             <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.12]">
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#00AF5C]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#FFD400]">
                   {lightboxItem.kicker}
                 </div>
                 <h3 className="text-base font-bold text-white mt-0.5">{lightboxItem.title}</h3>
@@ -3308,5 +3426,31 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+function RedDashedArrow({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 120 42"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M112 10 C82 2, 54 38, 18 28 C12 26, 9 20, 8 11"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeDasharray="6 6"
+      />
+      <path
+        d="M3 16 L8 9 L15 15"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

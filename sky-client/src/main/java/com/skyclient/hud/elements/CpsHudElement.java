@@ -16,6 +16,8 @@ public class CpsHudElement extends HudElement {
     private int lastLeftCps = -1;
     private int lastRightCps = -1;
     private boolean showRightClick = true;
+    private boolean brackets = false;
+    private boolean showLabel = true;
 
     public CpsHudElement() {
         super("cps", "CPS Counter", "cps", 0.441, 0.02, true);
@@ -24,6 +26,16 @@ public class CpsHudElement extends HudElement {
 
     public void setShowRightClick(boolean showRightClick) {
         this.showRightClick = showRightClick;
+        markDirty();
+    }
+
+    public void setBrackets(boolean brackets) {
+        this.brackets = brackets;
+        markDirty();
+    }
+
+    public void setShowLabel(boolean showLabel) {
+        this.showLabel = showLabel;
         markDirty();
     }
 
@@ -68,9 +80,11 @@ public class CpsHudElement extends HudElement {
         if (l != lastLeftCps || r != lastRightCps || cachedText.isEmpty()) {
             lastLeftCps = l;
             lastRightCps = r;
-            cachedText = showRightClick ? (l + " | " + r + " CPS") : (l + " CPS");
-            cachedWidth = Math.max(52, Math.round(mc.textRenderer.getWidth(cachedText) * getTextSize()) + 10);
-            cachedHeight = Math.max(13, Math.round(mc.textRenderer.fontHeight * getTextSize()) + 6);
+            String core = showRightClick ? (l + " | " + r) : String.valueOf(l);
+            if (showLabel) core += " CPS";
+            cachedText = brackets ? ("[" + core + "]") : core;
+            cachedWidth = Math.max(44, Math.round(mc.textRenderer.getWidth(cachedText) * getTextSize()) + getPaddingX() * 2);
+            cachedHeight = Math.max(13, Math.round(mc.textRenderer.fontHeight * getTextSize()) + getPaddingY() * 2);
         }
     }
 }

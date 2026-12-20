@@ -1,20 +1,25 @@
 @import "tailwindcss";
 
 :root {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-script: "Caveat", cursive;
+
   --sky-canvas: #000000;
-  --sky-surface: #09090c;
-  --sky-tray: #111116;
-  --sky-elevated: #14141a;
+  --sky-surface: #0a0a0a;
+  --sky-tray: #111111;
+  --sky-elevated: #1a1a1a;
   --sky-ink: #ffffff;
-  --sky-secondary: #a1a1aa;
-  --sky-quiet: #71717a;
-  --sky-rule: rgba(255, 255, 255, 0.12);
-  --sky-rule-strong: rgba(255, 255, 255, 0.22);
-  --sky-rule-hover: rgba(255, 255, 255, 0.42);
-  --sky-yellow: #facc15;
-  --sky-yellow-hover: #fde047;
-  --sky-red: #ef4444;
-  --sky-red-btn: #dc2626;
+  --sky-secondary: #a3a3a3;
+  --sky-quiet: #737373;
+  --sky-rule: rgba(255, 255, 255, 0.14);
+  --sky-rule-strong: rgba(255, 255, 255, 0.24);
+  --sky-rule-hover: rgba(255, 255, 255, 0.48);
+  --sky-yellow: #ffd400;
+  --sky-yellow-hover: #ffe047;
+  --sky-red: #d71921;
+  --sky-red-bright: #ef4444;
   --sky-modrinth: #00af5c;
 }
 
@@ -26,10 +31,24 @@
     width: 100%;
     margin: 0;
     padding: 0;
+    font-family: var(--font-sans);
     background-color: #000000;
     color: #ffffff;
     user-select: none;
     overflow: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, code, pre {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-script {
+    font-family: var(--font-script);
   }
 
   input,
@@ -44,40 +63,42 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Flat Pitch OLED Black Canvas (Zero GPU Grid/Blur Repaints) */
+/* OLED Black Nothing-Inspired Static Dot-Matrix Canvas (Zero GPU Blur/Animation) */
 .sky-textured-canvas {
   background-color: #000000;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 /* Lightweight OLED Navigation Shells */
 .sky-glass-shell {
-  background-color: #050507;
+  background-color: #080808;
 }
 
 /* Lightweight OLED Elevated Panel */
 .sky-glass-panel {
-  background-color: #09090c;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: #0a0a0a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 /* Lightweight OLED Card */
 .sky-glass-card {
-  background-color: #0e0e13;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   transition:
     background-color 140ms ease,
     border-color 140ms ease;
 }
 
 .sky-glass-card:hover {
-  background-color: #14141a;
-  border-color: rgba(255, 255, 255, 0.3);
+  background-color: #1a1a1a;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 /* Lightweight OLED Modal Surface */
 .sky-glass-modal {
-  background-color: #09090c;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: #0a0a0a;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 /* Lightweight Interactive Buttons (Compositor-Friendly) */

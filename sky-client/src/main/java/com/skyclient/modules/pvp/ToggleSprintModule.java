@@ -10,6 +10,8 @@ import org.lwjgl.glfw.GLFW;
 public class ToggleSprintModule extends Module {
     public final KeybindSetting sprintKey = addSetting(new KeybindSetting("sprintKey", "Sprint Toggle Key", "Optional dedicated key to toggle sprint active state", GLFW.GLFW_KEY_UNKNOWN));
     public final BooleanSetting defaultOn = addSetting(new BooleanSetting("defaultOn", "Start Active", "Enable sprint toggle automatically on join", true));
+    public final BooleanSetting disableInWater = addSetting(new BooleanSetting("disableInWater", "Pause in Water", "Do not force-sprint while swimming in water", false));
+    public final BooleanSetting keepSprintInGui = addSetting(new BooleanSetting("keepInGui", "Allow in Menus", "Keep sprint toggle active when GUI closes", true));
 
     private boolean sprintToggled = true;
     private boolean wasSprintKeyDown = false;
@@ -42,7 +44,8 @@ public class ToggleSprintModule extends Module {
         }
         wasSprintKeyDown = keyDown;
 
-        if (sprintToggled && mc.currentScreen == null && !mc.player.isSneaking()
+        if (disableInWater.getValue() && mc.player.isTouchingWater()) return;
+        if (sprintToggled && (keepSprintInGui.getValue() || mc.currentScreen == null) && !mc.player.isSneaking()
                 && mc.player.input != null && mc.player.input.hasForwardMovement()) {
             mc.player.setSprinting(true);
         }

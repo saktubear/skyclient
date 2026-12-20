@@ -882,6 +882,35 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         contentByInstance: { ...state.contentByInstance, [id]: baseMods },
       }) as T;
     }
+    case 'import_profile_prism': {
+      const customName = String(args?.name ?? '').trim() || 'Prism Instance';
+      const id = `${customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prism'}-${Date.now()}`;
+      const newProfile: InstanceProfile = {
+        id,
+        name: customName,
+        mcVersion: '1.21.11',
+        loader: 'fabric',
+        icon: '/sky-crest.png?v=2',
+        pinned: false,
+        includeSkyClient: false,
+        enabledMods: ['fabric-api', 'sodium', 'lithium'],
+        createdAt: Math.floor(Date.now() / 1000),
+      };
+      const baseMods = DEFAULT_SKY_MODS.filter(
+        (m) => m.slug === 'fabric-api' || m.slug === 'sodium' || m.slug === 'lithium',
+      ).map((m) => ({
+        ...m,
+        pinned: false,
+        enabled: true,
+        summary: 'Imported from Prism Launcher (.zip preview)',
+      }));
+      return writePreviewState({
+        ...state,
+        instances: [...state.instances, newProfile],
+        activeInstanceId: id,
+        contentByInstance: { ...state.contentByInstance, [id]: baseMods },
+      }) as T;
+    }
     case 'export_profile_mrpack': {
       const instanceId = String(args?.instanceId ?? state.activeInstanceId);
       const inst = state.instances.find((i) => i.id === instanceId);

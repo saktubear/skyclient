@@ -22,6 +22,7 @@ public class HitboxModule extends Module {
     public final BooleanSetting showEyeLine = addSetting(new BooleanSetting("eyeLine", "Eye Height Line", "Highlight entity eye-level plane", false));
     public final BooleanSetting showLookVector = addSetting(new BooleanSetting("lookVector", "Look Vector", "Show entity facing direction ray", false));
     public final NumberSetting lineWidth = addSetting(new NumberSetting("lineWidth", "Line Width", "Hitbox outline stroke width", 1.5, 1.0, 4.0, 0.5, false, "px"));
+    public final NumberSetting maxDistance = addSetting(new NumberSetting("maxDist", "Max Distance", "Cull hitboxes farther than this distance for higher FPS", 48.0, 12.0, 128.0, 4.0, true, "m"));
     public final ColorSetting boxColor = addSetting(new ColorSetting("boxColor", "Box Color", "Primary hitbox outline color", 0xFF38BDF8));
     public final ColorSetting eyeColor = addSetting(new ColorSetting("eyeColor", "Eye Line Color", "Color of eye height box", 0xFFF43F5E));
     public final ColorSetting lookColor = addSetting(new ColorSetting("lookColor", "Look Vector Color", "Color of entity gaze ray", 0xFF22D3EE));
@@ -38,12 +39,14 @@ public class HitboxModule extends Module {
         int eyeCol = eyeColor.getValue();
         int rayCol = lookColor.getValue();
         float width = lineWidth.getFloatValue();
+        double maxDistSq = maxDistance.getValue() * maxDistance.getValue();
         Entity camEntity = mc.getCameraEntity();
         boolean firstPerson = mc.options.getPerspective() == Perspective.FIRST_PERSON;
 
         for (Entity entity : mc.world.getEntities()) {
             if (entity.isInvisible()) continue;
             if (entity == camEntity && firstPerson) continue;
+            if (camEntity != null && entity.squaredDistanceTo(camEntity) > maxDistSq) continue;
             if (playersOnly.getValue() && !(entity instanceof PlayerEntity)) continue;
             if (livingOnly.getValue() && !(entity instanceof LivingEntity)) continue;
             if (!frustum.isVisible(entity.getBoundingBox())) continue;

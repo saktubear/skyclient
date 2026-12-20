@@ -128,11 +128,11 @@ public class HudEditorScreen extends Screen {
             drawElementOverlayControls(ctx, activeOverlay, mouseX, mouseY, accent);
         }
 
-        // Central sleek MODS button only (OLED black & accent)
-        RenderUtils.drawSoftShadow(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 7);
+        // Central sleek MODS button
+        RenderUtils.drawSoftShadow(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 6);
         boolean modsHover = UiWidgets.hit(mouseX, mouseY, modsBtnX, modsBtnY, modsBtnW, modsBtnH);
-        RenderUtils.drawGlassPanel(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 7,
-                modsHover ? 0xE614141A : 0xD809090C, modsHover ? 0xFFFFFFFF : accent);
+        RenderUtils.drawGlassPanel(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 6,
+                modsHover ? 0xEB22262D : 0xDE16181D, modsHover ? 0xFFFFFFFF : accent);
         UiWidgets.drawSkyCrest(ctx, modsBtnX + 12, modsBtnY + 7, 20, accent);
         UiWidgets.drawSmoothBold(ctx, this.textRenderer, "MODS", modsBtnX + 44, modsBtnY + 13, UiWidgets.TEXT_PRIMARY, false);
 

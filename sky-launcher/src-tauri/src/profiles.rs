@@ -361,3 +361,226 @@ pub fn export_mrpack_profile(inst: &InstanceProfile) -> Result<ExportedProfileAr
         base64_data: base64_encode(&cursor.into_inner()),
     })
 }
+
+fn parse_instance_cfg_name(raw: &str) -> Option<String> {
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("name=") {
+            let val = rest.trim();
+            if !val.is_empty() {
+                return Some(val.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn parse_mmc_pack_meta(raw: &str) -> (String, String) {
+    let mut mc_version = "1.21.11".to_string();
+    let mut loader = "fabric".to_string();
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+        if let Some(comps) = val.get("components").and_then(|v| v.as_array()) {
+            let mut found_loader = false;
+            for c in comps {
+                let uid = c.get("uid").and_then(|v| v.as_str()).unwrap_or("");
+                let ver = c.get("version").and_then(|v| v.as_str()).unwrap_or("");
+                if uid == "net.minecraft" && !ver.is_empty() {
+                    mc_version = ver.to_string();
+                } else if uid == "net.fabricmc.fabric-loader" {
+                    loader = "fabric".to_string();
+                    found_loader = true;
+                } else if uid == "org.quiltmc.quilt-loader" {
+                    loader = "quilt".to_string();
+                    found_loader = true;
+                } else if uid == "net.neoforged" || uid == "net.neoforged.neoforge" {
+                    loader = "neoforge".to_string();
+                    found_loader = true;
+                } else if uid == "net.minecraftforge" {
+                    loader = "forge".to_string();
+                    found_loader = true;
+                }
+            }
+            if !found_loader {
+                loader = "vanilla".to_string();
+            }
+        }
+    }
+    (mc_version, loader)
+}
+
+/// Imports a Prism Launcher / MultiMC exported `.zip` instance including mods,
+/// resourcepacks, shaderpacks, configs, saves, options, and everything inside `.minecraft/`.
+pub fn import_prism_profile(
+    custom_name: Option<String>,
+    archive_bytes: Vec<u8>,
+) -> Result<InstanceProfile, String> {
+    let mut archive = ZipArchive::new(Cursor::new(archive_bytes))
+        .map_err(|e| format!("Invalid Prism .zip archive: {e}"))?;
+
+    // Locate optional root folder prefix containing instance.cfg / mmc-pack.json / .minecraft/ / minecraft/
+    let mut root_prefix = String::new();
+    let mut cfg_name: Option<String> = None;
+    let mut mc_version = "1.21.11".to_string();
+    let mut loader = "fabric".to_string();
+
+    for i in 0..archive.len() {
+        let Ok(mut entry) = archive.by_index(i) else {
+            continue;
+        };
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().replace('\\', "/");
+        if name.ends_with("instance.cfg") {
+            let prefix = name.trim_end_matches("instance.cfg");
+            if root_prefix.is_empty() && !prefix.contains("/.minecraft/") && !prefix.contains("/minecraft/") {
+                root_prefix = prefix.to_string();
+            }
+            let mut raw = String::new();
+            if entry.read_to_string(&mut raw).is_ok() {
+                if cfg_name.is_none() {
+                    cfg_name = parse_instance_cfg_name(&raw);
+                }
+            }
+        } else if name.ends_with("mmc-pack.json") {
+            let prefix = name.trim_end_matches("mmc-pack.json");
+            if root_prefix.is_empty() && !prefix.contains("/.minecraft/") && !prefix.contains("/minecraft/") {
+                root_prefix = prefix.to_string();
+            }
+            let mut raw = String::new();
+            if entry.read_to_string(&mut raw).is_ok() {
+                let (ver, ldr) = parse_mmc_pack_meta(&raw);
+                mc_version = ver;
+                loader = ldr;
+            }
+        }
+    }
+
+    let fallback_folder = root_prefix
+        .trim_matches('/')
+        .split('/')
+        .last()
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+
+    let pack_name = cfg_name
+        .or(fallback_folder)
+        .or_else(|| {
+            custom_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "Prism Instance".to_string());
+
+    let slug_base: String = pack_name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let instance_id = format!("{}-{}", slug_base.trim_matches('-'), now_secs());
+    let inst_dir = instance_dir(&instance_id)?;
+
+    // Determine whether the archive uses `.minecraft/`, `minecraft/`, or direct game dirs at root
+    let mut game_prefix: Option<String> = None;
+    for i in 0..archive.len() {
+        let Ok(entry) = archive.by_index(i) else {
+            continue;
+        };
+        let name = entry.name().replace('\\', "/");
+        let after_root = name.strip_prefix(&root_prefix).unwrap_or(&name);
+        if after_root.starts_with(".minecraft/") {
+            game_prefix = Some(format!("{root_prefix}.minecraft/"));
+            break;
+        }
+        if after_root.starts_with("minecraft/") {
+            game_prefix = Some(format!("{root_prefix}minecraft/"));
+            break;
+        }
+    }
+
+    let extract_prefix = game_prefix.unwrap_or_else(|| root_prefix.clone());
+    const SKIP_ROOT_FILES: &[&str] = &["instance.cfg", "mmc-pack.json", "pack.png"];
+
+    for i in 0..archive.len() {
+        let Ok(mut entry) = archive.by_index(i) else {
+            continue;
+        };
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().replace('\\', "/");
+        let Some(rel_raw) = name.strip_prefix(&extract_prefix) else {
+            continue;
+        };
+        if rel_raw.is_empty() || SKIP_ROOT_FILES.contains(&rel_raw) {
+            continue;
+        }
+        let Some(rel_path) = safe_relative_path(rel_raw) else {
+            continue;
+        };
+        let dest = inst_dir.join(&rel_path);
+        if let Some(parent) = dest.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let mut buf = Vec::new();
+        if entry.read_to_end(&mut buf).is_ok() {
+            let _ = fs::write(&dest, buf);
+        }
+    }
+
+    // Index all imported mods, resourcepacks, and shaderpacks (preserving disabled files)
+    let mut manifest = load_manifest(&inst_dir);
+    let mut enabled_mods: Vec<String> = Vec::new();
+
+    for (ct, dir_name) in [
+        ("mod", "mods"),
+        ("resourcepack", "resourcepacks"),
+        ("shader", "shaderpacks"),
+    ] {
+        let dir = subfolder_for_type(&inst_dir, ct);
+        if let Ok(rd) = fs::read_dir(&dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if !p.is_file() {
+                    continue;
+                }
+                let Some(fname) = p.file_name().and_then(|s| s.to_str()).map(|s| s.to_string()) else {
+                    continue;
+                };
+                let is_disabled = fname.ends_with(".disabled");
+                let clean_name = fname.strip_suffix(".disabled").unwrap_or(&fname).to_string();
+                let slug = slug_from_filename(&clean_name);
+                if !is_disabled && !enabled_mods.iter().any(|s| s == &slug) {
+                    enabled_mods.push(slug.clone());
+                }
+                manifest.items.entry(slug.clone()).or_insert_with(|| InstalledContentEntry {
+                    slug,
+                    name: clean_name.clone(),
+                    summary: format!("Imported from Prism Launcher ({dir_name})"),
+                    content_type: ct.to_string(),
+                    icon_url: None,
+                    version_number: "prism".to_string(),
+                    file_name: clean_name,
+                    sha1: None,
+                });
+            }
+        }
+    }
+
+    save_manifest(&inst_dir, &manifest)?;
+
+    Ok(InstanceProfile {
+        id: instance_id,
+        name: pack_name,
+        mc_version,
+        loader,
+        icon: "/icon.png".to_string(),
+        pinned: false,
+        include_sky_client: enabled_mods.iter().any(|s| s == "sky-client"),
+        enabled_mods,
+        created_at: now_secs(),
+    })
+}
+

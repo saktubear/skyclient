@@ -17,15 +17,15 @@ public final class HudModuleBootstrap {
         // 1. FPS
         FpsHudElement fpsEl = new FpsHudElement();
         hud.register(fpsEl);
-        HudFeatureModule fpsMod = new HudFeatureModule("fps", "FPS", "Displays real-time frames per second.", true, fpsEl);
-        BooleanSetting fpsBrackets = new BooleanSetting("brackets", "Brackets", "Wrap FPS counter in square brackets", false);
-        fpsBrackets.onChange(v -> { fpsEl.brackets.setValue(v); fpsEl.markDirty(); });
-        fpsMod.getSettings(); // expose
         mods.register(new ConfiguredHudModule("fps", "FPS", "Displays real-time frames per second.", true, false, fpsEl) {{
             addSetting(new BooleanSetting("brackets", "Brackets", "Wrap label in square brackets", false).onChange(v -> {
                 fpsEl.brackets.setValue(v);
                 fpsEl.markDirty();
             }));
+            addSetting(new BooleanSetting("showLabel", "Show FPS Label", "Include 'FPS' text next to number", true).onChange(fpsEl::setShowLabel));
+            addSetting(new BooleanSetting("dynamicColor", "Dynamic FPS Color", "Color-code FPS green, yellow, or red by threshold", false).onChange(fpsEl::setDynamicColor));
+            addSetting(new com.skyclient.core.setting.NumberSetting("lowFpsThreshold", "Low FPS Threshold", "Show red below this FPS value", 60.0, 15.0, 240.0, 5.0, true, " FPS")
+                    .onChange(v -> fpsEl.setLowFpsThreshold((int) Math.round(v))));
         }});
 
         // 2. CPS
@@ -33,12 +33,18 @@ public final class HudModuleBootstrap {
         hud.register(cpsEl);
         mods.register(new ConfiguredHudModule("cps", "CPS", "Tracks left and right clicks per second.", true, false, cpsEl) {{
             addSetting(new BooleanSetting("showRmb", "Show Right Click", "Display both LMB and RMB CPS", true).onChange(cpsEl::setShowRightClick));
+            addSetting(new BooleanSetting("brackets", "Brackets", "Wrap CPS readout in square brackets", false).onChange(cpsEl::setBrackets));
+            addSetting(new BooleanSetting("showLabel", "Show CPS Label", "Append 'CPS' suffix", true).onChange(cpsEl::setShowLabel));
         }});
 
         // 3. Ping
         PingHudElement pingEl = new PingHudElement();
         hud.register(pingEl);
-        mods.register(new HudFeatureModule("ping", "Ping", "Displays server latency in milliseconds.", true, pingEl));
+        mods.register(new ConfiguredHudModule("ping", "Ping", "Displays server latency in milliseconds.", true, false, pingEl) {{
+            addSetting(new BooleanSetting("brackets", "Brackets", "Wrap latency readout in square brackets", false).onChange(pingEl::setBrackets));
+            addSetting(new BooleanSetting("showSuffix", "Show 'ms' Unit", "Display ms unit after latency value", true).onChange(pingEl::setShowSuffix));
+            addSetting(new BooleanSetting("colorCode", "Color-Code Latency", "Green (<60ms), yellow (<130ms), or red", false).onChange(pingEl::setColorCode));
+        }});
 
         // 4. Coordinates
         CoordinatesHudElement coordsEl = new CoordinatesHudElement();

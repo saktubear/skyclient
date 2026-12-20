@@ -14,6 +14,8 @@ public class FreelookModule extends Module {
 
     public final KeybindSetting freelookKey = addSetting(new KeybindSetting("freelookKey", "Freelook Key", "Key or mouse button to activate 360 freelook camera", GLFW.GLFW_KEY_V));
     public final EnumSetting<ActivationMode> mode = addSetting(new EnumSetting<>("mode", "Mode", "Hold or toggle freelook", ActivationMode.HOLD));
+    public final NumberSetting sensitivity = addSetting(new NumberSetting("sensitivity", "Camera Sensitivity", "Orbit sensitivity multiplier while freelooking", 1.0, 0.3, 2.5, 0.1, false, "x"));
+    public final BooleanSetting invertX = addSetting(new BooleanSetting("invertX", "Invert Yaw", "Invert horizontal camera orbit", false));
     public final BooleanSetting invertY = addSetting(new BooleanSetting("invertY", "Invert Pitch", "Invert vertical camera orbit", false));
     public final BooleanSetting thirdPersonSwitch = addSetting(new BooleanSetting("thirdPerson", "Auto Third Person", "Switch to third-person back view while freelooking", true));
 
@@ -39,8 +41,8 @@ public class FreelookModule extends Module {
     }
 
     public void addLookDelta(double deltaX, double deltaY) {
-        float sens = 0.15f;
-        cameraYaw += (float) deltaX * sens;
+        float sens = 0.15f * sensitivity.getFloatValue();
+        cameraYaw += (float) deltaX * sens * (invertX.getValue() ? -1f : 1f);
         float pitchDelta = (float) deltaY * sens * (invertY.getValue() ? -1f : 1f);
         cameraPitch = Math.max(-90f, Math.min(90f, cameraPitch + pitchDelta));
     }

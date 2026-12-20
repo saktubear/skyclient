@@ -8,45 +8,83 @@ import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * Shared UI drawing primitives for Sky Client screens.
- * Uses Pitch OLED black styling, smooth TTF text, and bilinear SDF rounded corners.
+ * Designed around a crisp translucent slate-charcoal layout with emerald/crimson status bars,
+ * cached text measurements, and minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xD8000000;
-    public static final int BG_SIDEBAR = 0xE6050507;
-    public static final int BG_CARD = 0xE609090C;
-    public static final int BG_CARD_HOVER = 0xF014141A;
-    public static final int BORDER_SUBTLE = 0x2EFFFFFF;
+    public static final int BG_WINDOW = 0xE20A0C10;
+    public static final int BG_HEADER = 0xEC07080B;
+    public static final int BG_SIDEBAR = 0xE8080A0D;
+    public static final int BG_CARD = 0xD8111318;
+    public static final int BG_CARD_HOVER = 0xEA181B22;
+    public static final int BG_CARD_ACTION = 0xE00C0E13;
+    public static final int BG_INPUT = 0xE606070A;
+    public static final int BORDER_SUBTLE = 0x1EFFFFFF;
+    public static final int BORDER_STRONG = 0x38FFFFFF;
     public static final int BORDER_ACCENT = 0xCCFACC15;
     public static final int ACCENT_ICE = 0xFFFACC15;
     public static final int ACCENT_ICE_SOFT = 0xFFFDE047;
     public static final int BTN_ENABLED = 0xFF00AF5C;
-    public static final int BTN_DISABLED = 0xFFEF4444;
+    public static final int BTN_ENABLED_HOVER = 0xFF10C46B;
+    public static final int BTN_DISABLED = 0xFFE11D48;
+    public static final int BTN_DISABLED_HOVER = 0xFFF43F5E;
+    public static final int CAT_ALL = 0xFFFACC15;
+    public static final int CAT_NEW = 0xFF00AF5C;
+    public static final int CAT_TAG = 0xFF181B22;
     public static final int TEXT_PRIMARY = 0xFFFFFFFF;
-    public static final int TEXT_MUTED = 0xFFA1A1AA;
+    public static final int TEXT_SECONDARY = 0xFFD4D8E0;
+    public static final int TEXT_MUTED = 0xFF8E95A2;
 
     public static final Identifier SKY_CREST_TEX = Identifier.of("skyclient", "icon.png");
     public static final StyleSpriteSource SMOOTH_FONT = new StyleSpriteSource.Font(Identifier.of("skyclient", "smooth"));
     public static final Style SMOOTH_STYLE = Style.EMPTY.withFont(SMOOTH_FONT);
     public static final Style SMOOTH_BOLD_STYLE = Style.EMPTY.withFont(SMOOTH_FONT).withBold(true);
 
-    private static final int TEXT_CACHE_LIMIT = 256;
-    private static final Map<String, Text> SMOOTH_TEXT_CACHE = new HashMap<>();
-    private static final Map<String, Text> SMOOTH_BOLD_CACHE = new HashMap<>();
+    private static final int TEXT_CACHE_LIMIT = 320;
+    private static final Map<String, Text> SMOOTH_TEXT_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Text> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
+    private static final Map<String, Text> SMOOTH_BOLD_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Text> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
+    private static final Map<String, Integer> WIDTH_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Integer> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
+    private static final Map<String, String> TRIM_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > TEXT_CACHE_LIMIT;
+        }
+    };
 
     private UiWidgets() {}
+
+    public static int contrastInk(int argb) {
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        int lum = (r * 299 + g * 587 + b * 114) / 1000;
+        return lum >= 165 ? 0xFF0A0D12 : 0xFFFFFFFF;
+    }
 
     public static Text smoothText(String text) {
         String key = text == null ? "" : text;
         Text cached = SMOOTH_TEXT_CACHE.get(key);
         if (cached != null) return cached;
-        if (SMOOTH_TEXT_CACHE.size() >= TEXT_CACHE_LIMIT) {
-            SMOOTH_TEXT_CACHE.clear();
-        }
         Text created = Text.literal(key).setStyle(SMOOTH_STYLE);
         SMOOTH_TEXT_CACHE.put(key, created);
         return created;
@@ -56,9 +94,6 @@ public final class UiWidgets {
         String key = text == null ? "" : text;
         Text cached = SMOOTH_BOLD_CACHE.get(key);
         if (cached != null) return cached;
-        if (SMOOTH_BOLD_CACHE.size() >= TEXT_CACHE_LIMIT) {
-            SMOOTH_BOLD_CACHE.clear();
-        }
         Text created = Text.literal(key).setStyle(SMOOTH_BOLD_STYLE);
         SMOOTH_BOLD_CACHE.put(key, created);
         return created;
@@ -66,7 +101,21 @@ public final class UiWidgets {
 
     public static int smoothWidth(TextRenderer tr, String text) {
         if (text == null || text.isEmpty()) return 0;
-        return tr.getWidth(smoothText(text));
+        Integer cached = WIDTH_CACHE.get(text);
+        if (cached != null) return cached;
+        int w = tr.getWidth(smoothText(text));
+        WIDTH_CACHE.put(text, w);
+        return w;
+    }
+
+    public static String cachedTrimSmooth(TextRenderer tr, String text, int maxWidth) {
+        if (text == null || text.isEmpty()) return "";
+        String key = maxWidth + "|" + text;
+        String cached = TRIM_CACHE.get(key);
+        if (cached != null) return cached;
+        String trimmed = RenderUtils.trimSmoothToWidth(tr, text, maxWidth, SMOOTH_STYLE);
+        TRIM_CACHE.put(key, trimmed);
+        return trimmed;
     }
 
     public static void drawSmooth(DrawContext ctx, TextRenderer tr, String text, int x, int y, int color, boolean shadow) {
@@ -91,7 +140,51 @@ public final class UiWidgets {
         ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
         ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
         RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF09090C);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF1F2227);
+    }
+
+    public static void drawDoubleGearIcon(DrawContext ctx, int cx, int cy, int color) {
+        drawGearIcon(ctx, cx - 1, cy + 1, color);
+        ctx.fill(cx + 2, cy - 5, cx + 4, cy - 1, color);
+        ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xFF1F2227);
+    }
+
+    public static void drawPencilIcon(DrawContext ctx, int cx, int cy, int color) {
+        for (int i = -3; i <= 2; i++) {
+            ctx.fill(cx + i, cy - i, cx + i + 2, cy - i + 1, color);
+        }
+        ctx.fill(cx - 4, cy + 3, cx - 2, cy + 4, color);
+    }
+
+    public static void drawGridIcon(DrawContext ctx, int cx, int cy, int color) {
+        for (int r = -1; r <= 1; r++) {
+            for (int c = -1; c <= 1; c++) {
+                ctx.fill(cx + c * 4 - 1, cy + r * 4 - 1, cx + c * 4 + 1, cy + r * 4 + 1, color);
+            }
+        }
+    }
+
+    public static void drawSortIcon(DrawContext ctx, int cx, int cy, int color) {
+        // Up arrow
+        ctx.fill(cx - 3, cy - 4, cx - 2, cy + 4, color);
+        ctx.fill(cx - 4, cy - 3, cx - 1, cy - 2, color);
+        // Down arrow
+        ctx.fill(cx + 2, cy - 4, cx + 3, cy + 4, color);
+        ctx.fill(cx + 1, cy + 2, cx + 4, cy + 3, color);
+    }
+
+    public static void drawSearchIcon(DrawContext ctx, int cx, int cy, int color) {
+        RenderUtils.drawRoundedOutline(ctx, cx - 4, cy - 4, 6, 6, 3, color);
+        ctx.fill(cx + 1, cy + 1, cx + 3, cy + 3, color);
+        ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
+    }
+
+    public static void drawCloseIcon(DrawContext ctx, int cx, int cy, int color) {
+        for (int i = -3; i <= 3; i++) {
+            ctx.fill(cx + i, cy + i, cx + i + 2, cy + i + 1, color);
+            ctx.fill(cx + i, cy - i, cx + i + 2, cy - i + 1, color);
+        }
     }
 
     public static void drawEyeIcon(DrawContext ctx, int cx, int cy, boolean visible, int color) {
@@ -99,7 +192,7 @@ public final class UiWidgets {
         RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, visible ? color : 0xFF71717A);
         if (!visible) {
             for (int i = -4; i <= 4; i++) {
-                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, 0xFFEF4444);
+                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, BTN_DISABLED);
             }
         }
     }
@@ -113,29 +206,49 @@ public final class UiWidgets {
 
         int barY = y + 11;
         int barH = Math.max(4, h - 14);
-        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC14141A);
+        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC0D0F13);
         int fillW = (int) Math.round(w * normalized);
         if (fillW > 0) {
             RenderUtils.drawRoundedRect(ctx, x, barY, Math.max(4, fillW), barH, 2, accent);
         }
-        int knobX = Math.max(x, Math.min(x + w - 7, x + fillW - 3));
-        RenderUtils.drawRoundedRect(ctx, knobX, barY - 2, 7, barH + 4, 3, hovered ? 0xFFFFFFFF : 0xFFE4E4E7);
+        int knobX = Math.max(x, Math.min(x + w - 8, x + fillW - 4));
+        RenderUtils.drawRoundedRect(ctx, knobX, barY - 2, 8, barH + 4, 3, hovered ? 0xFFFFFFFF : 0xFFE6EAF0);
     }
 
     public static void drawToggleRow(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                      String label, boolean value, boolean hovered, int accent) {
         int bg = hovered ? BG_CARD_HOVER : BG_CARD;
-        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 5, bg);
-        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, value ? RenderUtils.withAlpha(accent, 0.65f) : BORDER_SUBTLE);
+        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
+        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, hovered ? BORDER_STRONG : BORDER_SUBTLE);
         drawSmooth(ctx, tr, label, x + 9, y + (h - tr.fontHeight) / 2 + 1, TEXT_PRIMARY, false);
 
         int pillW = 30;
         int pillH = 14;
         int px = x + w - pillW - 8;
         int py = y + (h - pillH) / 2;
-        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? accent : 0xCC1E1E26);
+        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xFF333740);
         int knobX = value ? (px + pillW - 12) : (px + 2);
-        RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, value ? 0xFF000000 : 0xFFFFFFFF);
+        RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, 0xFFFFFFFF);
+    }
+
+    /** Crisp crimson dashed curved arrow inspired by the Sky Client website motif. */
+    public static void drawRedDashedArrow(DrawContext ctx, int x, int y, int w, int h, int color) {
+        int segments = 14;
+        for (int i = 0; i < segments; i += 2) {
+            float t0 = i / (float) segments;
+            float t1 = Math.min(1f, (i + 1.15f) / (float) segments);
+            for (float t = t0; t <= t1; t += 0.04f) {
+                float u = 1f - t;
+                // Gentle S-curve pointing up-left like the website arrow
+                float px = x + u * u * w + 2 * u * t * (w * 0.45f) + t * t * 2;
+                float py = y + u * u * (h * 0.25f) + 2 * u * t * (h * 1.15f) + t * t * (h * 0.15f);
+                ctx.fill((int) px, (int) py, (int) px + 2, (int) py + 1, color);
+            }
+        }
+        // Arrowhead at top-left end
+        ctx.fill(x + 1, y + (int) (h * 0.15f), x + 3, y + (int) (h * 0.15f) + 3, color);
+        ctx.fill(x + 1, y + (int) (h * 0.15f), x + 4, y + (int) (h * 0.15f) + 1, color);
+        ctx.fill(x, y + (int) (h * 0.15f) + 2, x + 2, y + (int) (h * 0.15f) + 4, color);
     }
 
     public static void drawButton(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
@@ -150,6 +263,14 @@ public final class UiWidgets {
 
     public static boolean hit(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    public static void drawModuleGlyphLarge(DrawContext ctx, String moduleId, int cx, int cy, int color) {
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(cx, cy);
+        ctx.getMatrices().scale(1.85f, 1.85f);
+        drawModuleGlyph(ctx, moduleId, 0, 0, color);
+        ctx.getMatrices().popMatrix();
     }
 
     public static void drawModuleGlyph(DrawContext ctx, String moduleId, int cx, int cy, int color) {
@@ -171,8 +292,13 @@ public final class UiWidgets {
                 }
             }
             case "armor" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 3, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 2, RenderUtils.withAlpha(color, 0.45f));
+                ctx.fill(cx - 5, cy - 5, cx + 5, cy - 3, color);
+                ctx.fill(cx - 5, cy - 3, cx - 3, cy + 1, color);
+                ctx.fill(cx + 3, cy - 3, cx + 5, cy + 1, color);
+                ctx.fill(cx - 4, cy + 1, cx - 2, cy + 3, color);
+                ctx.fill(cx + 2, cy + 1, cx + 4, cy + 3, color);
+                ctx.fill(cx - 2, cy + 3, cx + 2, cy + 5, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 1, RenderUtils.withAlpha(color, 0.35f));
             }
             case "crosshair" -> {
                 ctx.fill(cx - 1, cy - 5, cx + 1, cy - 2, color);
@@ -210,7 +336,7 @@ public final class UiWidgets {
                 ctx.fill(cx - 4, cy + 1, cx - 1, cy + 4, color);
                 ctx.fill(cx + 2, cy + 1, cx + 5, cy + 4, color);
             }
-            case "clock" -> {
+            case "clock", "time_changer" -> {
                 RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 5, color);
                 ctx.fill(cx, cy - 3, cx + 1, cy + 1, color);
                 ctx.fill(cx, cy, cx + 3, cy + 1, color);
@@ -227,7 +353,43 @@ public final class UiWidgets {
                 ctx.fill(cx - 3, cy + 2, cx + 3, cy + 4, color);
                 ctx.fill(cx - 1, cy + 4, cx + 1, cy + 5, color);
             }
-            default -> RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 8, 4, color);
+            case "performance_mode", "unfocused_fps" -> {
+                ctx.fill(cx + 1, cy - 5, cx + 3, cy - 2, color);
+                ctx.fill(cx - 2, cy - 2, cx + 3, cy, color);
+                ctx.fill(cx - 3, cy, cx + 1, cy + 2, color);
+                ctx.fill(cx - 2, cy + 2, cx, cy + 5, color);
+            }
+            case "fullbright" -> {
+                RenderUtils.drawRoundedOutline(ctx, cx - 3, cy - 3, 6, 6, 3, color);
+                ctx.fill(cx, cy - 6, cx + 1, cy - 4, color);
+                ctx.fill(cx, cy + 4, cx + 1, cy + 6, color);
+                ctx.fill(cx - 6, cy, cx - 4, cy + 1, color);
+                ctx.fill(cx + 4, cy, cx + 6, cy + 1, color);
+            }
+            case "reach", "combo" -> {
+                ctx.fill(cx - 5, cy - 1, cx + 5, cy + 1, color);
+                ctx.fill(cx + 3, cy - 3, cx + 5, cy + 3, color);
+                ctx.fill(cx - 5, cy - 3, cx - 3, cy + 3, color);
+            }
+            case "hunger" -> {
+                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 3, 8, 6, 3, color);
+                ctx.fill(cx - 1, cy + 2, cx + 1, cy + 5, color);
+            }
+            case "memory" -> {
+                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
+                ctx.fill(cx - 3, cy - 2, cx - 1, cy + 2, color);
+                ctx.fill(cx + 1, cy - 2, cx + 3, cy + 2, color);
+            }
+            case "biome" -> {
+                ctx.fill(cx - 1, cy + 1, cx + 1, cy + 5, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 6, 3, color);
+            }
+            case "scoreboard_pos", "chat_pos" -> {
+                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
+                ctx.fill(cx - 3, cy - 2, cx + 3, cy - 1, color);
+                ctx.fill(cx - 3, cy + 1, cx + 1, cy + 2, color);
+            }
+            default -> RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 8, 3, color);
         }
     }
 }

@@ -169,6 +169,18 @@ public final class RenderUtils {
         drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
     }
 
+    public static void drawCardBox(DrawContext ctx, int x, int y, int w, int h, int radius, int fillColor, int borderColor, boolean lowDetail) {
+        if (lowDetail) {
+            if ((fillColor >>> 24) > 0) ctx.fill(x, y, x + w, y + h, fillColor);
+            if ((borderColor >>> 24) > 0) drawRectOutline(ctx, x, y, w, h, borderColor);
+            return;
+        }
+        drawRoundedRect(ctx, x, y, w, h, radius, fillColor);
+        if ((borderColor >>> 24) > 0) {
+            drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
+        }
+    }
+
     public static void drawRectOutline(DrawContext ctx, int x, int y, int width, int height, int color) {
         ctx.fill(x, y, x + width, y + 1, color);
         ctx.fill(x, y + height - 1, x + width, y + height, color);
@@ -177,6 +189,11 @@ public final class RenderUtils {
     }
 
     public static void drawSoftShadow(DrawContext ctx, int x, int y, int width, int height, int radius) {
+        com.skyclient.modules.performance.PerformanceModeModule perf =
+                com.skyclient.core.ModuleManager.getInstance().get(com.skyclient.modules.performance.PerformanceModeModule.class);
+        if (perf != null && perf.shouldSkipSoftShadows()) {
+            return;
+        }
         drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 4, Math.min(8, radius + 1), 0x38000000);
     }
 

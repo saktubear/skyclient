@@ -15,6 +15,10 @@ import java.util.Set;
 
 public class PotionAlertModule extends Module {
     public final NumberSetting warnSeconds = addSetting(new NumberSetting("warnSeconds", "Warn Seconds", "Alert when tracked buff drops below this many seconds", 10.0, 3.0, 30.0, 1.0, true, "s"));
+    public final NumberSetting bannerDuration = addSetting(new NumberSetting("duration", "Banner Duration", "Seconds to show the expiring alert banner", 2.5, 1.0, 6.0, 0.5, false, "s"));
+    public final NumberSetting alertYOffset = addSetting(new NumberSetting("yOffset", "Vertical Offset", "Distance from top of screen", 34.0, 10.0, 160.0, 2.0, true, "px"));
+    public final com.skyclient.core.setting.ColorSetting borderColor = addSetting(new com.skyclient.core.setting.ColorSetting("borderColor", "Border Color", "Banner outline color", 0xFF5B8DEF));
+    public final com.skyclient.core.setting.ColorSetting textColor = addSetting(new com.skyclient.core.setting.ColorSetting("textColor", "Text Color", "Alert banner text color", 0xFFFACC15));
 
     private final Set<String> alerted = new HashSet<>();
     private String activeAlertText = "";
@@ -39,10 +43,10 @@ public class PotionAlertModule extends Module {
             int bw = tw + 16;
             int bh = 18;
             int x = (ctx.getScaledWindowWidth() - bw) / 2;
-            int y = 34;
-            RenderUtils.drawRoundedRect(ctx, x, y, bw, bh, 4, 0xCC0D1119);
-            RenderUtils.drawRoundedOutline(ctx, x, y, bw, bh, 4, 0xCC38BDF8);
-            ctx.drawText(tr, activeAlertText, x + 8, y + 5, 0xFFFBBF24, true);
+            int y = alertYOffset.getIntValue();
+            RenderUtils.drawRoundedRect(ctx, x, y, bw, bh, 4, 0xCC16181C);
+            RenderUtils.drawRoundedOutline(ctx, x, y, bw, bh, 4, RenderUtils.withAlpha(borderColor.getValue(), 0.85f));
+            ctx.drawText(tr, activeAlertText, x + 8, y + 5, textColor.getValue(), true);
         }
     }
 
@@ -62,7 +66,7 @@ public class PotionAlertModule extends Module {
             if (dur > 0 && dur <= thresholdTicks) {
                 if (alerted.add(key)) {
                     activeAlertText = type.value().getName().getString() + " expiring (" + (dur / 20) + "s)";
-                    alertUntilMs = now + 2600L;
+                    alertUntilMs = now + Math.round(bannerDuration.getValue() * 1000.0);
                 }
             } else if (dur > thresholdTicks + 40) {
                 alerted.remove(key);

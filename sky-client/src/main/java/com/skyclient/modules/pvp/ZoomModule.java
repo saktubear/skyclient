@@ -13,9 +13,11 @@ import org.lwjgl.glfw.GLFW;
 public class ZoomModule extends Module {
     public final KeybindSetting zoomKey = addSetting(new KeybindSetting("zoomKey", "Zoom Key", "Key or mouse button held to activate optical zoom", GLFW.GLFW_KEY_C));
     public final NumberSetting magnification = addSetting(new NumberSetting("magnification", "Magnification", "Target zoom level multiplier", 3.5, 1.5, 12.0, 0.5, false, "x"));
+    public final NumberSetting zoomSpeed = addSetting(new NumberSetting("zoomSpeed", "Transition Speed", "Speed of smooth zoom FOV interpolation", 14.0, 4.0, 30.0, 1.0, true, ""));
     public final BooleanSetting smoothZoom = addSetting(new BooleanSetting("smooth", "Smooth Transition", "Interpolate FOV smoothly", true));
     public final BooleanSetting scrollAdjust = addSetting(new BooleanSetting("scrollAdjust", "Scroll Wheel Zoom", "Adjust zoom magnification with mouse scroll while zoomed", true));
     public final BooleanSetting lowerSensitivity = addSetting(new BooleanSetting("lowerSens", "Scale Sensitivity", "Automatically lower mouse sensitivity while zoomed", true));
+    public final BooleanSetting rememberScrollZoom = addSetting(new BooleanSetting("rememberScroll", "Remember Scroll Level", "Keep adjusted scroll magnification between zooms", false));
 
     private boolean zooming = false;
     private double dynamicZoomOffset = 0.0;
@@ -38,7 +40,7 @@ public class ZoomModule extends Module {
             return;
         }
         boolean down = zoomKey.isDown();
-        if (!down && zooming) {
+        if (!down && zooming && !rememberScrollZoom.getValue()) {
             dynamicZoomOffset = 0.0;
         }
         zooming = down;
@@ -64,7 +66,7 @@ public class ZoomModule extends Module {
         if (!allowSmooth) {
             currentFactor = targetFactor;
         } else {
-            float speed = 14.0f;
+            float speed = zoomSpeed.getFloatValue();
             currentFactor += (targetFactor - currentFactor) * Math.min(1.0f, dt * speed);
             if (Math.abs(targetFactor - currentFactor) < 0.002f) {
                 currentFactor = targetFactor;

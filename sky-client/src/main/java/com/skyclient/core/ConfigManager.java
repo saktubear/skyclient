@@ -63,6 +63,7 @@ public final class ConfigManager {
         if (dirty && System.currentTimeMillis() - lastDirtyMs >= 750L) {
             save();
         }
+        WaypointManager.getInstance().saveIfDirty();
     }
 
     public void load() {
@@ -71,6 +72,8 @@ public final class ConfigManager {
         } catch (IOException e) {
             LOGGER.warn("Failed to create Sky Client config directories", e);
         }
+
+        WaypointManager.getInstance().load();
 
         if (!Files.exists(mainConfigFile)) {
             resetToSingleDefaultProfile();
@@ -150,6 +153,7 @@ public final class ConfigManager {
             try (Writer writer = Files.newBufferedWriter(mainConfigFile, StandardCharsets.UTF_8)) {
                 GSON.toJson(root, writer);
             }
+            WaypointManager.getInstance().saveIfDirty();
         } catch (IOException e) {
             LOGGER.error("Failed to save Sky Client config", e);
         }
@@ -208,6 +212,31 @@ public final class ConfigManager {
             }
             return deleted;
         } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public boolean renameProfile(String oldName, String newName) {
+        if (oldName == null || newName == null || newName.isBlank()) return false;
+        if ("Default".equalsIgnoreCase(oldName)) return false;
+        String cleanNew = newName.trim();
+        Path oldFile = profilesDir.resolve(sanitizeName(oldName) + ".json");
+        Path newFile = profilesDir.resolve(sanitizeName(cleanNew) + ".json");
+        if (!Files.exists(oldFile) || Files.exists(newFile)) return false;
+        try (Reader r = Files.newBufferedReader(oldFile, StandardCharsets.UTF_8)) {
+            JsonObject obj = JsonParser.parseReader(r).getAsJsonObject();
+            obj.addProperty("activeProfile", cleanNew);
+            try (Writer w = Files.newBufferedWriter(newFile, StandardCharsets.UTF_8)) {
+                GSON.toJson(obj, w);
+            }
+            Files.deleteIfExists(oldFile);
+            if (oldName.equalsIgnoreCase(activeProfile)) {
+                activeProfile = cleanNew;
+                save();
+            }
+            return true;
+        } catch (IOException e) {
+            LOGGER.warn("Failed to rename profile {} to {}", oldName, cleanNew, e);
             return false;
         }
     }
