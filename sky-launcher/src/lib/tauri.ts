@@ -884,7 +884,11 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
     }
     case 'import_profile_mrpack': {
       const customName = String(args?.name ?? '').trim() || 'Imported Modpack';
+      const includeSkyClient = Boolean(args?.includeSkyClient);
       const id = `${customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'modpack'}-${Date.now()}`;
+      const slugs = includeSkyClient
+        ? ['sky-client', 'fabric-api', 'sodium']
+        : ['fabric-api', 'sodium'];
       const newProfile: InstanceProfile = {
         id,
         name: customName,
@@ -892,13 +896,15 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         loader: 'fabric',
         icon: '/sky-crest.png?v=2',
         pinned: false,
-        includeSkyClient: false,
-        enabledMods: ['fabric-api', 'sodium'],
+        includeSkyClient,
+        enabledMods: slugs,
         createdAt: Math.floor(Date.now() / 1000),
       };
-      const baseMods = DEFAULT_SKY_MODS.filter(
-        (m) => m.slug === 'fabric-api' || m.slug === 'sodium',
-      ).map((m) => ({ ...m, pinned: false, enabled: true }));
+      const baseMods = DEFAULT_SKY_MODS.filter((m) => slugs.includes(m.slug)).map((m) => ({
+        ...m,
+        pinned: false,
+        enabled: true,
+      }));
       return writePreviewState({
         ...state,
         instances: [...state.instances, newProfile],
@@ -908,7 +914,11 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
     }
     case 'import_profile_prism': {
       const customName = String(args?.name ?? '').trim() || 'Prism Instance';
+      const includeSkyClient = Boolean(args?.includeSkyClient);
       const id = `${customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prism'}-${Date.now()}`;
+      const slugs = includeSkyClient
+        ? ['sky-client', 'fabric-api', 'sodium', 'lithium']
+        : ['fabric-api', 'sodium', 'lithium'];
       const newProfile: InstanceProfile = {
         id,
         name: customName,
@@ -916,17 +926,18 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         loader: 'fabric',
         icon: '/sky-crest.png?v=2',
         pinned: false,
-        includeSkyClient: false,
-        enabledMods: ['fabric-api', 'sodium', 'lithium'],
+        includeSkyClient,
+        enabledMods: slugs,
         createdAt: Math.floor(Date.now() / 1000),
       };
-      const baseMods = DEFAULT_SKY_MODS.filter(
-        (m) => m.slug === 'fabric-api' || m.slug === 'sodium' || m.slug === 'lithium',
-      ).map((m) => ({
+      const baseMods = DEFAULT_SKY_MODS.filter((m) => slugs.includes(m.slug)).map((m) => ({
         ...m,
         pinned: false,
         enabled: true,
-        summary: 'Imported from Prism Launcher (.zip preview)',
+        summary:
+          m.slug === 'sky-client'
+            ? m.summary
+            : 'Imported from Prism Launcher (.zip preview)',
       }));
       return writePreviewState({
         ...state,

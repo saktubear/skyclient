@@ -299,6 +299,11 @@ export default function App() {
   const [importingPack, setImportingPack] = useState(false);
   const [importingPrism, setImportingPrism] = useState(false);
   const [exportingPack, setExportingPack] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    source: 'mrpack' | 'prism';
+    file: File;
+    name: string;
+  } | null>(null);
   const mrpackInputRef = useRef<HTMLInputElement | null>(null);
   const prismInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -954,40 +959,64 @@ export default function App() {
       .catch(() => setProfileDetails(null));
   }, [accountModalOpen, section, activeAccount?.id, activeAccount?.accountType]);
 
-  const handleImportMrpackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportMrpackFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setImportingPack(true);
     setErrorMsg(null);
-    try {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      let bin = '';
-      for (let i = 0; i < buf.length; i++) {
-        bin += String.fromCharCode(buf[i]);
-      }
-      const b64 = btoa(bin);
-      const packBaseName = file.name.replace(/\.(mrpack|zip)$/i, '');
-      const updated = await invokeCommand<LauncherSnapshot>('import_profile_mrpack', {
-        name: packBaseName,
-        mrpackBase64: b64,
-      });
-      setSnapshot(updated);
-      setSelectedInstanceId(updated.activeInstanceId);
-      setSection('instance-detail');
-    } catch (err) {
-      setErrorMsg(String(err));
-    } finally {
-      setImportingPack(false);
-    }
+    setPendingImport({
+      source: 'mrpack',
+      file,
+      name: file.name.replace(/\.(mrpack|zip)$/i, ''),
+    });
   };
 
-  const handleImportPrismFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportPrismFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setImportingPrism(true);
     setErrorMsg(null);
+    setPendingImport({
+      source: 'prism',
+      file,
+      name: file.name.replace(/\.zip$/i, ''),
+    });
+  };
+
+  const handleConfirmPendingImport = async (withSkyClient: boolean) => {
+    if (!pendingImport) return;
+    const { source, file, name } = pendingImport;
+    const finalName = name.trim() || (source === 'mrpack' ? 'Imported Modpack' : 'Prism Instance');
+    setErrorMsg(null);
+
+    if (source === 'mrpack') {
+      setImportingPack(true);
+      try {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i++) {
+          bin += String.fromCharCode(buf[i]);
+        }
+        const b64 = btoa(bin);
+        const updated = await invokeCommand<LauncherSnapshot>('import_profile_mrpack', {
+          name: finalName,
+          mrpackBase64: b64,
+          includeSkyClient: withSkyClient,
+        });
+        setSnapshot(updated);
+        setSelectedInstanceId(updated.activeInstanceId);
+        setPendingImport(null);
+        setSection('instance-detail');
+      } catch (err) {
+        setErrorMsg(String(err));
+        setPendingImport(null);
+      } finally {
+        setImportingPack(false);
+      }
+      return;
+    }
+
+    setImportingPrism(true);
     try {
       const b64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -999,16 +1028,18 @@ export default function App() {
         reader.onerror = () => reject(new Error('Failed reading .zip file.'));
         reader.readAsDataURL(file);
       });
-      const baseName = file.name.replace(/\.zip$/i, '');
       const updated = await invokeCommand<LauncherSnapshot>('import_profile_prism', {
-        name: baseName,
+        name: finalName,
         zipBase64: b64,
+        includeSkyClient: withSkyClient,
       });
       setSnapshot(updated);
       setSelectedInstanceId(updated.activeInstanceId);
+      setPendingImport(null);
       setSection('instance-detail');
     } catch (err) {
       setErrorMsg(String(err));
+      setPendingImport(null);
     } finally {
       setImportingPrism(false);
     }
@@ -3636,6 +3667,105 @@ export default function App() {
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Modpack — Ask whether to include Sky Client */}
+      {pendingImport && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          onClick={() => {
+            if (!importingPack && !importingPrism) setPendingImport(null);
+          }}
+        >
+          <div
+            className="sky-glass-modal sky-modal-enter w-full max-w-md rounded-2xl border border-white/[0.14] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-white/[0.12] flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <img
+                  src="/sky-crest.png?v=2"
+                  alt="Sky Client"
+                  className="w-9 h-9 rounded-xl bg-black border border-white/[0.12] shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-mono text-[#FFD400]">
+                    {pendingImport.source === 'mrpack' ? 'Modrinth .mrpack' : 'Prism Launcher .zip'}
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-0.5">
+                    Use Sky Client with this modpack?
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Cancel import"
+                disabled={importingPack || importingPrism}
+                onClick={() => setPendingImport(null)}
+                className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center text-zinc-300 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-medium text-zinc-400">
+                  Instance Name
+                </label>
+                <input
+                  type="text"
+                  value={pendingImport.name}
+                  disabled={importingPack || importingPrism}
+                  onChange={(e) =>
+                    setPendingImport({ ...pendingImport, name: e.target.value })
+                  }
+                  className="w-full h-9 px-3 rounded-lg bg-black border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25] disabled:opacity-60"
+                />
+                <div className="text-[11px] text-zinc-500 truncate">
+                  File: {pendingImport.file.name}
+                </div>
+              </div>
+
+              <p className="text-zinc-300 leading-relaxed">
+                Choose whether to add <span className="font-semibold text-white">Sky Client</span>{' '}
+                (HUD modules, Keystrokes, Freelook, Zoom &amp; clean tweaks) to this imported
+                profile, or keep only the modpack&apos;s own mods.
+              </p>
+
+              {(importingPack || importingPrism) && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-zinc-200 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  <span>Importing modpack archive...</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={importingPack || importingPrism}
+                  onClick={() => void handleConfirmPendingImport(false)}
+                  className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-zinc-100 cursor-pointer disabled:opacity-50"
+                >
+                  No, modpack only
+                </button>
+                <button
+                  type="button"
+                  disabled={importingPack || importingPrism}
+                  onClick={() => void handleConfirmPendingImport(true)}
+                  className="sky-btn h-9 px-4 rounded-lg bg-[#00C853] hover:bg-[#00E676] text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {importingPack || importingPrism ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  <span>Yes, use Sky Client</span>
+                </button>
               </div>
             </div>
           </div>

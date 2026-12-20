@@ -75,6 +75,7 @@ pub async fn import_mrpack_profile(
     http: &Client,
     custom_name: Option<String>,
     archive_bytes: Vec<u8>,
+    include_sky_client: bool,
 ) -> Result<InstanceProfile, String> {
     let mut archive = ZipArchive::new(Cursor::new(archive_bytes))
         .map_err(|e| format!("Invalid .mrpack archive: {e}"))?;
@@ -255,6 +256,10 @@ pub async fn import_mrpack_profile(
         }
     }
 
+    if include_sky_client && !enabled_mods.iter().any(|s| s == "sky-client") {
+        enabled_mods.push("sky-client".to_string());
+    }
+
     save_manifest(&inst_dir, &manifest)?;
 
     Ok(InstanceProfile {
@@ -264,7 +269,7 @@ pub async fn import_mrpack_profile(
         loader: "fabric".to_string(),
         icon: "/icon.png".to_string(),
         pinned: false,
-        include_sky_client: enabled_mods.iter().any(|s| s == "sky-client"),
+        include_sky_client,
         enabled_mods,
         created_at: now_secs(),
     })
@@ -413,6 +418,7 @@ fn parse_mmc_pack_meta(raw: &str) -> (String, String) {
 pub fn import_prism_profile(
     custom_name: Option<String>,
     archive_bytes: Vec<u8>,
+    include_sky_client: bool,
 ) -> Result<InstanceProfile, String> {
     let mut archive = ZipArchive::new(Cursor::new(archive_bytes))
         .map_err(|e| format!("Invalid Prism .zip archive: {e}"))?;
@@ -569,6 +575,10 @@ pub fn import_prism_profile(
         }
     }
 
+    if include_sky_client && !enabled_mods.iter().any(|s| s == "sky-client") {
+        enabled_mods.push("sky-client".to_string());
+    }
+
     save_manifest(&inst_dir, &manifest)?;
 
     Ok(InstanceProfile {
@@ -578,7 +588,7 @@ pub fn import_prism_profile(
         loader,
         icon: "/icon.png".to_string(),
         pinned: false,
-        include_sky_client: enabled_mods.iter().any(|s| s == "sky-client"),
+        include_sky_client,
         enabled_mods,
         created_at: now_secs(),
     })

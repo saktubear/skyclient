@@ -695,9 +695,11 @@ async fn import_profile_mrpack(
     state: State<'_, AppState>,
     name: Option<String>,
     mrpack_base64: String,
+    include_sky_client: Option<bool>,
 ) -> Result<LauncherSnapshot, String> {
     let bytes = utils::base64_decode(&mrpack_base64)?;
-    let inst = import_mrpack_profile(&state.http, name, bytes).await?;
+    let with_sky = include_sky_client.unwrap_or(false);
+    let inst = import_mrpack_profile(&state.http, name, bytes, with_sky).await?;
     let mut cfg = state.config.lock().await;
     let inst_id = inst.id.clone();
     let inst_name = inst.name.clone();
@@ -719,9 +721,11 @@ async fn import_profile_prism(
     state: State<'_, AppState>,
     name: Option<String>,
     zip_base64: String,
+    include_sky_client: Option<bool>,
 ) -> Result<LauncherSnapshot, String> {
     let bytes = utils::base64_decode(&zip_base64)?;
-    let inst = tokio::task::spawn_blocking(move || import_prism_profile(name, bytes))
+    let with_sky = include_sky_client.unwrap_or(false);
+    let inst = tokio::task::spawn_blocking(move || import_prism_profile(name, bytes, with_sky))
         .await
         .map_err(|e| format!("Failed joining Prism import task: {e}"))??;
     let mut cfg = state.config.lock().await;
@@ -1083,7 +1087,7 @@ pub fn run() {
                         mgr.keepalive();
                     })
                     .await;
-                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    tokio::time::sleep(Duration::from_secs(15)).await;
                 }
             });
             Ok(())
