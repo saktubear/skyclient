@@ -64,7 +64,7 @@ public class HitboxModule extends Module {
                         box.minX, lerpedPos.y + eyeH - 0.01, box.minZ,
                         box.maxX, lerpedPos.y + eyeH + 0.01, box.maxZ
                 );
-                Gizmos.cuboid(eyeBox, GizmoStyle.stroke(eyeCol, width));
+                Gizmos.cuboid(eyeAABB, GizmoStyle.stroke(eyeCol, width));
             }
 
             if (showLookVector.getValue()) {

@@ -17,7 +17,7 @@ public class FramerateLimitTrackerMixin {
         if (mod != null && mod.isEnabled()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && !mc.isWindowActive()) {
-                cir.setReturnValue(Math.min(cir.getReturnValue(), mod.unfocusedLimit.getIntValue()));
+                cir.setReturnValue(Math.min(cir.getReturnValue(), mod.unfocusedCap.getIntValue()));
             }
         }
     }

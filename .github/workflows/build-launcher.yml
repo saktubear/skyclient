@@ -82,7 +82,13 @@ jobs:
         working-directory: sky-client-26
         run: |
           chmod +x gradlew || true
-          ./gradlew build --no-daemon --stacktrace
+          set -o pipefail
+          if ! ./gradlew build --no-daemon --stacktrace 2>&1 | tee /tmp/gradle26.log; then
+            grep -E "error:|FAILURE:|Caused by:" /tmp/gradle26.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
           MOD26_JAR=$(find build/libs -maxdepth 1 -name "sky-client-26-*.jar" ! -name "*-sources*" ! -name "*-dev*" 2>/dev/null | head -n 1 || true)
           if [ -n "$MOD26_JAR" ]; then
             cp "$MOD26_JAR" ../sky-launcher/src-tauri/resources/sky-client-26.x.jar

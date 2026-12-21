@@ -19,7 +19,7 @@ public class GameRendererMixin {
     )
     private void skyclient$noHurtCam(CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {
         DamageTintModule dt = ModuleManager.getInstance().get(DamageTintModule.class);
-        if (dt != null && dt.isEnabled() && dt.disableHurtCam.getValue()) {
+        if (dt != null && dt.isEnabled() && dt.reduceHurtTilt.getValue()) {
             ci.cancel();
         }
     }
