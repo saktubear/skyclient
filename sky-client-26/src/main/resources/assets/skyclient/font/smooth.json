@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "skyclient:smooth.ttf",
+      "shift": [0.0, 0.5],
+      "size": 10.5,
+      "oversample": 8.0
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

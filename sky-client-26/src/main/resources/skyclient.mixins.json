@@ -1,0 +1,26 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.skyclient.mixin",
+  "plugin": "com.skyclient.mixin.SkyMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "GameRendererMixin",
+    "CameraMixin",
+    "EntityMixin",
+    "MouseHandlerMixin",
+    "HudMixin",
+    "ChatComponentMixin",
+    "LightmapMixin",
+    "DebugRendererMixin",
+    "EntityHitboxDebugRendererMixin",
+    "WeatherEffectRendererMixin",
+    "SkyRendererMixin",
+    "FramerateLimitTrackerMixin",
+    "ScreenshotMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -1,13 +1,28 @@
 package com.skyclient;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.skyclient.core.ConfigManager;
+import com.skyclient.core.KeybindManager;
+import com.skyclient.core.ModuleManager;
+import com.skyclient.hud.HudManager;
+import com.skyclient.hud.elements.ComboHudElement;
+import com.skyclient.hud.elements.ReachHudElement;
+import com.skyclient.modules.general.ChatPositionModule;
+import com.skyclient.modules.general.ScoreboardPositionModule;
+import com.skyclient.modules.general.ScreenshotModule;
+import com.skyclient.modules.general.TimeWeatherModule;
+import com.skyclient.modules.hud.HudModuleBootstrap;
+import com.skyclient.modules.performance.PerformanceModeModule;
+import com.skyclient.modules.performance.UnfocusedFpsModule;
+import com.skyclient.modules.pvp.*;
+import com.skyclient.modules.settings.ClientThemeModule;
+import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.AABB;
@@ -19,52 +34,69 @@ public class SkyClient26Mod implements ClientModInitializer {
     public static final String MOD_ID = "skyclient";
     public static final Logger LOGGER = LoggerFactory.getLogger("SkyClient");
 
-    private static KeyMapping openMenuKey;
-    private static KeyMapping toggleSprintKey;
-
-    private boolean prevAttackDown = false;
-    private boolean prevUseDown = false;
     private int lastHurtTime = 0;
 
     @Override
     public void onInitializeClient() {
-        SkyConfig.get();
+        ModuleManager mods = ModuleManager.getInstance();
 
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath(MOD_ID, "main")
-        );
+        // Register all 16 HUD elements & HUD modules
+        HudModuleBootstrap.registerAll();
 
-        openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.skyclient.open_menu",
-                InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_RSHIFT,
-                category
-        ));
+        // PvP Modules
+        mods.register(new FreelookModule());
+        mods.register(new ZoomModule());
+        mods.register(new ToggleSprintModule());
+        mods.register(new ToggleSneakModule());
+        mods.register(new CrosshairModule());
 
-        toggleSprintKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.skyclient.toggle_sprint",
-                InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_G,
-                category
-        ));
+        // Visuals Modules
+        mods.register(new FullbrightModule());
+        mods.register(new HitboxModule());
+        mods.register(new DamageTintModule());
+        mods.register(new LowHealthWarningModule());
+        mods.register(new PotionAlertModule());
 
+        // Performance Modules
+        mods.register(new PerformanceModeModule());
+        mods.register(new UnfocusedFpsModule());
+
+        // General Modules
+        mods.register(new ScoreboardPositionModule());
+        mods.register(new ChatPositionModule());
+        mods.register(new TimeWeatherModule());
+        mods.register(new ScreenshotModule());
+
+        // Settings Module
+        mods.register(new ClientThemeModule());
+
+        mods.finishRegistration();
+
+        // Register Keybinds (Right Shift -> HUD Editor, V -> Freelook, C -> Zoom)
+        KeybindManager.getInstance().register();
+
+        // Load saved configuration & active profile
+        ConfigManager.getInstance().load();
+
+        // Register custom HUD layer & custom crosshair replacement via Fabric API
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.MISC_OVERLAYS,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-                (graphics, tickCounter) -> HudRenderer.renderHud(graphics)
+                (context, tickCounter) -> renderSkyOverlaysAndHud(context, mods)
         );
-
         HudElementRegistry.replaceElement(
                 VanillaHudElements.CROSSHAIR,
-                vanilla -> (graphics, tickCounter) -> {
-                    if (SkyConfig.get().customCrosshair) {
-                        HudRenderer.renderCustomCrosshair(graphics);
+                vanilla -> (context, tickCounter) -> {
+                    CrosshairModule crosshair = mods.get(CrosshairModule.class);
+                    if (crosshair != null && crosshair.isEnabled()) {
+                        crosshair.renderCustomCrosshair(context);
                     } else {
-                        vanilla.extractRenderState(graphics, tickCounter);
+                        vanilla.extractRenderState(context, tickCounter);
                     }
                 }
         );
 
+        // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide() && player != null && entity != null) {
                 Vec3 eye = player.getEyePosition();
@@ -72,56 +104,51 @@ public class SkyClient26Mod implements ClientModInitializer {
                 double cx = Math.max(box.minX, Math.min(eye.x, box.maxX));
                 double cy = Math.max(box.minY, Math.min(eye.y, box.maxY));
                 double cz = Math.max(box.minZ, Math.min(eye.z, box.maxZ));
-                HudRenderer.recordHit(eye.distanceTo(new Vec3(cx, cy, cz)));
+                double dist = eye.distanceTo(new Vec3(cx, cy, cz));
+
+                ReachHudElement reach = (ReachHudElement) HudManager.getInstance().getById("reach");
+                if (reach != null) {
+                    reach.recordHit(dist);
+                }
+                ComboHudElement combo = (ComboHudElement) HudManager.getInstance().getById("combo");
+                if (combo != null) {
+                    combo.incrementCombo();
+                }
             }
             return InteractionResult.PASS;
         });
 
+        // Tick enabled modules, keybinds, combo hurt reset, and debounced config auto-save
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (openMenuKey.consumeClick()) {
-                if (client.gui.screen() == null) {
-                    client.gui.setScreen(new SkyMenuScreen());
-                } else if (client.gui.screen() instanceof SkyMenuScreen) {
-                    client.gui.setScreen(null);
-                }
-            }
-
-            while (toggleSprintKey.consumeClick()) {
-                SkyConfig cfg = SkyConfig.get();
-                cfg.toggleSprint = !cfg.toggleSprint;
-                cfg.markDirty();
-            }
+            KeybindManager.getInstance().handleTick(client);
+            mods.tickEnabled();
 
             if (client.player != null) {
-                if (SkyConfig.get().toggleSprint && client.options.keyUp.isDown() && !client.player.isShiftKeyDown()) {
-                    client.player.setSprinting(true);
-                }
-
-                boolean attackDown = client.options.keyAttack.isDown();
-                boolean useDown = client.options.keyUse.isDown();
-                if (attackDown && !prevAttackDown && client.gui.screen() == null) {
-                    HudRenderer.recordLeftClick();
-                }
-                if (useDown && !prevUseDown && client.gui.screen() == null) {
-                    HudRenderer.recordRightClick();
-                }
-                prevAttackDown = attackDown;
-                prevUseDown = useDown;
-
                 int ht = client.player.hurtTime;
                 if (ht > lastHurtTime && ht >= 9) {
-                    HudRenderer.resetCombo();
+                    ComboHudElement combo = (ComboHudElement) HudManager.getInstance().getById("combo");
+                    if (combo != null) combo.resetCombo();
                 }
                 lastHurtTime = ht;
             } else {
-                prevAttackDown = false;
-                prevUseDown = false;
                 lastHurtTime = 0;
             }
 
-            SkyConfig.get().saveIfDirty();
+            ConfigManager.getInstance().tickAutoSave();
         });
 
-        LOGGER.info("Sky Client 26.x initialized (unobfuscated Fabric API mode)");
+        LOGGER.info("Sky Client 26.x initialized with full OG feature parity");
+    }
+
+    private static void renderSkyOverlaysAndHud(GuiGraphicsExtractor context, ModuleManager mods) {
+        Minecraft mc = Minecraft.getInstance();
+        DamageTintModule dmg = mods.get(DamageTintModule.class);
+        if (dmg != null) dmg.renderOverlay(context, mc);
+        LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);
+        if (lowHp != null) lowHp.renderOverlay(context, mc);
+        PotionAlertModule potAlert = mods.get(PotionAlertModule.class);
+        if (potAlert != null) potAlert.renderOverlay(context, mc);
+
+        HudManager.getInstance().renderHud(context);
     }
 }

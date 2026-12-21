@@ -3,7 +3,7 @@
   "id": "skyclient",
   "version": "${version}",
   "name": "Sky Client",
-  "description": "Lightweight PvP HUD & utility client for unobfuscated Minecraft 26.x (Fabric, zero brittle mixins).",
+  "description": "Sleek, high-FPS PvP HUD & utility client for Minecraft 26.x (Fabric).",
   "authors": [
     "Sky Client Team"
   ],
@@ -18,6 +18,9 @@
       "com.skyclient.SkyClient26Mod"
     ]
   },
+  "mixins": [
+    "skyclient.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": ">=26.1",
