@@ -58,6 +58,7 @@ public final class HudModuleBootstrap {
         ArmorHudElement armorEl = new ArmorHudElement();
         hud.register(armorEl);
         mods.register(new ConfiguredHudModule("armor", "Armor Status", "Displays equipped armor and item durability.", true, false, armorEl) {{
+            addSetting(new BooleanSetting("ukuStyle", "Uku's Armor Style", "Compact icon slots with thin durability bar underneath", false).onChange(armorEl::setUkuStyle));
             addSetting(new BooleanSetting("showHeld", "Show Held Item", "Include main-hand item durability", true).onChange(armorEl::setShowHeldItem));
             addSetting(new BooleanSetting("percent", "Percentage Mode", "Show percentage instead of raw durability", false).onChange(armorEl::setShowPercentage));
             addSetting(new BooleanSetting("horizontal", "Horizontal Layout", "Arrange armor slots horizontally", false).onChange(armorEl::setHorizontal));
@@ -67,6 +68,7 @@ public final class HudModuleBootstrap {
         PotionHudElement potionEl = new PotionHudElement();
         hud.register(potionEl);
         mods.register(new ConfiguredHudModule("potions", "Potion Effects", "Displays active potion icons, amplifiers, and timers.", true, false, potionEl) {{
+            addSetting(new BooleanSetting("statusTimerStyle", "Status Effect Timer", "Compact icon tiles with timer underneath", false).onChange(potionEl::setStatusTimerStyle));
             addSetting(new BooleanSetting("showName", "Show Effect Name", "Display effect name beside icon", true).onChange(potionEl::setShowEffectName));
             addSetting(new BooleanSetting("compact", "Compact Rows", "Single-line compact potion layout", false).onChange(potionEl::setCompact));
         }});

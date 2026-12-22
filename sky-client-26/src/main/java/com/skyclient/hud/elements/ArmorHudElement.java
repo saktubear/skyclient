@@ -32,10 +32,13 @@ public class ArmorHudElement extends HudElement {
     private boolean showHeldItem = true;
     private boolean showPercentage = false;
     private boolean horizontal = false;
+    private boolean ukuStyle = false;
 
     private final ItemStack[] cachedStacks = new ItemStack[5];
     private final String[] cachedLabels = new String[5];
     private final int[] cachedColors = new int[5];
+    private final float[] cachedRatios = new float[5];
+    private final boolean[] cachedDamageable = new boolean[5];
     private int activeCount = 0;
 
     public ArmorHudElement() {
@@ -58,9 +61,21 @@ public class ArmorHudElement extends HudElement {
         markDirty();
     }
 
+    public void setUkuStyle(boolean ukuStyle) {
+        this.ukuStyle = ukuStyle;
+        markDirty();
+    }
+
     @Override
     protected long getMinRefreshIntervalMs() {
         return 200L;
+    }
+
+    private static int durabilityColor(float ratio) {
+        if (ratio > 0.65f) return 0xFF22C55E;
+        if (ratio > 0.40f) return 0xFFEAB308;
+        if (ratio > 0.20f) return 0xFFF97316;
+        return 0xFFEF4444;
     }
 
     @Override
@@ -71,22 +86,26 @@ public class ArmorHudElement extends HudElement {
 
         if (editorPreview || mc.player == null) {
             ItemStack[] preview = getPreviewStacks();
+            float[] demoRatios = {0.94f, 0.78f, 0.46f, 0.88f, 0.96f};
+            String[] demoRaw = {"341", "412", "228", "377", "1498"};
             int count = showHeldItem ? 5 : 4;
             for (int i = 0; i < count; i++) {
                 cachedStacks[i] = preview[i];
-                cachedLabels[i] = showPercentage ? "94%" : "384";
-                cachedColors[i] = 0xFF00AF5C;
+                cachedRatios[i] = demoRatios[i];
+                cachedDamageable[i] = true;
+                cachedLabels[i] = showPercentage ? (Math.round(demoRatios[i] * 100f) + "%") : demoRaw[i];
+                cachedColors[i] = ukuStyle ? durabilityColor(demoRatios[i]) : (demoRatios[i] > 0.5f ? 0xFFFFFFFF : 0xFFFACC15);
                 maxLabelW = Math.max(maxLabelW, tr.width(cachedLabels[i]));
                 activeCount++;
             }
         } else {
             for (EquipmentSlot slot : ARMOR_SLOTS) {
                 ItemStack st = mc.player.getItemBySlot(slot);
-                if (!st.isEmpty()) addEntry(st, tr);
+                if (!st.isEmpty()) addEntry(st);
             }
             if (showHeldItem) {
                 ItemStack main = mc.player.getMainHandItem();
-                if (!main.isEmpty()) addEntry(main, tr);
+                if (!main.isEmpty()) addEntry(main);
             }
             for (int i = 0; i < activeCount; i++) {
                 maxLabelW = Math.max(maxLabelW, tr.width(cachedLabels[i]));
@@ -99,6 +118,20 @@ public class ArmorHudElement extends HudElement {
             return;
         }
 
+        if (ukuStyle) {
+            int slotW = 22;
+            int slotH = 27;
+            int gap = 2;
+            if (horizontal) {
+                cachedWidth = activeCount * slotW + (activeCount - 1) * gap + 4;
+                cachedHeight = slotH + 4;
+            } else {
+                cachedWidth = slotW + 4;
+                cachedHeight = activeCount * slotH + (activeCount - 1) * gap + 4;
+            }
+            return;
+        }
+
         if (horizontal) {
             cachedWidth = activeCount * 36 + 6;
             cachedHeight = 24;
@@ -108,18 +141,26 @@ public class ArmorHudElement extends HudElement {
         }
     }
 
-    private void addEntry(ItemStack st, Font tr) {
+    private void addEntry(ItemStack st) {
         if (activeCount >= 5) return;
         cachedStacks[activeCount] = st;
         if (st.isDamageableItem() && st.getMaxDamage() > 0) {
             int max = st.getMaxDamage();
             int rem = Math.max(0, max - st.getDamageValue());
-            float ratio = (float) rem / max;
+            float ratio = Math.max(0f, Math.min(1f, (float) rem / max));
+            cachedDamageable[activeCount] = true;
+            cachedRatios[activeCount] = ratio;
             cachedLabels[activeCount] = showPercentage ? (Math.round(ratio * 100f) + "%") : String.valueOf(rem);
-            if (ratio > 0.5f) cachedColors[activeCount] = 0xFFFFFFFF;
-            else if (ratio > 0.2f) cachedColors[activeCount] = 0xFFFACC15;
-            else cachedColors[activeCount] = 0xFFEF4444;
+            if (ukuStyle) {
+                cachedColors[activeCount] = durabilityColor(ratio);
+            } else {
+                if (ratio > 0.5f) cachedColors[activeCount] = 0xFFFFFFFF;
+                else if (ratio > 0.2f) cachedColors[activeCount] = 0xFFFACC15;
+                else cachedColors[activeCount] = 0xFFEF4444;
+            }
         } else {
+            cachedDamageable[activeCount] = false;
+            cachedRatios[activeCount] = 1f;
             cachedLabels[activeCount] = st.getCount() > 1 ? ("x" + st.getCount()) : "";
             cachedColors[activeCount] = 0xFFFFFFFF;
         }
@@ -129,14 +170,64 @@ public class ArmorHudElement extends HudElement {
     @Override
     protected void drawCached(GuiGraphicsExtractor ctx, Minecraft mc, boolean editorPreview) {
         if (activeCount == 0 && !editorPreview) return;
-        drawElementFrame(ctx);
         Font tr = mc.font;
+        float op = getOpacity();
+
+        if (ukuStyle) {
+            if (isShowBackground()) {
+                drawElementFrame(ctx);
+            }
+            int slotW = 22;
+            int slotH = 27;
+            int gap = 2;
+            for (int i = 0; i < activeCount; i++) {
+                int sx = horizontal ? 2 + i * (slotW + gap) : 2;
+                int sy = horizontal ? 2 : 2 + i * (slotH + gap);
+
+                // Clean compact slot chip inspired by uku's armor hud
+                RenderUtils.drawRoundedRect(ctx, sx, sy, slotW, slotH, 3,
+                        RenderUtils.withAlpha(0xFF0C1018, op * 0.52f));
+                RenderUtils.drawRoundedOutline(ctx, sx, sy, slotW, slotH, 3,
+                        RenderUtils.withAlpha(0xFFFFFFFF, op * 0.14f));
+
+                ctx.item(cachedStacks[i], sx + 3, sy + 1);
+
+                if (cachedDamageable[i]) {
+                    int barX = sx + 3;
+                    int barY = sy + 18;
+                    int barW = 16;
+                    int fillW = Math.max(1, Math.round(barW * cachedRatios[i]));
+                    ctx.fill(barX, barY, barX + barW, barY + 2, RenderUtils.withAlpha(0xFF1A1E26, op * 0.9f));
+                    ctx.fill(barX, barY, barX + fillW, barY + 2, RenderUtils.withAlpha(cachedColors[i], op));
+                }
+
+                String label = cachedLabels[i];
+                if (!label.isEmpty()) {
+                    float scale = 0.58f;
+                    int lw = tr.width(label);
+                    float drawX = sx + (slotW - lw * scale) / 2f;
+                    float drawY = sy + 21f;
+                    int col = RenderUtils.withAlpha(cachedColors[i], op);
+                    ctx.pose().pushMatrix();
+                    try {
+                        ctx.pose().translate(drawX, drawY);
+                        ctx.pose().scale(scale, scale);
+                        ctx.text(tr, label, 0, 0, col, useDropShadow());
+                    } finally {
+                        ctx.pose().popMatrix();
+                    }
+                }
+            }
+            return;
+        }
+
+        drawElementFrame(ctx);
         if (horizontal) {
             for (int i = 0; i < activeCount; i++) {
                 int ix = 4 + i * 36;
                 ctx.item(cachedStacks[i], ix, 3);
                 if (!cachedLabels[i].isEmpty()) {
-                    int col = RenderUtils.withAlpha(cachedColors[i], getOpacity());
+                    int col = RenderUtils.withAlpha(cachedColors[i], op);
                     ctx.text(tr, cachedLabels[i], ix + 17, 8, col, useDropShadow());
                 }
             }
@@ -145,7 +236,7 @@ public class ArmorHudElement extends HudElement {
                 int iy = 3 + i * 18;
                 ctx.item(cachedStacks[i], 4, iy);
                 if (!cachedLabels[i].isEmpty()) {
-                    int col = RenderUtils.withAlpha(cachedColors[i], getOpacity());
+                    int col = RenderUtils.withAlpha(cachedColors[i], op);
                     ctx.text(tr, cachedLabels[i], 23, iy + 5, col, useDropShadow());
                 }
             }

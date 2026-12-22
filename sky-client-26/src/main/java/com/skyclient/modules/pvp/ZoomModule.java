@@ -21,6 +21,7 @@ public class ZoomModule extends Module {
 
     private boolean zooming = false;
     private double dynamicZoomOffset = 0.0;
+    private double smoothedZoomOffset = 0.0;
     private float currentFactor = 1.0f;
     private long lastFrameNs = System.nanoTime();
 
@@ -54,22 +55,34 @@ public class ZoomModule extends Module {
 
     public float applyFov(float vanillaFov) {
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - lastFrameNs) / 1_000_000_000.0f);
+        long rawDtNs = now - lastFrameNs;
         lastFrameNs = now;
+        // Treat idle gaps (>250ms, e.g. alt-tab/pause) as zero elapsed time so zoom never snaps
+        float dt = (rawDtNs <= 0L || rawDtNs > 250_000_000L)
+                ? 0.0f
+                : Math.min(0.05f, rawDtNs / 1_000_000_000.0f);
 
-        double targetMag = Math.max(1.2, magnification.getValue() + dynamicZoomOffset);
-        float targetFactor = isZooming() ? (float) (1.0 / targetMag) : 1.0f;
-
-        PerformanceModeModule perf = ModuleManager.getInstance().get(PerformanceModeModule.class);
-        boolean allowSmooth = smoothZoom.getValue() && (perf == null || !perf.isEnabled());
-
+        boolean allowSmooth = smoothZoom.getValue();
         if (!allowSmooth) {
-            currentFactor = targetFactor;
+            smoothedZoomOffset = dynamicZoomOffset;
+            double targetMag = Math.max(1.2, magnification.getValue() + smoothedZoomOffset);
+            currentFactor = isZooming() ? (float) (1.0 / targetMag) : 1.0f;
         } else {
-            float speed = zoomSpeed.getFloatValue();
-            currentFactor += (targetFactor - currentFactor) * Math.min(1.0f, dt * speed);
-            if (Math.abs(targetFactor - currentFactor) < 0.002f) {
-                currentFactor = targetFactor;
+            if (dt > 0.0f) {
+                float speed = zoomSpeed.getFloatValue();
+                float offsetAlpha = 1.0f - (float) Math.exp(-Math.max(10.0f, speed * 1.15f) * dt);
+                smoothedZoomOffset += (dynamicZoomOffset - smoothedZoomOffset) * offsetAlpha;
+                if (Math.abs(dynamicZoomOffset - smoothedZoomOffset) < 0.002) {
+                    smoothedZoomOffset = dynamicZoomOffset;
+                }
+
+                double targetMag = Math.max(1.2, magnification.getValue() + smoothedZoomOffset);
+                float targetFactor = isZooming() ? (float) (1.0 / targetMag) : 1.0f;
+                float alpha = 1.0f - (float) Math.exp(-speed * dt);
+                currentFactor += (targetFactor - currentFactor) * alpha;
+                if (Math.abs(targetFactor - currentFactor) < 0.0005f) {
+                    currentFactor = targetFactor;
+                }
             }
         }
         return vanillaFov * currentFactor;
@@ -85,5 +98,7 @@ public class ZoomModule extends Module {
         zooming = false;
         currentFactor = 1.0f;
         dynamicZoomOffset = 0.0;
+        smoothedZoomOffset = 0.0;
+        lastFrameNs = System.nanoTime();
     }
 }

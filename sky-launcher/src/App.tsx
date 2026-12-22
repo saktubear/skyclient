@@ -22,7 +22,6 @@ import {
   Play,
   Plus,
   RefreshCw,
-  RotateCw,
   Search,
   Settings as SettingsIcon,
   Shield,
@@ -549,14 +548,295 @@ function DiscordLogo({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
+type SkinPoseMode = 'namemc' | 'front' | 'back';
+
+interface ExtractedSkinFaces {
+  head: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  hat: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  torso: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  jacket: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  rArm: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  rSleeve: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  lArm: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  lSleeve: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  rLeg: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  rPants: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  lLeg: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  lPants: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  legacy: boolean;
+}
+
+function cropSkinFace(img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number, flipX = false): string {
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext('2d');
+  if (!ctx) return '';
+  ctx.imageSmoothingEnabled = false;
+  if (flipX) {
+    ctx.translate(sw, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  return c.toDataURL('image/png');
+}
+
+function extractSkinBoxFaces(
+  img: HTMLImageElement,
+  ox: number,
+  oy: number,
+  w: number,
+  h: number,
+  d: number,
+  flipX = false,
+): Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string> {
+  return {
+    top: cropSkinFace(img, ox + d, oy, w, d, flipX),
+    bottom: cropSkinFace(img, ox + d + w, oy, w, d, flipX),
+    right: cropSkinFace(img, ox, oy + d, d, h, flipX),
+    front: cropSkinFace(img, ox + d, oy + d, w, h, flipX),
+    left: cropSkinFace(img, ox + d + w, oy + d, d, h, flipX),
+    back: cropSkinFace(img, ox + d + w + d, oy + d, w, h, flipX),
+  };
+}
+
+function SkinBox3D({
+  faces,
+  w,
+  h,
+  d,
+  unit,
+  extra = 0,
+  style,
+}: {
+  faces: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
+  w: number;
+  h: number;
+  d: number;
+  unit: number;
+  extra?: number;
+  style?: React.CSSProperties;
+}) {
+  const bw = (w + extra) * unit;
+  const bh = (h + extra) * unit;
+  const bd = (d + extra) * unit;
+  const faceBase: React.CSSProperties = {
+    position: 'absolute',
+    backgroundSize: '100% 100%',
+    backgroundRepeat: 'no-repeat',
+    imageRendering: 'pixelated',
+    backfaceVisibility: extra > 0 ? 'visible' : 'hidden',
+  };
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        width: bw,
+        height: bh,
+        left: '50%',
+        top: '50%',
+        marginLeft: -bw / 2,
+        marginTop: -bh / 2,
+        transformStyle: 'preserve-3d',
+        ...style,
+      }}
+    >
+      <div style={{ ...faceBase, width: bw, height: bh, backgroundImage: `url(${faces.front})`, transform: `translateZ(${bd / 2}px)` }} />
+      <div style={{ ...faceBase, width: bw, height: bh, backgroundImage: `url(${faces.back})`, transform: `rotateY(180deg) translateZ(${bd / 2}px)` }} />
+      <div style={{ ...faceBase, width: bd, height: bh, left: (bw - bd) / 2, backgroundImage: `url(${faces.right})`, transform: `rotateY(-90deg) translateZ(${bw / 2}px)` }} />
+      <div style={{ ...faceBase, width: bd, height: bh, left: (bw - bd) / 2, backgroundImage: `url(${faces.left})`, transform: `rotateY(90deg) translateZ(${bw / 2}px)` }} />
+      <div style={{ ...faceBase, width: bw, height: bd, top: (bh - bd) / 2, backgroundImage: `url(${faces.top})`, transform: `rotateX(90deg) translateZ(${bh / 2}px)` }} />
+      <div style={{ ...faceBase, width: bw, height: bd, top: (bh - bd) / 2, backgroundImage: `url(${faces.bottom})`, transform: `rotateX(-90deg) translateZ(${bh / 2}px)` }} />
+    </div>
+  );
+}
+
+function Minecraft3DSkinRig({
+  dataUrl,
+  slim,
+  pose = 'namemc',
+  unit = 6.2,
+  alt,
+}: {
+  dataUrl: string;
+  slim: boolean;
+  pose?: SkinPoseMode;
+  unit?: number;
+  alt: string;
+}) {
+  const [faces, setFaces] = useState<ExtractedSkinFaces | null>(null);
+  const [dragRot, setDragRot] = useState<{ x: number; y: number } | null>(null);
+  const dragStartRef = useRef<{ px: number; py: number; rx: number; ry: number } | null>(null);
+
+  useEffect(() => {
+    setDragRot(null);
+  }, [pose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      const legacy = img.height < 64;
+      const armW = slim ? 3 : 4;
+      setFaces({
+        head: extractSkinBoxFaces(img, 0, 0, 8, 8, 8),
+        hat: extractSkinBoxFaces(img, 32, 0, 8, 8, 8),
+        torso: extractSkinBoxFaces(img, 16, 16, 8, 12, 4),
+        jacket: extractSkinBoxFaces(img, 16, 32, 8, 12, 4),
+        rArm: extractSkinBoxFaces(img, 40, 16, armW, 12, 4),
+        rSleeve: extractSkinBoxFaces(img, 40, 32, armW, 12, 4),
+        lArm: legacy ? extractSkinBoxFaces(img, 40, 16, armW, 12, 4, true) : extractSkinBoxFaces(img, 32, 48, armW, 12, 4),
+        lSleeve: legacy ? extractSkinBoxFaces(img, 40, 32, armW, 12, 4, true) : extractSkinBoxFaces(img, 48, 48, armW, 12, 4),
+        rLeg: extractSkinBoxFaces(img, 0, 16, 4, 12, 4),
+        rPants: extractSkinBoxFaces(img, 0, 32, 4, 12, 4),
+        lLeg: legacy ? extractSkinBoxFaces(img, 0, 16, 4, 12, 4, true) : extractSkinBoxFaces(img, 16, 48, 4, 12, 4),
+        lPants: legacy ? extractSkinBoxFaces(img, 0, 32, 4, 12, 4, true) : extractSkinBoxFaces(img, 0, 48, 4, 12, 4),
+        legacy,
+      });
+    };
+    img.src = dataUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [dataUrl, slim]);
+
+  const baseRot = pose === 'namemc' ? { x: -8, y: -24 } : pose === 'back' ? { x: -4, y: 180 } : { x: 0, y: 0 };
+  const rot = dragRot ?? baseRot;
+  const armW = slim ? 3 : 4;
+  const isNameMc = pose === 'namemc';
+
+  if (!faces) {
+    return (
+      <div className="flex items-center justify-center" style={{ height: 32 * unit }}>
+        <SkinBodyCanvas dataUrl={dataUrl} slim={slim} showBack={pose === 'back'} heightClass="h-[184px]" alt={alt} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="img"
+      aria-label={alt}
+      onPointerDown={(e) => {
+        (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+        dragStartRef.current = { px: e.clientX, py: e.clientY, rx: rot.x, ry: rot.y };
+      }}
+      onPointerMove={(e) => {
+        if (!dragStartRef.current) return;
+        const dx = e.clientX - dragStartRef.current.px;
+        const dy = e.clientY - dragStartRef.current.py;
+        setDragRot({
+          x: Math.max(-45, Math.min(45, dragStartRef.current.rx - dy * 0.45)),
+          y: dragStartRef.current.ry + dx * 0.65,
+        });
+      }}
+      onPointerUp={() => {
+        dragStartRef.current = null;
+      }}
+      onPointerCancel={() => {
+        dragStartRef.current = null;
+      }}
+      className="relative flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
+      style={{ width: 24 * unit, height: 34 * unit, perspective: 850 }}
+    >
+      <div
+        style={{
+          position: 'relative',
+          width: 0,
+          height: 0,
+          transformStyle: 'preserve-3d',
+          transform: `translateY(${unit * 0.5}px) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+          transition: dragStartRef.current ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        {/* Head + Hat */}
+        <div
+          style={{
+            position: 'absolute',
+            transformStyle: 'preserve-3d',
+            transform: `translateY(${-12 * unit}px) ${isNameMc ? 'rotateY(6deg) rotateX(2deg)' : ''}`,
+          }}
+        >
+          <SkinBox3D faces={faces.head} w={8} h={8} d={8} unit={unit} />
+          <SkinBox3D faces={faces.hat} w={8} h={8} d={8} unit={unit} extra={0.6} />
+        </div>
+
+        {/* Torso + Jacket */}
+        <div style={{ position: 'absolute', transformStyle: 'preserve-3d', transform: `translateY(${-2 * unit}px)` }}>
+          <SkinBox3D faces={faces.torso} w={8} h={12} d={4} unit={unit} />
+          {!faces.legacy && <SkinBox3D faces={faces.jacket} w={8} h={12} d={4} unit={unit} extra={0.45} />}
+        </div>
+
+        {/* Right Arm (viewer left on front) */}
+        <div
+          style={{
+            position: 'absolute',
+            transformStyle: 'preserve-3d',
+            transformOrigin: '0px -6px',
+            transform: `translate3d(${-(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(16deg) rotateZ(6deg)' : ''}`,
+          }}
+        >
+          <SkinBox3D faces={faces.rArm} w={armW} h={12} d={4} unit={unit} />
+          {!faces.legacy && <SkinBox3D faces={faces.rSleeve} w={armW} h={12} d={4} unit={unit} extra={0.42} />}
+        </div>
+
+        {/* Left Arm (viewer right on front) */}
+        <div
+          style={{
+            position: 'absolute',
+            transformStyle: 'preserve-3d',
+            transformOrigin: '0px -6px',
+            transform: `translate3d(${(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(-16deg) rotateZ(-6deg)' : ''}`,
+          }}
+        >
+          <SkinBox3D faces={faces.lArm} w={armW} h={12} d={4} unit={unit} />
+          {!faces.legacy && <SkinBox3D faces={faces.lSleeve} w={armW} h={12} d={4} unit={unit} extra={0.42} />}
+        </div>
+
+        {/* Right Leg */}
+        <div
+          style={{
+            position: 'absolute',
+            transformStyle: 'preserve-3d',
+            transform: `translate3d(${-2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(-14deg)' : ''}`,
+          }}
+        >
+          <SkinBox3D faces={faces.rLeg} w={4} h={12} d={4} unit={unit} />
+          {!faces.legacy && <SkinBox3D faces={faces.rPants} w={4} h={12} d={4} unit={unit} extra={0.4} />}
+        </div>
+
+        {/* Left Leg */}
+        <div
+          style={{
+            position: 'absolute',
+            transformStyle: 'preserve-3d',
+            transform: `translate3d(${2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(14deg)' : ''}`,
+          }}
+        >
+          <SkinBox3D faces={faces.lLeg} w={4} h={12} d={4} unit={unit} />
+          {!faces.legacy && <SkinBox3D faces={faces.lPants} w={4} h={12} d={4} unit={unit} extra={0.4} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PlayerSkinModel({
   username,
   uuid,
   refreshNonce = 0,
+  pose = 'namemc',
+  interactive3D = false,
+  unit = 6.2,
 }: {
   username: string;
   uuid?: string;
   refreshNonce?: number;
+  pose?: SkinPoseMode;
+  interactive3D?: boolean;
+  unit?: number;
 }) {
   const cleanName = username.trim() || 'Steve';
   const { skin, loading } = useLivePlayerSkin(cleanName, uuid, refreshNonce);
@@ -566,37 +846,52 @@ function PlayerSkinModel({
     setBodyFailed(false);
   }, [cleanName, uuid, skin?.bodyUrl, refreshNonce]);
 
+  if (interactive3D && skin?.skinDataUrl) {
+    return (
+      <Minecraft3DSkinRig
+        dataUrl={skin.skinDataUrl}
+        slim={skin.model === 'slim'}
+        pose={pose}
+        unit={unit}
+        alt={`${cleanName} Minecraft skin`}
+      />
+    );
+  }
+
   const use3dHashBody = Boolean(skin?.bodyUrl && !bodyFailed);
   const useCanvasBody = !use3dHashBody && Boolean(skin?.skinDataUrl);
 
   return (
     <div className="relative flex flex-col items-center justify-end select-none sky-skin-float">
-      {/* Minecraft-style floating nametag */}
-      <div className="mb-1 px-2.5 py-0.5 rounded bg-black/70 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
-        {cleanName}
-      </div>
+      {!interactive3D && (
+        <div className="mb-1 px-2.5 py-0.5 rounded bg-black/70 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
+          {cleanName}
+        </div>
+      )}
       {use3dHashBody ? (
         <img
           src={skin!.bodyUrl!}
           alt={`${cleanName} Minecraft skin`}
           referrerPolicy="no-referrer"
           onError={() => setBodyFailed(true)}
-          className="h-[118px] sm:h-[132px] w-auto object-contain"
+          className={`${interactive3D ? 'h-[200px]' : 'h-[118px] sm:h-[132px]'} w-auto object-contain`}
         />
       ) : useCanvasBody ? (
         <SkinBodyCanvas
           dataUrl={skin!.skinDataUrl!}
           slim={skin!.model === 'slim'}
+          showBack={pose === 'back'}
+          heightClass={interactive3D ? 'h-[190px]' : 'h-[118px] sm:h-[132px]'}
           alt={`${cleanName} Minecraft skin`}
         />
       ) : loading ? (
-        <div className="h-[118px] sm:h-[132px] w-[72px] rounded-lg bg-white/[0.04] animate-pulse" />
+        <div className={`${interactive3D ? 'h-[190px] w-[108px]' : 'h-[118px] sm:h-[132px] w-[72px]'} rounded-lg bg-white/[0.04] animate-pulse`} />
       ) : (
         <img
           src="https://vzge.me/full/384/X-Steve.png"
           alt={`${cleanName} Minecraft skin`}
           referrerPolicy="no-referrer"
-          className="h-[118px] sm:h-[132px] w-auto object-contain"
+          className={`${interactive3D ? 'h-[200px]' : 'h-[118px] sm:h-[132px]'} w-auto object-contain`}
         />
       )}
     </div>
@@ -652,8 +947,8 @@ export default function App() {
   const [skinSaving, setSkinSaving] = useState(false);
   const [skinNotice, setSkinNotice] = useState<string | null>(null);
   const [skinRefreshNonce, setSkinRefreshNonce] = useState(0);
-  const [skinStudioTab, setSkinStudioTab] = useState<'presets' | 'upload' | 'capes'>('presets');
-  const [skinPreviewBack, setSkinPreviewBack] = useState(false);
+  const [skinStudioTab, setSkinStudioTab] = useState<'current' | 'presets' | 'upload' | 'capes'>('current');
+  const [skinPoseMode, setSkinPoseMode] = useState<SkinPoseMode>('namemc');
   const [skinPresets, setSkinPresets] = useState<SkinPreset[]>([]);
   const [presetNameInput, setPresetNameInput] = useState('');
   const [renamingPresetId, setRenamingPresetId] = useState<string | null>(null);
@@ -3200,45 +3495,194 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                  {/* Left: Interactive Preview Stage */}
-                  <div className="lg:col-span-5 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                        Preview Stage
+                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.1] w-fit">
+                  {(
+                    [
+                      { id: 'current', label: 'Current Skin' },
+                      { id: 'presets', label: `Presets · ${skinPresets.length}` },
+                      { id: 'upload', label: 'Upload Skin' },
+                      { id: 'capes', label: `Capes · ${profileDetails?.capes?.length ?? 0}` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSkinStudioTab(tab.id)}
+                      className={`sky-btn py-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
+                        skinStudioTab === tab.id
+                          ? 'bg-white/[0.12] text-white'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {skinStudioTab === 'current' ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    <div className="lg:col-span-6 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          Active Skin · NameMC Pose
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {(
+                            [
+                              { id: 'namemc', label: 'NameMC' },
+                              { id: 'front', label: 'Front' },
+                              { id: 'back', label: 'Back' },
+                            ] as const
+                          ).map((pm) => (
+                            <button
+                              key={pm.id}
+                              type="button"
+                              onClick={() => setSkinPoseMode(pm.id)}
+                              className={`sky-btn h-7 px-2 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                                skinPoseMode === pm.id
+                                  ? 'bg-white/[0.14] text-white'
+                                  : 'text-zinc-400 hover:text-zinc-200'
+                              }`}
+                            >
+                              {pm.label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            title="Refresh live skin"
+                            onClick={() => {
+                              if (activeAccount) {
+                                clearPlayerSkinCache(
+                                  activeAccount.username,
+                                  activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
+                                );
+                              } else {
+                                clearPlayerSkinCache();
+                              }
+                              setSkinRefreshNonce((n) => n + 1);
+                              setSkinNotice('Refreshed latest skin.');
+                            }}
+                            className="sky-btn h-7 w-7 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSkinPreviewBack((v) => !v)}
-                          className="sky-btn h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        >
-                          <RotateCw className="w-3 h-3" />
-                          <span>{skinPreviewBack ? 'Back' : 'Front'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          title="Refresh live skin"
-                          onClick={() => {
-                            if (activeAccount) {
-                              clearPlayerSkinCache(
-                                activeAccount.username,
-                                activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
-                              );
-                            } else {
-                              clearPlayerSkinCache();
-                            }
-                            setSkinRefreshNonce((n) => n + 1);
-                            setSkinNotice('Refreshed latest skin.');
+
+                      <div className="relative flex-1 rounded-xl bg-[#070708] border border-white/[0.08] min-h-[290px] flex flex-col items-center justify-center p-5 overflow-hidden">
+                        <div
+                          className="absolute inset-0 opacity-25 pointer-events-none"
+                          style={{
+                            backgroundImage:
+                              'radial-gradient(circle at 50% 60%, rgba(0,175,92,0.22), transparent 62%)',
                           }}
-                          className="sky-btn h-7 w-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                        </button>
+                        />
+                        <div className="relative z-10 flex flex-col items-center">
+                          <div className="mb-1 px-2.5 py-0.5 rounded bg-black/75 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
+                            {activeAccount?.username || 'Steve'}
+                          </div>
+                          <PlayerSkinModel
+                            username={activeAccount?.username || 'Steve'}
+                            uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                            refreshNonce={skinRefreshNonce}
+                            pose={skinPoseMode}
+                            interactive3D
+                            unit={6.4}
+                          />
+                          <div className="mt-1 text-[10px] text-zinc-500">Drag to rotate</div>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="relative rounded-xl bg-[#070708] border border-white/[0.08] min-h-[260px] flex flex-col items-center justify-center p-5 overflow-hidden">
+                    <div className="lg:col-span-6 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col justify-between gap-5">
+                      <div className="space-y-4">
+                        <div>
+                          <h3 className="text-sm font-bold text-white">Account Appearance</h3>
+                          <p className="text-xs text-zinc-400 mt-1">
+                            Your currently active Minecraft skin, arm model, and equipped cape.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3">
+                            <div className="text-[11px] text-zinc-500">Player</div>
+                            <div className="font-semibold text-white mt-0.5 truncate">
+                              {activeAccount?.username || 'Steve'}
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3">
+                            <div className="text-[11px] text-zinc-500">Arm Model</div>
+                            <div className="font-semibold text-white mt-0.5 capitalize">{skinVariant}</div>
+                          </div>
+                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3 col-span-2">
+                            <div className="text-[11px] text-zinc-500">Equipped Cape</div>
+                            <div className="font-semibold text-white mt-0.5 truncate">
+                              {profileDetails?.capes?.find((c) => c.state === 'ACTIVE')?.alias || 'No Cape Equipped'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.08]">
+                        <button
+                          type="button"
+                          disabled={skinSaving}
+                          onClick={() => void handleSaveSkinPreset()}
+                          className="sky-btn h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        >
+                          <Bookmark className="w-3.5 h-3.5" />
+                          <span>Save Current to Presets</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSkinStudioTab('presets')}
+                          className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                        >
+                          Browse Presets ({skinPresets.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSkinStudioTab('upload')}
+                          className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                        >
+                          Upload New Skin
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* Left: Interactive 3D NameMC Pose Preview Stage */}
+                  <div className="lg:col-span-5 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Preview
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            { id: 'namemc', label: 'NameMC' },
+                            { id: 'front', label: 'Front' },
+                            { id: 'back', label: 'Back' },
+                          ] as const
+                        ).map((pm) => (
+                          <button
+                            key={pm.id}
+                            type="button"
+                            onClick={() => setSkinPoseMode(pm.id)}
+                            className={`sky-btn h-7 px-2 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                              skinPoseMode === pm.id
+                                ? 'bg-white/[0.14] text-white'
+                                : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            {pm.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="relative rounded-xl bg-[#070708] border border-white/[0.08] min-h-[268px] flex flex-col items-center justify-center p-5 overflow-hidden">
                       <div
                         className="absolute inset-0 opacity-25 pointer-events-none"
                         style={{
@@ -3247,17 +3691,17 @@ export default function App() {
                         }}
                       />
                       <div className="relative z-10 flex flex-col items-center">
-                        <div className="mb-2 px-2.5 py-0.5 rounded bg-black/75 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
+                        <div className="mb-1 px-2.5 py-0.5 rounded bg-black/75 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
                           {selectedPresetId
                             ? skinPresets.find((p) => p.id === selectedPresetId)?.name || activeAccount?.username || 'Steve'
                             : activeAccount?.username || 'Steve'}
                         </div>
                         {skinFileBase64 ? (
-                          <SkinBodyCanvas
+                          <Minecraft3DSkinRig
                             dataUrl={`data:image/png;base64,${skinFileBase64}`}
                             slim={skinVariant === 'slim'}
-                            showBack={skinPreviewBack}
-                            heightClass="h-[184px]"
+                            pose={skinPoseMode}
+                            unit={6.0}
                             alt="Selected skin preview"
                           />
                         ) : (
@@ -3265,8 +3709,12 @@ export default function App() {
                             username={activeAccount?.username || 'Steve'}
                             uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
                             refreshNonce={skinRefreshNonce}
+                            pose={skinPoseMode}
+                            interactive3D
+                            unit={6.0}
                           />
                         )}
+                        <div className="mt-1 text-[10px] text-zinc-500">Drag to rotate</div>
                       </div>
                     </div>
 
@@ -3287,30 +3735,8 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right: Segmented Studio Panel (Presets | Upload Skin | Capes) */}
+                  {/* Right: Active Studio Tab Content */}
                   <div className="lg:col-span-7 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 space-y-4">
-                    <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.1]">
-                      {(
-                        [
-                          { id: 'presets', label: `Presets · ${skinPresets.length}` },
-                          { id: 'upload', label: 'Upload Skin' },
-                          { id: 'capes', label: `Capes · ${profileDetails?.capes?.length ?? 0}` },
-                        ] as const
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setSkinStudioTab(tab.id)}
-                          className={`sky-btn flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
-                            skinStudioTab === tab.id
-                              ? 'bg-white/[0.12] text-white'
-                              : 'text-zinc-400 hover:text-zinc-200'
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
 
                     {skinStudioTab === 'presets' && (
                       <div className="space-y-3">
@@ -3622,6 +4048,7 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                )}
               </div>
             </div>
           )}

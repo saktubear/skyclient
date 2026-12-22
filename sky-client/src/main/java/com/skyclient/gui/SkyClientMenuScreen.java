@@ -72,6 +72,10 @@ public class SkyClientMenuScreen extends Screen {
 
     private double scrollOffset = 0.0;
     private double maxScroll = 0.0;
+    private boolean draggingScrollbar = false;
+    private double scrollbarDragOffsetY = 0.0;
+    private int lastBarX = 0, lastBarY = 0, lastBarH = 0;
+    private int lastThumbY = 0, lastThumbH = 0;
     private final long openTimeMs = System.currentTimeMillis();
     private String statusFlash = "";
     private long statusFlashUntil = 0L;
@@ -137,20 +141,23 @@ public class SkyClientMenuScreen extends Screen {
         List<Module> out = new ArrayList<>();
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
         for (Module m : ModuleManager.getInstance().getAll()) {
-            boolean catOk = switch (activeFilter) {
-                case ALL -> true;
-                case NEW -> m.isNew();
-                case HUD -> m.getCategory() == ModuleCategory.HUD;
-                case PVP -> m.getCategory() == ModuleCategory.PVP;
-                case VISUALS -> m.getCategory() == ModuleCategory.VISUALS;
-                case PERF -> m.getCategory() == ModuleCategory.PERFORMANCE;
-                case GENERAL -> m.getCategory() == ModuleCategory.GENERAL || m.getCategory() == ModuleCategory.SETTINGS;
-            };
-            if (!catOk) continue;
             if (!q.isEmpty()) {
                 boolean match = m.getName().toLowerCase(Locale.ROOT).contains(q)
-                        || m.getDescription().toLowerCase(Locale.ROOT).contains(q);
+                        || m.getDescription().toLowerCase(Locale.ROOT).contains(q)
+                        || m.getId().toLowerCase(Locale.ROOT).contains(q)
+                        || m.getCategory().name().toLowerCase(Locale.ROOT).contains(q);
                 if (!match) continue;
+            } else {
+                boolean catOk = switch (activeFilter) {
+                    case ALL -> true;
+                    case NEW -> m.isNew();
+                    case HUD -> m.getCategory() == ModuleCategory.HUD;
+                    case PVP -> m.getCategory() == ModuleCategory.PVP;
+                    case VISUALS -> m.getCategory() == ModuleCategory.VISUALS;
+                    case PERF -> m.getCategory() == ModuleCategory.PERFORMANCE;
+                    case GENERAL -> m.getCategory() == ModuleCategory.GENERAL || m.getCategory() == ModuleCategory.SETTINGS;
+                };
+                if (!catOk) continue;
             }
             out.add(m);
         }
@@ -377,10 +384,17 @@ public class SkyClientMenuScreen extends Screen {
         RenderUtils.drawCardBox(ctx, searchX, fy, searchW, 16, 4, UiWidgets.BG_INPUT,
                 searchFocused ? accent : UiWidgets.BORDER_SUBTLE, lowDetail);
         UiWidgets.drawSearchIcon(ctx, searchX + 8, fy + 8, UiWidgets.TEXT_MUTED);
-        String sLabel = searchQuery.isEmpty() ? (searchFocused ? "|" : "search...") : (searchQuery + (searchFocused ? "|" : ""));
+        boolean hasQuery = !searchQuery.isEmpty();
+        int textMaxW = hasQuery ? Math.max(18, searchW - 32) : Math.max(18, searchW - 22);
+        String sLabel = hasQuery ? (searchQuery + (searchFocused ? "|" : "")) : (searchFocused ? "|" : "search...");
         UiWidgets.drawSmooth(ctx, this.textRenderer,
-                UiWidgets.cachedTrimSmooth(this.textRenderer, sLabel, searchW - 22),
-                searchX + 16, fy + 4, searchQuery.isEmpty() ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY, false);
+                UiWidgets.cachedTrimSmooth(this.textRenderer, sLabel, textMaxW),
+                searchX + 16, fy + 4, hasQuery ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
+        if (hasQuery) {
+            boolean clearHov = UiWidgets.hit(mouseX, mouseY, searchX + searchW - 14, fy, 14, 16);
+            UiWidgets.drawSmoothBold(ctx, this.textRenderer, "x", searchX + searchW - 10, fy + 4,
+                    clearHov ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
+        }
 
         List<Module> list = getFilteredModules();
         int gridX = cx + 10;
@@ -930,10 +944,43 @@ public class SkyClientMenuScreen extends Screen {
     }
 
     private void drawScrollbar(DrawContext ctx, int barX, int listY, int listH) {
-        if (maxScroll <= 0) return;
-        int barH = Math.max(20, (int) ((double) listH * listH / (listH + maxScroll)));
-        int barY = listY + (int) ((scrollOffset / maxScroll) * (listH - barH));
-        RenderUtils.drawRoundedRect(ctx, barX, barY, 3, barH, 2, 0x77FFFFFF);
+        if (maxScroll <= 0 || listH <= 0) {
+            lastBarH = 0;
+            draggingScrollbar = false;
+            return;
+        }
+        int trackW = 4;
+        int trackX = barX - 1;
+        int barH = Math.max(22, (int) ((double) listH * listH / (listH + maxScroll)));
+        int barY = listY + (int) ((scrollOffset / maxScroll) * Math.max(1, listH - barH));
+        lastBarX = trackX;
+        lastBarY = listY;
+        lastBarH = listH;
+        lastThumbY = barY;
+        lastThumbH = barH;
+        RenderUtils.drawRoundedRect(ctx, trackX, listY, trackW, listH, 2, 0x1AFFFFFF);
+        RenderUtils.drawRoundedRect(ctx, trackX, barY, trackW, barH, 2, draggingScrollbar ? 0xDDFFFFFF : 0x88FFFFFF);
+    }
+
+    private boolean hitScrollbar(double mx, double my) {
+        if (maxScroll <= 0 || lastBarH <= 0) return false;
+        if (mx < lastBarX - 4 || mx > lastBarX + 8 || my < lastBarY || my > lastBarY + lastBarH) {
+            return false;
+        }
+        draggingScrollbar = true;
+        if (my >= lastThumbY && my <= lastThumbY + lastThumbH) {
+            scrollbarDragOffsetY = my - lastThumbY;
+        } else {
+            scrollbarDragOffsetY = lastThumbH / 2.0;
+            updateScrollbarDrag(my);
+        }
+        return true;
+    }
+
+    private void updateScrollbarDrag(double my) {
+        int travel = Math.max(1, lastBarH - lastThumbH);
+        double t = Math.max(0.0, Math.min(1.0, (my - scrollbarDragOffsetY - lastBarY) / travel));
+        scrollOffset = t * maxScroll;
     }
 
     private void drawSwatchRow(DrawContext ctx, int x, int y, int w, String label, int activeColor,
@@ -1108,6 +1155,10 @@ public class SkyClientMenuScreen extends Screen {
             }
         }
 
+        if (button == 0 && hitScrollbar(mx, my)) {
+            return true;
+        }
+
         int contentX = winX + sidebarW + 1;
         int contentY = winY + headerH + 1;
         int contentW = winW - sidebarW - 1;
@@ -1127,8 +1178,8 @@ public class SkyClientMenuScreen extends Screen {
     private boolean handleModsClick(double mx, double my, int cx, int cy, int cw, int ch) {
         int fx = cx + 10;
         int fy = cy + 9;
-        for (FilterTab f : FilterTab.values()) {
-            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + 10;
+        for (FilterTab f : FILTER_TABS) {
+            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + 12;
             if (UiWidgets.hit(mx, my, fx, fy, fw, 16)) {
                 activeFilter = f;
                 scrollOffset = 0;
@@ -1162,6 +1213,13 @@ public class SkyClientMenuScreen extends Screen {
             return true;
         }
         if (UiWidgets.hit(mx, my, searchX, fy, searchW, 16)) {
+            if (!searchQuery.isEmpty() && mx >= searchX + searchW - 14) {
+                searchQuery = "";
+                scrollOffset = 0;
+                markFilterDirty();
+                searchFocused = true;
+                return true;
+            }
             searchFocused = true;
             return true;
         }
@@ -1565,6 +1623,10 @@ public class SkyClientMenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (draggingScrollbar && maxScroll > 0) {
+            updateScrollbarDrag(click.y());
+            return true;
+        }
         if (draggingSlider instanceof NumberSetting ns) {
             applyNumberSlider(ns, click.x());
             return true;
@@ -1578,6 +1640,7 @@ public class SkyClientMenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        draggingScrollbar = false;
         if (draggingSlider != null || activeHudSlider >= 0) {
             draggingSlider = null;
             activeHudSlider = -1;
@@ -1589,7 +1652,7 @@ public class SkyClientMenuScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (maxScroll > 0) {
-            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - verticalAmount * 24.0));
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - verticalAmount * 28.0));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -1673,16 +1736,31 @@ public class SkyClientMenuScreen extends Screen {
         }
 
         if (searchFocused) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE && !searchQuery.isEmpty()) {
-                searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+            if (key == GLFW.GLFW_KEY_V && input.hasCtrl() && this.client != null && this.client.keyboard != null) {
+                String clip = this.client.keyboard.getClipboard();
+                if (clip != null && !clip.isEmpty()) {
+                    String cleaned = clip.replaceAll("[\\r\\n]+", " ").trim();
+                    searchQuery = (searchQuery + cleaned).substring(0, Math.min(24, searchQuery.length() + cleaned.length()));
+                    scrollOffset = 0;
+                    markFilterDirty();
+                }
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                if (input.hasCtrl()) {
+                    searchQuery = "";
+                } else if (!searchQuery.isEmpty()) {
+                    searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                }
                 scrollOffset = 0;
                 markFilterDirty();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_ESCAPE) {
                 searchFocused = false;
                 return true;
             }
+            return true;
         }
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {

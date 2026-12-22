@@ -1,5 +1,6 @@
 package com.skyclient.hud.elements;
 
+import com.skyclient.gui.RenderUtils;
 import com.skyclient.hud.HudElement;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -19,13 +20,14 @@ import java.util.Comparator;
 import java.util.List;
 
 public class PotionHudElement extends HudElement {
-    private record Entry(Identifier sprite, String title, String duration, int sortDuration) {}
+    private record Entry(Identifier sprite, String title, String ampBadge, String duration, String shortTimer, int sortDuration, boolean low) {}
 
     private static final long EMPTY_GRACE_MS = 150L;
 
     private List<Entry> entries = new ArrayList<>();
     private boolean showEffectName = true;
     private boolean compact = false;
+    private boolean statusTimerStyle = false;
     private boolean lastPreview = false;
     private ClientPlayerEntity lastPlayerRef = null;
     private long lastNonEmptyMs = 0L;
@@ -45,6 +47,11 @@ public class PotionHudElement extends HudElement {
         markDirty();
     }
 
+    public void setStatusTimerStyle(boolean statusTimerStyle) {
+        this.statusTimerStyle = statusTimerStyle;
+        markDirty();
+    }
+
     @Override
     protected long getMinRefreshIntervalMs() {
         return 100L;
@@ -53,6 +60,17 @@ public class PotionHudElement extends HudElement {
     @Override
     protected boolean ignorePerfThrottle() {
         return true;
+    }
+
+    private static String romanBadge(int amp) {
+        return switch (amp) {
+            case 0 -> "";
+            case 1 -> "II";
+            case 2 -> "III";
+            case 3 -> "IV";
+            case 4 -> "V";
+            default -> amp > 0 ? String.valueOf(amp + 1) : "";
+        };
     }
 
     @Override
@@ -73,9 +91,9 @@ public class PotionHudElement extends HudElement {
         List<Entry> next = new ArrayList<>();
         if (preview) {
             lastPlayerRef = null;
-            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.SPEED), "Speed II", "1:42", 2040));
-            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.STRENGTH), "Strength II", "1:15", 1500));
-            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.FIRE_RESISTANCE), "Fire Res", "4:20", 5200));
+            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.SPEED), "Speed II", "II", "1:42", "1:42", 2040, false));
+            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.STRENGTH), "Strength II", "II", "0:08", "0:08", 160, true));
+            next.add(new Entry(InGameHud.getEffectTexture(StatusEffects.FIRE_RESISTANCE), "Fire Res", "", "4:20", "4:20", 5200, false));
         } else {
             ClientPlayerEntity player = mc.player;
             boolean samePlayer = player == lastPlayerRef;
@@ -108,20 +126,17 @@ public class PotionHudElement extends HudElement {
                         if (sprite == null) continue;
                         String name = type.value().getName().getString();
                         int amp = inst.getAmplifier();
-                        String roman = switch (amp) {
-                            case 0 -> "";
-                            case 1 -> " II";
-                            case 2 -> " III";
-                            case 3 -> " IV";
-                            default -> amp > 0 ? " " + (amp + 1) : "";
-                        };
+                        String badge = romanBadge(amp);
+                        String roman = badge.isEmpty() ? "" : (" " + badge);
                         boolean inf = inst.isInfinite();
                         int rawDur = inst.getDuration();
                         if (inf || rawDur > 30) {
                             sawLong = true;
                         }
                         String dur = inf ? "**:**" : StatusEffectUtil.getDurationText(inst, 1.0f, tickRate).getString();
-                        next.add(new Entry(sprite, name + roman, dur, inf ? Integer.MAX_VALUE : rawDur));
+                        String shortDur = inf ? "INF" : dur;
+                        boolean low = !inf && rawDur > 0 && rawDur <= 200;
+                        next.add(new Entry(sprite, name + roman, badge, dur, shortDur, inf ? Integer.MAX_VALUE : rawDur, low));
                     } catch (Throwable ignored) {}
                 }
             } catch (Throwable ignored) {
@@ -154,6 +169,15 @@ public class PotionHudElement extends HudElement {
             return;
         }
 
+        if (statusTimerStyle) {
+            int tileW = 24;
+            int tileH = 26;
+            int gap = 3;
+            cachedWidth = entries.size() * tileW + (entries.size() - 1) * gap + 4;
+            cachedHeight = tileH + 4;
+            return;
+        }
+
         int rowH = compact ? Math.max(16, Math.round(14 * tScale) + 4) : Math.max(20, Math.round(18 * tScale) + 4);
         int maxW = 54;
         for (Entry e : entries) {
@@ -176,8 +200,70 @@ public class PotionHudElement extends HudElement {
     protected void drawCached(DrawContext ctx, MinecraftClient mc, boolean editorPreview) {
         if (!editorPreview && mc.player == null) return;
         if (entries.isEmpty() && !editorPreview) return;
-        drawElementFrame(ctx);
         TextRenderer tr = mc.textRenderer;
+        float op = getOpacity();
+
+        if (statusTimerStyle) {
+            if (isShowBackground()) {
+                drawElementFrame(ctx);
+            }
+            int tileW = 24;
+            int tileH = 26;
+            int gap = 3;
+            boolean pulse = (System.currentTimeMillis() / 320L) % 2L == 0L;
+            int baseTextCol = resolveTextColor();
+
+            for (int i = 0; i < entries.size(); i++) {
+                Entry e = entries.get(i);
+                int tx = 2 + i * (tileW + gap);
+                int ty = 2;
+
+                int tileBg = e.low && pulse ? 0x803B1116 : 0x700D111A;
+                int tileBorder = e.low ? (pulse ? 0xBBFF5555 : 0x66EF4444) : 0x26FFFFFF;
+                RenderUtils.drawRoundedRect(ctx, tx, ty, tileW, tileH, 3, RenderUtils.multiplyAlpha(tileBg, op));
+                RenderUtils.drawRoundedOutline(ctx, tx, ty, tileW, tileH, 3, RenderUtils.multiplyAlpha(tileBorder, op));
+
+                if (e.sprite != null) {
+                    ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, e.sprite, tx + 3, ty + 1, 18, 18);
+                }
+
+                // Tiny Roman numeral amplifier badge pinned top-right of icon tile
+                if (!e.ampBadge.isEmpty()) {
+                    float bs = 0.56f;
+                    int bw = tr.getWidth(e.ampBadge);
+                    float bx = tx + tileW - bw * bs - 2f;
+                    float by = ty + 2f;
+                    ctx.getMatrices().pushMatrix();
+                    try {
+                        ctx.getMatrices().translate(bx, by);
+                        ctx.getMatrices().scale(bs, bs);
+                        ctx.drawText(tr, e.ampBadge, 0, 0, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
+                    } finally {
+                        ctx.getMatrices().popMatrix();
+                    }
+                }
+
+                // Short timer centered underneath effect icon
+                float ts = 0.62f;
+                int dw = tr.getWidth(e.shortTimer);
+                float dx = tx + (tileW - dw * ts) / 2f;
+                float dy = ty + 19.5f;
+                int timerCol = e.low
+                        ? RenderUtils.withAlpha(pulse ? 0xFFFF6B6B : 0xFFEF4444, op)
+                        : baseTextCol;
+                ctx.getMatrices().pushMatrix();
+                try {
+                    ctx.getMatrices().translate(dx, dy);
+                    ctx.getMatrices().scale(ts, ts);
+                    ctx.drawText(tr, e.shortTimer, 0, 0, timerCol, useDropShadow());
+                } finally {
+                    ctx.getMatrices().popMatrix();
+                }
+            }
+            return;
+        }
+
+        drawElementFrame(ctx);
         int padX = getPaddingX();
         int padY = getPaddingY();
         float tScale = getTextSize();
