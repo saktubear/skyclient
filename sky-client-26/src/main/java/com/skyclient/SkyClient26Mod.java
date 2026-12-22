@@ -11,6 +11,7 @@ import com.skyclient.modules.general.ScoreboardPositionModule;
 import com.skyclient.modules.general.ScreenshotModule;
 import com.skyclient.modules.general.TimeWeatherModule;
 import com.skyclient.modules.hud.HudModuleBootstrap;
+import com.skyclient.modules.hud.SaturationModule;
 import com.skyclient.modules.performance.PerformanceModeModule;
 import com.skyclient.modules.performance.UnfocusedFpsModule;
 import com.skyclient.modules.pvp.*;
@@ -18,6 +19,7 @@ import com.skyclient.modules.settings.ClientThemeModule;
 import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -40,8 +42,9 @@ public class SkyClient26Mod implements ClientModInitializer {
     public void onInitializeClient() {
         ModuleManager mods = ModuleManager.getInstance();
 
-        // Register all 16 HUD elements & HUD modules
+        // Register all HUD elements & HUD modules
         HudModuleBootstrap.registerAll();
+        mods.register(new SaturationModule());
 
         // PvP Modules
         mods.register(new FreelookModule());
@@ -95,6 +98,20 @@ public class SkyClient26Mod implements ClientModInitializer {
                     }
                 }
         );
+        HudElementRegistry.attachElementAfter(
+                VanillaHudElements.FOOD_BAR,
+                Identifier.fromNamespaceAndPath(MOD_ID, "saturation_overlay"),
+                (context, tickCounter) -> {
+                    SaturationModule sat = mods.get(SaturationModule.class);
+                    if (sat != null) sat.renderOverlay(context, Minecraft.getInstance());
+                }
+        );
+
+        // AppleSkin-style food nutrition & saturation tooltips
+        ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipFlag, lines) -> {
+            SaturationModule sat = mods.get(SaturationModule.class);
+            if (sat != null) sat.appendTooltip(stack, lines);
+        });
 
         // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {

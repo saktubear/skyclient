@@ -57,6 +57,8 @@ public final class HudManager {
         ConfigManager.getInstance().markDirty();
     }
 
+    private final Set<String> loggedRenderErrors = new HashSet<>();
+
     public void renderHud(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.options.hudHidden) return;
@@ -66,7 +68,13 @@ public final class HudManager {
         for (int i = 0, n = elements.size(); i < n; i++) {
             HudElement el = elements.get(i);
             if (el.shouldRender()) {
-                el.render(ctx, mc, false);
+                try {
+                    el.render(ctx, mc, false);
+                } catch (Throwable t) {
+                    if (loggedRenderErrors.add(el.getId())) {
+                        com.skyclient.SkyClientMod.LOGGER.warn("HUD element '{}' threw during render", el.getId(), t);
+                    }
+                }
             }
         }
     }

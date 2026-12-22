@@ -1,4 +1,4 @@
-use crate::config::instance_dir;
+use crate::config::{instance_dir, launcher_root_dir};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
@@ -144,6 +144,22 @@ struct ModrinthFile {
 
 #[derive(Deserialize)]
 struct ModrinthProject {
+    #[serde(default)]
+    id: String,
+    slug: String,
+    title: String,
+    description: String,
+    icon_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthHashVersion {
+    project_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ModrinthIconCacheEntry {
     slug: String,
     title: String,
     description: String,
@@ -924,3 +940,213 @@ pub fn check_instance_conflicts(
     Ok(warnings)
 }
 
+fn modrinth_icon_cache_path() -> Result<PathBuf, String> {
+    Ok(launcher_root_dir()?.join("modrinth_icon_cache.json"))
+}
+
+fn load_modrinth_icon_cache() -> HashMap<String, Option<ModrinthIconCacheEntry>> {
+    let Ok(path) = modrinth_icon_cache_path() else {
+        return HashMap::new();
+    };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn save_modrinth_icon_cache(cache: &HashMap<String, Option<ModrinthIconCacheEntry>>) {
+    let Ok(path) = modrinth_icon_cache_path() else {
+        return;
+    };
+    if let Ok(raw) = serde_json::to_string(cache) {
+        let _ = fs::write(path, raw);
+    }
+}
+
+fn sha1_hex_file(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    let mut hasher = Sha1::new();
+    hasher.update(&bytes);
+    Some(format!("{:x}", hasher.finalize()))
+}
+
+fn is_placeholder_summary(summary: &str) -> bool {
+    let low = summary.trim().to_ascii_lowercase();
+    low.is_empty()
+        || low.contains("imported from")
+        || low.contains("mrpack override")
+        || low.contains("prism override")
+        || low == "mod"
+        || low == "local mod"
+}
+
+/// Resolves real Modrinth icons (and cleaner metadata) for imported mods via batched SHA-1 lookups.
+/// Custom mods that do not exist on Modrinth are cached as misses and cleanly ignored with zero errors.
+pub async fn resolve_instance_modrinth_icons(
+    client: &Client,
+    instance_id: &str,
+) -> Result<usize, String> {
+    let inst_dir = instance_dir(instance_id)?;
+    let mut manifest = load_manifest(&inst_dir);
+    let mut targets: Vec<(String, PathBuf, Option<String>)> = Vec::new();
+
+    for (slug, entry) in &manifest.items {
+        if slug == "sky-client" || entry.icon_url.is_some() {
+            continue;
+        }
+        let dir = subfolder_for_type(&inst_dir, &entry.content_type);
+        let active = dir.join(&entry.file_name);
+        let disabled = dir.join(format!("{}.disabled", entry.file_name));
+        let path = if active.exists() {
+            active
+        } else if disabled.exists() {
+            disabled
+        } else {
+            continue;
+        };
+        targets.push((slug.clone(), path, entry.sha1.clone()));
+    }
+
+    if targets.is_empty() {
+        return Ok(0);
+    }
+
+    // Hash unhashed archives off the async runtime thread.
+    let hashed_targets = tokio::task::spawn_blocking(move || {
+        targets
+            .into_iter()
+            .filter_map(|(slug, path, existing_sha1)| {
+                let sha1 = existing_sha1
+                    .filter(|s| s.len() == 40)
+                    .or_else(|| sha1_hex_file(&path))?;
+                Some((slug, sha1.to_ascii_lowercase()))
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| format!("Failed hashing imported mods: {e}"))?;
+
+    if hashed_targets.is_empty() {
+        return Ok(0);
+    }
+
+    let mut cache = load_modrinth_icon_cache();
+    let mut manifest_dirty = false;
+    let mut cache_dirty = false;
+    let mut updated_count = 0usize;
+    let mut uncached_hashes: Vec<String> = Vec::new();
+
+    for (slug, sha1) in &hashed_targets {
+        if let Some(entry) = manifest.items.get_mut(slug) {
+            if entry.sha1.as_deref() != Some(sha1.as_str()) {
+                entry.sha1 = Some(sha1.clone());
+                manifest_dirty = true;
+            }
+        }
+        if !cache.contains_key(sha1) && !uncached_hashes.contains(sha1) {
+            uncached_hashes.push(sha1.clone());
+        }
+    }
+
+    for chunk in uncached_hashes.chunks(100) {
+        let payload = serde_json::json!({
+            "hashes": chunk,
+            "algorithm": "sha1"
+        });
+        let version_map: HashMap<String, ModrinthHashVersion> = match client
+            .post("https://api.modrinth.com/v2/version_files")
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                resp.json::<HashMap<String, ModrinthHashVersion>>().await.unwrap_or_default()
+            }
+            _ => continue,
+        };
+
+        let mut unique_project_ids: Vec<String> = Vec::new();
+        for ver in version_map.values() {
+            if !ver.project_id.is_empty() && !unique_project_ids.contains(&ver.project_id) {
+                unique_project_ids.push(ver.project_id.clone());
+            }
+        }
+
+        let mut projects_by_id: HashMap<String, ModrinthProject> = HashMap::new();
+        for id_chunk in unique_project_ids.chunks(100) {
+            let Ok(ids_json) = serde_json::to_string(id_chunk) else {
+                continue;
+            };
+            let url = format!(
+                "https://api.modrinth.com/v2/projects?ids={}",
+                urlencoding::encode(&ids_json)
+            );
+            if let Ok(resp) = client.get(&url).send().await {
+                if resp.status().is_success() {
+                    if let Ok(projects) = resp.json::<Vec<ModrinthProject>>().await {
+                        for p in projects {
+                            if !p.id.is_empty() {
+                                projects_by_id.insert(p.id.clone(), p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for sha1 in chunk {
+            if let Some(ver) = version_map.get(sha1) {
+                if let Some(proj) = projects_by_id.get(&ver.project_id) {
+                    cache.insert(
+                        sha1.clone(),
+                        Some(ModrinthIconCacheEntry {
+                            slug: proj.slug.clone(),
+                            title: proj.title.clone(),
+                            description: proj.description.clone(),
+                            icon_url: proj.icon_url.clone(),
+                        }),
+                    );
+                    cache_dirty = true;
+                    continue;
+                }
+            }
+            // Custom / non-Modrinth mod: cache None so we silently skip it in future runs.
+            cache.insert(sha1.clone(), None);
+            cache_dirty = true;
+        }
+    }
+
+    for (slug, sha1) in &hashed_targets {
+        if let Some(Some(meta)) = cache.get(sha1) {
+            if let Some(entry) = manifest.items.get_mut(slug) {
+                if let Some(ref icon) = meta.icon_url {
+                    if !icon.trim().is_empty() && entry.icon_url.is_none() {
+                        entry.icon_url = Some(icon.clone());
+                        updated_count += 1;
+                        manifest_dirty = true;
+                    }
+                }
+                if is_placeholder_summary(&entry.summary) && !meta.description.trim().is_empty() {
+                    entry.summary = meta.description.clone();
+                    manifest_dirty = true;
+                }
+                if (entry.name.eq_ignore_ascii_case(&entry.file_name)
+                    || entry.name.contains(".jar"))
+                    && !meta.title.trim().is_empty()
+                {
+                    entry.name = meta.title.clone();
+                    manifest_dirty = true;
+                }
+            }
+        }
+    }
+
+    if cache_dirty {
+        save_modrinth_icon_cache(&cache);
+    }
+    if manifest_dirty {
+        let _ = save_manifest(&inst_dir, &manifest);
+    }
+
+    Ok(updated_count)
+}

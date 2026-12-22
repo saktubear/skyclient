@@ -54,6 +54,16 @@ export interface MinecraftProfileDetails {
   capes: ProfileCapeInfo[];
 }
 
+export interface SkinPreset {
+  id: string;
+  name: string;
+  variant: 'classic' | 'slim' | string;
+  pngBase64: string;
+  capeId?: string | null;
+  capeAlias?: string | null;
+  createdAt: number;
+}
+
 export interface ResolvedPlayerSkin {
   username: string;
   uuid?: string | null;
@@ -443,32 +453,87 @@ function emitPreviewEvent<T>(event: string, payload: T) {
   previewListeners.get(event)?.forEach((fn) => fn(payload));
 }
 
+const SKIN_PRESETS_KEY = 'sky-launcher-skin-presets-v1';
+
+function readPreviewSkinPresets(): SkinPreset[] {
+  try {
+    const raw = localStorage.getItem(SKIN_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SkinPreset[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePreviewSkinPresets(presets: SkinPreset[]): SkinPreset[] {
+  try {
+    localStorage.setItem(SKIN_PRESETS_KEY, JSON.stringify(presets));
+  } catch {
+    // Ignore storage quota errors in preview mode.
+  }
+  return presets;
+}
+
+const resolvedModrinthMetaCache = new Map<
+  string,
+  { iconUrl: string | null; title?: string; description?: string }
+>();
+const missingModrinthSlugCache = new Set<string>();
+
 export async function hydrateModrinthIcons(
   items: LauncherContentItem[],
 ): Promise<Record<string, { iconUrl: string | null; title?: string; description?: string }>> {
-  const missing = items.filter((i) => !i.iconUrl && i.slug !== 'sky-client').map((i) => i.slug);
-  if (missing.length === 0) return {};
+  const out: Record<string, { iconUrl: string | null; title?: string; description?: string }> = {};
+  const toFetch: string[] = [];
+
+  for (const item of items) {
+    if (item.iconUrl || item.slug === 'sky-client') continue;
+    const cached = resolvedModrinthMetaCache.get(item.slug);
+    if (cached) {
+      out[item.slug] = cached;
+      continue;
+    }
+    if (missingModrinthSlugCache.has(item.slug)) continue;
+    if (!toFetch.includes(item.slug)) {
+      toFetch.push(item.slug);
+    }
+  }
+
+  if (toFetch.length === 0) return out;
+
   try {
-    const idsParam = encodeURIComponent(JSON.stringify(missing));
-    const res = await fetch(`https://api.modrinth.com/v2/projects?ids=${idsParam}`);
-    if (!res.ok) return {};
-    const list = (await res.json()) as Array<{
-      slug: string;
-      title: string;
-      description: string;
-      icon_url: string | null;
-    }>;
-    const out: Record<string, { iconUrl: string | null; title?: string; description?: string }> = {};
-    for (const p of list) {
-      out[p.slug] = {
-        iconUrl: p.icon_url,
-        title: p.title,
-        description: p.description,
-      };
+    for (let i = 0; i < toFetch.length; i += 100) {
+      const chunk = toFetch.slice(i, i + 100);
+      const idsParam = encodeURIComponent(JSON.stringify(chunk));
+      const res = await fetch(`https://api.modrinth.com/v2/projects?ids=${idsParam}`);
+      if (!res.ok) continue;
+      const list = (await res.json()) as Array<{
+        slug: string;
+        title: string;
+        description: string;
+        icon_url: string | null;
+      }>;
+      const foundSlugs = new Set<string>();
+      for (const p of list) {
+        const entry = {
+          iconUrl: p.icon_url,
+          title: p.title,
+          description: p.description,
+        };
+        resolvedModrinthMetaCache.set(p.slug, entry);
+        out[p.slug] = entry;
+        foundSlugs.add(p.slug);
+      }
+      for (const slug of chunk) {
+        if (!foundSlugs.has(slug)) {
+          missingModrinthSlugCache.add(slug);
+        }
+      }
     }
     return out;
   } catch {
-    return {};
+    return out;
   }
 }
 
@@ -1202,6 +1267,61 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         emitPreviewEvent<GameExitEvent>('game-exited', { instanceId, exitCode: 0 });
       }, 4500);
       return undefined as T;
+    }
+    case 'refresh_instance_mod_icons': {
+      const instanceId = String(args?.instanceId ?? state.activeInstanceId);
+      const list = state.contentByInstance[instanceId] ?? [];
+      const hydrated = await hydrateModrinthIcons(list);
+      if (Object.keys(hydrated).length === 0) return state as T;
+      const nextList = list.map((item) => {
+        const meta = hydrated[item.slug];
+        if (!meta) return item;
+        return {
+          ...item,
+          iconUrl: item.iconUrl || meta.iconUrl,
+        };
+      });
+      const nextState = writePreviewState({
+        ...state,
+        contentByInstance: {
+          ...state.contentByInstance,
+          [instanceId]: nextList,
+        },
+      });
+      return nextState as T;
+    }
+    case 'list_skin_presets': {
+      return readPreviewSkinPresets() as T;
+    }
+    case 'save_skin_preset': {
+      const name = String(args?.name ?? 'Untitled Preset').trim() || 'Untitled Preset';
+      const variant = args?.variant === 'slim' ? 'slim' : 'classic';
+      const pngBase64 = String(args?.pngBase64 ?? '');
+      const capeId = args?.capeId ? String(args.capeId) : null;
+      const capeAlias = args?.capeAlias ? String(args.capeAlias) : null;
+      if (!pngBase64) throw new Error('Missing skin image data.');
+      const next: SkinPreset = {
+        id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name,
+        variant,
+        pngBase64,
+        capeId,
+        capeAlias,
+        createdAt: Math.floor(Date.now() / 1000),
+      };
+      return writePreviewSkinPresets([next, ...readPreviewSkinPresets()]) as T;
+    }
+    case 'rename_skin_preset': {
+      const id = String(args?.id ?? '');
+      const name = String(args?.name ?? '').trim();
+      if (!name) return readPreviewSkinPresets() as T;
+      const next = readPreviewSkinPresets().map((p) => (p.id === id ? { ...p, name } : p));
+      return writePreviewSkinPresets(next) as T;
+    }
+    case 'delete_skin_preset': {
+      const id = String(args?.id ?? '');
+      const next = readPreviewSkinPresets().filter((p) => p.id !== id);
+      return writePreviewSkinPresets(next) as T;
     }
     default:
       return state as T;

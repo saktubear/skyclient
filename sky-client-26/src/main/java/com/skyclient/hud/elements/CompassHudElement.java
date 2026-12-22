@@ -33,27 +33,23 @@ public class CompassHudElement extends HudElement {
         // Center notch indicator
         ctx.fill(centerX, 1, centerX + 1, 5, resolveAccentColor());
 
-        ctx.enableScissor(
-                getRenderX(ctx.guiWidth()) + 4,
-                getRenderY(ctx.guiHeight()),
-                getRenderX(ctx.guiWidth()) + Math.round((cachedWidth - 4) * getScaleX()),
-                getRenderY(ctx.guiHeight()) + Math.round(cachedHeight * getScaleY())
-        );
-
-        float pxPerDeg = 1.15f;
-        for (int i = 0; i < 8; i++) {
-            float targetDeg = i * 45.0f;
-            float diff = wrapAngle(targetDeg - normYaw);
-            if (Math.abs(diff) > 85f) continue;
-            int drawX = Math.round(centerX + diff * pxPerDeg);
-            String label = CARDINALS[i];
-            boolean cardinal = (i % 2 == 0);
-            int col = cardinal ? resolveTextColor() : RenderUtils.withAlpha(0x94A3B8, getOpacity());
-            int lw = tr.width(label);
-            ctx.text(tr, label, drawX - lw / 2, 7, col, useDropShadow());
+        ctx.enableScissor(4, 0, cachedWidth - 4, cachedHeight);
+        try {
+            float pxPerDeg = 1.15f;
+            for (int i = 0; i < 8; i++) {
+                float targetDeg = i * 45.0f;
+                float diff = wrapAngle(targetDeg - normYaw);
+                if (Math.abs(diff) > 85f) continue;
+                int drawX = Math.round(centerX + diff * pxPerDeg);
+                String label = CARDINALS[i];
+                boolean cardinal = (i % 2 == 0);
+                int col = cardinal ? resolveTextColor() : RenderUtils.withAlpha(0x94A3B8, getOpacity());
+                int lw = tr.width(label);
+                ctx.text(tr, label, drawX - lw / 2, 7, col, useDropShadow());
+            }
+        } finally {
+            ctx.disableScissor();
         }
-
-        ctx.disableScissor();
     }
 
     private static float wrapAngle(float deg) {

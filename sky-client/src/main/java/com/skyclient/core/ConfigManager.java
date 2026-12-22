@@ -8,6 +8,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -15,9 +17,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 public final class ConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("SkyClient");
@@ -295,7 +300,100 @@ public final class ConfigManager {
         return root;
     }
 
+    private static final String SHARE_PREFIX = "SKY1:";
+    private static final int MAX_SHARE_CODE_CHARS = 32768;
+    private static final int MAX_SHARE_JSON_BYTES = 65536;
+    private static final Gson COMPACT_GSON = new Gson();
+
+    /**
+     * Exports all registered modules (enabled + settings) and HUD element layouts
+     * into a compact, URL-safe SKY1 share code.
+     */
+    public String exportShareCode() {
+        JsonObject root = serializeCurrentConfig();
+        root.addProperty("shareFormat", 1);
+        byte[] utf8 = COMPACT_GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+             GZIPOutputStream gzip = new GZIPOutputStream(baos)) {
+            gzip.write(utf8);
+            gzip.finish();
+            String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(baos.toByteArray());
+            return SHARE_PREFIX + encoded;
+        } catch (IOException e) {
+            LOGGER.error("Failed to generate Sky Client share code", e);
+            return "";
+        }
+    }
+
+    /**
+     * Safely validates, decompresses, and imports a SKY1 share code into active modules and HUD elements.
+     * Returns a user-facing summary message on success, or throws IllegalArgumentException on invalid input.
+     */
+    public String importShareCode(String rawInput) {
+        if (rawInput == null) {
+            throw new IllegalArgumentException("Share code is empty");
+        }
+        String trimmed = rawInput.trim().replaceAll("\\s+", "");
+        if (!trimmed.startsWith(SHARE_PREFIX)) {
+            throw new IllegalArgumentException("Invalid code (must start with SKY1:)");
+        }
+        if (trimmed.length() <= SHARE_PREFIX.length()) {
+            throw new IllegalArgumentException("Share code is missing data");
+        }
+        if (trimmed.length() > MAX_SHARE_CODE_CHARS) {
+            throw new IllegalArgumentException("Share code is too large");
+        }
+
+        byte[] compressed;
+        try {
+            compressed = Base64.getUrlDecoder().decode(trimmed.substring(SHARE_PREFIX.length()));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Share code contains invalid characters");
+        }
+
+        String json;
+        try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed));
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[1024];
+            int total = 0;
+            int read;
+            while ((read = gzip.read(buf)) != -1) {
+                total += read;
+                if (total > MAX_SHARE_JSON_BYTES) {
+                    throw new IllegalArgumentException("Decoded config exceeds safety limit");
+                }
+                out.write(buf, 0, read);
+            }
+            json = out.toString(StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not decompress share code");
+        }
+
+        JsonObject root;
+        try {
+            JsonElement el = JsonParser.parseString(json);
+            if (!el.isJsonObject()) {
+                throw new IllegalArgumentException("Share code payload is invalid");
+            }
+            root = el.getAsJsonObject();
+        } catch (JsonParseException e) {
+            throw new IllegalArgumentException("Share code JSON is corrupted");
+        }
+
+        int[] counts = applyJsonConfigCounted(root);
+        save();
+        return "Imported " + counts[0] + " mods & " + counts[1] + " HUD items";
+    }
+
     private void applyJsonConfig(JsonObject root) {
+        applyJsonConfigCounted(root);
+    }
+
+    private int[] applyJsonConfigCounted(JsonObject root) {
+        int modCount = 0;
+        int hudCount = 0;
         if (root.has("modules") && root.get("modules").isJsonObject()) {
             JsonObject modulesObj = root.getAsJsonObject("modules");
             for (Module m : ModuleManager.getInstance().getAll()) {
@@ -312,6 +410,7 @@ public final class ConfigManager {
                             }
                         }
                     }
+                    modCount++;
                 }
             }
         }
@@ -320,12 +419,14 @@ public final class ConfigManager {
             for (HudElement el : HudManager.getInstance().getElements()) {
                 if (hudObj.has(el.getId()) && hudObj.get(el.getId()).isJsonObject()) {
                     el.fromJson(hudObj.getAsJsonObject(el.getId()));
+                    hudCount++;
                 }
             }
         }
         ModuleManager.getInstance().rebuildEnabledCache();
         HudManager.getInstance().markAllDirty();
         KeybindManager.getInstance().syncToVanillaBindings();
+        return new int[]{modCount, hudCount};
     }
 
     private String sanitizeName(String name) {

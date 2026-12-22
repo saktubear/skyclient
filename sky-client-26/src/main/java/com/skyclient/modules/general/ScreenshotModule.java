@@ -31,6 +31,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -84,14 +85,16 @@ public class ScreenshotModule extends Module {
     }
 
     public static void handleCopyClick(Optional<Tag> payload, Minecraft mc) {
-        if (payload.isEmpty()) return;
-        String path = payload.get().asString().orElse(null);
-        if (path == null || path.isBlank()) return;
-        File file = new File(path);
-        if (!file.isFile()) {
-            notifyUser(mc, "Screenshot file not found", false);
+        if (payload.isEmpty()) {
+            notifyUser(mc, "Missing screenshot path", false);
             return;
         }
+        String path = payload.get().asString().orElse(null);
+        if (path == null || path.isBlank()) {
+            notifyUser(mc, "Invalid screenshot path", false);
+            return;
+        }
+        File file = new File(path);
         copyScreenshotAsync(file, mc, true);
     }
 
@@ -118,18 +121,39 @@ public class ScreenshotModule extends Module {
 
     private static void copyScreenshotAsync(File file, Minecraft mc, boolean notify) {
         Util.ioPool().execute(() -> {
+            if (!waitForFileReady(file)) {
+                if (notify && mc != null) {
+                    notifyUser(mc, "Screenshot file not found or still saving", false);
+                }
+                return;
+            }
             boolean ok = copyImageToSystemClipboard(file);
             if (notify && mc != null) {
-                notifyUser(mc, ok ? "Copied screenshot to clipboard!" : "Could not access system image clipboard", ok);
+                notifyUser(mc, ok ? "Copied screenshot to clipboard!" : "Failed to copy screenshot (check game log)", ok);
             }
         });
+    }
+
+    private static boolean waitForFileReady(File file) {
+        for (int i = 0; i < 4; i++) {
+            if (file.isFile() && file.length() > 0L) {
+                return true;
+            }
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return file.isFile() && file.length() > 0L;
     }
 
     private static void notifyUser(Minecraft mc, String message, boolean success) {
         if (mc == null) return;
         mc.execute(() -> {
             Component badge = Component.literal(message).withStyle(success ? ChatFormatting.GREEN : ChatFormatting.RED);
-            if (mc.gui.hud != null) {
+            if (mc.gui != null && mc.gui.hud != null) {
                 mc.gui.hud.setOverlayMessage(badge, false);
             }
         });
@@ -137,75 +161,112 @@ public class ScreenshotModule extends Module {
 
     private static boolean copyImageToSystemClipboard(File file) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            if (tryWindowsPowerShellClipboard(file)) return true;
+            if (tryAwtClipboard(file)) return true;
+            return false;
+        }
         if (os.contains("linux") || os.contains("unix")) {
             if (tryLinuxClipboardCommand(file)) return true;
         } else if (os.contains("mac")) {
             if (tryMacClipboardCommand(file)) return true;
         }
-        if (tryAwtClipboard(file)) return true;
-        if (os.contains("win")) {
-            return tryWindowsPowerShellClipboard(file);
-        }
-        return false;
+        return tryAwtClipboard(file);
     }
 
     private static boolean tryLinuxClipboardCommand(File file) {
-        // Wayland first if WAYLAND_DISPLAY is active, then X11 xclip
         String wayland = System.getenv("WAYLAND_DISPLAY");
-        if (wayland != null && !wayland.isBlank()) {
+        String sessionType = System.getenv("XDG_SESSION_TYPE");
+        boolean preferWayland = (wayland != null && !wayland.isBlank())
+                || (sessionType != null && sessionType.equalsIgnoreCase("wayland"));
+        if (preferWayland) {
             if (runPipeCommand(file, "wl-copy", "--type", "image/png")) return true;
         }
-        if (runCommand("xclip", "-selection", "clipboard", "-t", "image/png", "-i", file.getAbsolutePath())) {
+        if (runCommand(null, "xclip", "-selection", "clipboard", "-t", "image/png", "-i", file.getAbsolutePath())) {
             return true;
         }
         return runPipeCommand(file, "wl-copy", "--type", "image/png");
     }
 
     private static boolean tryMacClipboardCommand(File file) {
-        String escaped = file.getAbsolutePath().replace("\\", "\\\\").replace("\"", "\\\"");
-        String script = "set the clipboard to (read (POSIX file \"" + escaped + "\") as «class PNGf»)";
-        return runCommand("osascript", "-e", script);
+        String path = file.getAbsolutePath();
+        String pngScript = "set the clipboard to (read (POSIX file (system attribute \"SKYCLIENT_SHOT_PATH\")) as «class PNGf»)";
+        if (runCommand(path, "osascript", "-e", pngScript)) return true;
+        String tiffScript = "set the clipboard to (read (POSIX file (system attribute \"SKYCLIENT_SHOT_PATH\")) as TIFF picture)";
+        return runCommand(path, "osascript", "-e", tiffScript);
     }
 
     private static boolean tryWindowsPowerShellClipboard(File file) {
-        String escaped = file.getAbsolutePath().replace("'", "''");
         String ps = "Add-Type -AssemblyName System.Windows.Forms; "
-                + "[System.Windows.Forms.Clipboard]::SetImage([System.Drawing.Image]::FromFile('" + escaped + "'))";
-        return runCommand("powershell", "-NoProfile", "-STA", "-Command", ps);
+                + "Add-Type -AssemblyName System.Drawing; "
+                + "$bytes = [System.IO.File]::ReadAllBytes($env:SKYCLIENT_SHOT_PATH); "
+                + "$ms = New-Object System.IO.MemoryStream(,$bytes); "
+                + "$img = [System.Drawing.Image]::FromStream($ms); "
+                + "$bmp = New-Object System.Drawing.Bitmap($img); "
+                + "try { [System.Windows.Forms.Clipboard]::SetImage($bmp); } "
+                + "finally { $bmp.Dispose(); $img.Dispose(); $ms.Dispose(); }";
+        String path = file.getAbsolutePath();
+        if (runCommand(path, "powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", ps)) return true;
+        return runCommand(path, "pwsh.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", ps);
     }
 
     private static boolean tryAwtClipboard(File file) {
         try {
             if (GraphicsEnvironment.isHeadless()) {
-                System.setProperty("java.awt.headless", "false");
+                SkyClient26Mod.LOGGER.warn("AWT clipboard skipped: JVM is headless");
+                return false;
             }
-            BufferedImage img = ImageIO.read(file);
-            if (img == null) return false;
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new ImageSelection(img), null);
+            BufferedImage raw = ImageIO.read(file);
+            if (raw == null) {
+                SkyClient26Mod.LOGGER.warn("AWT clipboard failed: ImageIO returned null for {}", file);
+                return false;
+            }
+            BufferedImage argb = new BufferedImage(raw.getWidth(), raw.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g = argb.createGraphics();
+            g.drawImage(raw, 0, 0, null);
+            g.dispose();
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new ImageSelection(argb), null);
             return true;
         } catch (Throwable t) {
-            SkyClient26Mod.LOGGER.debug("AWT image clipboard fallback failed", t);
+            SkyClient26Mod.LOGGER.warn("AWT image clipboard fallback failed: {}", t.getMessage());
             return false;
         }
     }
 
-    private static boolean runCommand(String... cmd) {
+    private static boolean runCommand(String shotPathEnv, String... cmd) {
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            return p.waitFor() == 0;
-        } catch (Throwable ignored) {
+            ProcessBuilder pb = new ProcessBuilder(cmd)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
+            if (shotPathEnv != null) {
+                pb.environment().put("SKYCLIENT_SHOT_PATH", shotPathEnv);
+            }
+            Process p = pb.start();
+            boolean finished = p.waitFor(5L, TimeUnit.SECONDS);
+            if (!finished) {
+                // Tools like xclip/wl-copy can stay alive serving the clipboard; treat as failure only if exited non-zero
+                return false;
+            }
+            return p.exitValue() == 0;
+        } catch (Throwable t) {
+            SkyClient26Mod.LOGGER.warn("Clipboard command {} failed: {}", cmd[0], t.getMessage());
             return false;
         }
     }
 
     private static boolean runPipeCommand(File file, String... cmd) {
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            ProcessBuilder pb = new ProcessBuilder(cmd)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
+            Process p = pb.start();
             try (OutputStream os = p.getOutputStream()) {
                 Files.copy(file.toPath(), os);
             }
-            return p.waitFor() == 0;
-        } catch (Throwable ignored) {
+            boolean finished = p.waitFor(5L, TimeUnit.SECONDS);
+            return finished && p.exitValue() == 0;
+        } catch (Throwable t) {
+            SkyClient26Mod.LOGGER.warn("Clipboard pipe command {} failed: {}", cmd[0], t.getMessage());
             return false;
         }
     }

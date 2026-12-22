@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 public class ComboHudElement extends HudElement {
     private int comboCount = 0;
     private long lastHitMs = 0L;
+    private net.minecraft.client.player.LocalPlayer lastPlayerRef = null;
 
     public ComboHudElement() {
         super("combo", "Combo Counter", "combo", 0.02, 0.48, false);
@@ -39,12 +40,17 @@ public class ComboHudElement extends HudElement {
         if (editorPreview) {
             cachedText = "5 Hit Combo";
         } else {
+            if (mc.player != lastPlayerRef) {
+                lastPlayerRef = mc.player;
+                comboCount = 0;
+                lastHitMs = 0L;
+            }
             if (comboCount > 0 && System.currentTimeMillis() - lastHitMs > 4500L) {
                 comboCount = 0;
             }
             cachedText = comboCount > 0 ? (comboCount + " Hit Combo") : "No Combo";
         }
-        cachedWidth = Math.max(64, Math.round(mc.font.width(cachedText) * getTextSize()) + 10);
-        cachedHeight = Math.max(13, Math.round(mc.font.lineHeight * getTextSize()) + 6);
+        cachedWidth = Math.max(64, Math.round(mc.font.width(cachedText) * getTextSize()) + getPaddingX() * 2);
+        cachedHeight = Math.max(13, Math.round(mc.font.lineHeight * getTextSize()) + getPaddingY() * 2);
     }
 }

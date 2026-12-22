@@ -458,9 +458,11 @@ public abstract class HudElement {
     public void render(GuiGraphicsExtractor ctx, Minecraft mc, boolean editorPreview) {
         long now = System.currentTimeMillis();
         long minInterval = getMinRefreshIntervalMs();
-        PerformanceModeModule perf = getPerfModule();
-        if (perf != null && perf.isEnabled()) {
-            minInterval = Math.max(minInterval, perf.getHudRefreshIntervalMs());
+        if (!ignorePerfThrottle()) {
+            PerformanceModeModule perf = getPerfModule();
+            if (perf != null && perf.isEnabled()) {
+                minInterval = Math.max(minInterval, perf.getHudRefreshIntervalMs());
+            }
         }
 
         if (dirty || (minInterval > 0 && now - lastRefreshMs >= minInterval)) {
@@ -475,14 +477,21 @@ public abstract class HudElement {
         int ry = getRenderY(screenH);
 
         ctx.pose().pushMatrix();
-        ctx.pose().translate(rx, ry);
-        ctx.pose().scale(scaleX, scaleY);
-        drawCached(ctx, mc, editorPreview);
-        ctx.pose().popMatrix();
+        try {
+            ctx.pose().translate(rx, ry);
+            ctx.pose().scale(scaleX, scaleY);
+            drawCached(ctx, mc, editorPreview);
+        } finally {
+            ctx.pose().popMatrix();
+        }
     }
 
     protected long getMinRefreshIntervalMs() {
         return 0L; // 0 = purely event-driven unless overridden for clock/FPS/ping
+    }
+
+    protected boolean ignorePerfThrottle() {
+        return false;
     }
 
     protected int resolveTextColor() {
@@ -566,14 +575,17 @@ public abstract class HudElement {
             }
         } else {
             ctx.pose().pushMatrix();
-            ctx.pose().translate(boxX + offsetX, boxY);
-            ctx.pose().scale(textSize, textSize);
-            if (useSmooth) {
-                com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, 0, 0, color, false);
-            } else {
-                ctx.text(tr, text, 0, 0, color, useDropShadow());
+            try {
+                ctx.pose().translate(boxX + offsetX, boxY);
+                ctx.pose().scale(textSize, textSize);
+                if (useSmooth) {
+                    com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, 0, 0, color, false);
+                } else {
+                    ctx.text(tr, text, 0, 0, color, useDropShadow());
+                }
+            } finally {
+                ctx.pose().popMatrix();
             }
-            ctx.pose().popMatrix();
         }
     }
 

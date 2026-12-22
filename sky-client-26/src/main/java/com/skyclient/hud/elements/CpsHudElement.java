@@ -77,7 +77,7 @@ public class CpsHudElement extends HudElement {
     protected void refreshCache(Minecraft mc, boolean editorPreview) {
         int l = editorPreview ? 12 : getLeftCps();
         int r = editorPreview ? 8 : getRightCps();
-        if (l != lastLeftCps || r != lastRightCps || cachedText.isEmpty()) {
+        if (dirty || l != lastLeftCps || r != lastRightCps || cachedText.isEmpty()) {
             lastLeftCps = l;
             lastRightCps = r;
             String core = showRightClick ? (l + " | " + r) : String.valueOf(l);

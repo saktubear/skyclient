@@ -130,14 +130,14 @@ public class HudEditorScreen extends Screen {
         RenderUtils.drawSoftShadow(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 6);
         boolean modsHover = UiWidgets.hit(mouseX, mouseY, modsBtnX, modsBtnY, modsBtnW, modsBtnH);
         RenderUtils.drawGlassPanel(ctx, modsBtnX, modsBtnY, modsBtnW, modsBtnH, 6,
-                modsHover ? 0xEB22262D : 0xDE16181D, modsHover ? 0xFFFFFFFF : accent);
+                modsHover ? 0xF01C2029 : 0xE612151C, modsHover ? 0xFFFFFFFF : accent);
         UiWidgets.drawSkyCrest(ctx, modsBtnX + 12, modsBtnY + 7, 20, accent);
         UiWidgets.drawSmoothBold(ctx, this.font, "MODS", modsBtnX + 44, modsBtnY + 13, UiWidgets.TEXT_PRIMARY, false);
 
         String menuKeyLabel = (theme != null && !theme.menuKey.isUnbound()) ? theme.menuKey.getDisplayName() : "RSHIFT";
-        String hint = "Drag to move  ·  Drag corners or edges to resize  ·  Click Gear for settings  ·  " + menuKeyLabel + " / ESC to close";
+        String hint = "Drag to move  ·  Corners/edges to resize  ·  Gear for options  ·  " + menuKeyLabel + " / ESC to exit";
         int hw = UiWidgets.smoothWidth(this.font, hint);
-        UiWidgets.drawSmooth(ctx, this.font, hint, (this.width - hw) / 2, this.height - 14, 0xB0A1A1AA, false);
+        UiWidgets.drawSmooth(ctx, this.font, hint, (this.width - hw) / 2, this.height - 14, 0xCCA1A9B8, false);
     }
 
     private void drawElementOverlayControls(GuiGraphicsExtractor ctx, HudElement el, int mouseX, int mouseY, int accent) {

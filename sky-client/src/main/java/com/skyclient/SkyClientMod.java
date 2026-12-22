@@ -10,6 +10,7 @@ import com.skyclient.modules.general.ChatPositionModule;
 import com.skyclient.modules.general.ScoreboardPositionModule;
 import com.skyclient.modules.general.TimeWeatherModule;
 import com.skyclient.modules.hud.HudModuleBootstrap;
+import com.skyclient.modules.hud.SaturationModule;
 import com.skyclient.modules.performance.PerformanceModeModule;
 import com.skyclient.modules.performance.UnfocusedFpsModule;
 import com.skyclient.modules.pvp.*;
@@ -17,6 +18,7 @@ import com.skyclient.modules.settings.ClientThemeModule;
 import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -39,6 +41,7 @@ public class SkyClientMod implements ClientModInitializer {
 
         // Register HUD elements & HUD modules
         HudModuleBootstrap.registerAll();
+        mods.register(new SaturationModule());
 
         // PvP Modules
         mods.register(new FreelookModule());
@@ -77,6 +80,16 @@ public class SkyClientMod implements ClientModInitializer {
 
         // Register custom HUD layer (HudElementRegistry on 1.21.6+, reflective HudRenderCallback fallback on older Fabric API)
         registerHudLayers(mods);
+
+        // AppleSkin-style food nutrition & saturation tooltips
+        try {
+            ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipType, lines) -> {
+                SaturationModule sat = mods.get(SaturationModule.class);
+                if (sat != null) sat.appendTooltip(stack, lines);
+            });
+        } catch (Throwable t) {
+            LOGGER.warn("ItemTooltipCallback unavailable: {}", t.getMessage());
+        }
 
         // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
@@ -147,6 +160,8 @@ public class SkyClientMod implements ClientModInitializer {
                         new Class<?>[]{callbackClass},
                         (p, method, args) -> {
                             if (args != null && args.length >= 1 && args[0] instanceof DrawContext ctx) {
+                                SaturationModule sat = mods.get(SaturationModule.class);
+                                if (sat != null) sat.renderOverlay(ctx, MinecraftClient.getInstance());
                                 renderSkyOverlaysAndHud(ctx, mods);
                             }
                             return null;
@@ -165,6 +180,14 @@ public class SkyClientMod implements ClientModInitializer {
                     net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.MISC_OVERLAYS,
                     Identifier.of(MOD_ID, "hud"),
                     (context, tickCounter) -> renderSkyOverlaysAndHud(context, mods)
+            );
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementAfter(
+                    net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.FOOD_BAR,
+                    Identifier.of(MOD_ID, "saturation_overlay"),
+                    (context, tickCounter) -> {
+                        SaturationModule sat = mods.get(SaturationModule.class);
+                        if (sat != null) sat.renderOverlay(context, MinecraftClient.getInstance());
+                    }
             );
             net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(
                     net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,

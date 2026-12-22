@@ -4,7 +4,10 @@ import com.skyclient.core.Module;
 import com.skyclient.core.ModuleCategory;
 import com.skyclient.core.setting.BooleanSetting;
 import com.skyclient.core.setting.KeybindSetting;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
 public class ToggleSneakModule extends Module {
@@ -14,6 +17,7 @@ public class ToggleSneakModule extends Module {
 
     private boolean sneakToggled = false;
     private boolean wasSneakKeyDown = false;
+    private boolean forcedSneakKey = false;
 
     public ToggleSneakModule() {
         super("toggle_sneak", "Toggle Sneak", "Tap sneak key to toggle persistent crouching.", ModuleCategory.PVP, false);
@@ -30,31 +34,61 @@ public class ToggleSneakModule extends Module {
     @Override
     protected void onDisable() {
         sneakToggled = false;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.options != null) {
-            mc.options.sneakKey.setPressed(false);
+        wasSneakKeyDown = false;
+        releaseForcedKey(MinecraftClient.getInstance());
+    }
+
+    private void releaseForcedKey(MinecraftClient mc) {
+        if (forcedSneakKey && mc != null && mc.options != null) {
+            mc.options.sneakKey.setPressed(isPhysicalKeyDown(mc, mc.options.sneakKey));
         }
+        forcedSneakKey = false;
+    }
+
+    private static boolean isPhysicalKeyDown(MinecraftClient mc, KeyBinding binding) {
+        if (mc == null || mc.getWindow() == null || binding == null) return false;
+        try {
+            InputUtil.Key key = KeyBindingHelper.getBoundKeyOf(binding);
+            if (key == null || key.equals(InputUtil.UNKNOWN_KEY)) return false;
+            int code = key.getCode();
+            if (key.getCategory() == InputUtil.Type.MOUSE) {
+                return GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), code) == GLFW.GLFW_PRESS;
+            }
+            if (key.getCategory() == InputUtil.Type.KEYSYM && code != GLFW.GLFW_KEY_UNKNOWN) {
+                return InputUtil.isKeyPressed(mc.getWindow(), code);
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     @Override
     public void onTick() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null) return;
+        if (mc.options == null) return;
+        if (mc.player == null || !mc.player.isAlive()) {
+            releaseForcedKey(mc);
+            wasSneakKeyDown = false;
+            return;
+        }
 
-        boolean keyDown = mc.options.sneakKey.isPressed();
-        if (keyDown && !wasSneakKeyDown && mc.currentScreen == null) {
+        boolean screenOpen = mc.currentScreen != null;
+        boolean keyDown = !screenOpen && isPhysicalKeyDown(mc, mc.options.sneakKey);
+        if (keyDown && !wasSneakKeyDown) {
             sneakToggled = !sneakToggled;
         }
         wasSneakKeyDown = keyDown;
 
-        if (disableInGui.getValue() && mc.currentScreen != null) {
+        if ((disableInGui.getValue() && screenOpen)
+                || (disableWhileFlying.getValue() && (mc.player.getAbilities().flying || mc.player.isGliding()))) {
+            releaseForcedKey(mc);
             return;
         }
-        if (disableWhileFlying.getValue() && (mc.player.getAbilities().flying || mc.player.isGliding())) {
-            return;
-        }
+
         if (sneakToggled) {
             mc.options.sneakKey.setPressed(true);
+            forcedSneakKey = true;
+        } else {
+            releaseForcedKey(mc);
         }
     }
 }

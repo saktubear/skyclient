@@ -14,9 +14,24 @@ public class ScreenMixin {
     @Inject(
             method = "handleClickEvent(Lnet/minecraft/text/ClickEvent;Lnet/minecraft/client/MinecraftClient;Lnet/minecraft/client/gui/screen/Screen;)V",
             at = @At("HEAD"),
-            cancellable = true
+            cancellable = true,
+            require = 0
     )
     private static void skyclient$handleCustomClick(ClickEvent clickEvent, MinecraftClient client, Screen screen, CallbackInfo ci) {
+        if (clickEvent instanceof ClickEvent.Custom custom
+                && ScreenshotModule.COPY_ACTION_ID.equals(custom.id())) {
+            ScreenshotModule.handleCopyClick(custom.payload(), client);
+            ci.cancel();
+        }
+    }
+
+    @Inject(
+            method = "handleBasicClickEvent(Lnet/minecraft/text/ClickEvent;Lnet/minecraft/client/MinecraftClient;Lnet/minecraft/client/gui/screen/Screen;)V",
+            at = @At("HEAD"),
+            cancellable = true,
+            require = 0
+    )
+    private static void skyclient$handleBasicCustomClick(ClickEvent clickEvent, MinecraftClient client, Screen screen, CallbackInfo ci) {
         if (clickEvent instanceof ClickEvent.Custom custom
                 && ScreenshotModule.COPY_ACTION_ID.equals(custom.id())) {
             ScreenshotModule.handleCopyClick(custom.payload(), client);

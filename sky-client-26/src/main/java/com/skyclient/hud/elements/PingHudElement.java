@@ -40,7 +40,7 @@ public class PingHudElement extends HudElement {
             PlayerInfo entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             ping = entry != null ? Math.max(0, entry.getLatency()) : 0;
         }
-        if (ping != lastPing || cachedText.isEmpty()) {
+        if (dirty || ping != lastPing || cachedText.isEmpty()) {
             lastPing = ping;
             String core = showSuffix ? (ping + " ms") : String.valueOf(ping);
             cachedText = brackets ? ("[" + core + "]") : core;

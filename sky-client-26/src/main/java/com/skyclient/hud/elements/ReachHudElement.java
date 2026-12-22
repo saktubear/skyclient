@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 public class ReachHudElement extends HudElement {
     private double lastReach = 0.0;
     private long lastHitMs = 0L;
+    private net.minecraft.client.player.LocalPlayer lastPlayerRef = null;
 
     public ReachHudElement() {
         super("reach", "Reach Display", "reach", 0.426, 0.364, true);
@@ -27,12 +28,17 @@ public class ReachHudElement extends HudElement {
         if (editorPreview) {
             cachedText = "2.89 blocks";
         } else {
+            if (mc.player != lastPlayerRef) {
+                lastPlayerRef = mc.player;
+                lastReach = 0.0;
+                lastHitMs = 0L;
+            }
             boolean recent = System.currentTimeMillis() - lastHitMs <= 4000L && lastReach > 0.0;
             cachedText = recent
                     ? String.format(java.util.Locale.ROOT, "%.2f blocks", lastReach)
                     : "0.00 blocks";
         }
-        cachedWidth = Math.max(66, Math.round(mc.font.width(cachedText) * getTextSize()) + 10);
-        cachedHeight = Math.max(13, Math.round(mc.font.lineHeight * getTextSize()) + 6);
+        cachedWidth = Math.max(66, Math.round(mc.font.width(cachedText) * getTextSize()) + getPaddingX() * 2);
+        cachedHeight = Math.max(13, Math.round(mc.font.lineHeight * getTextSize()) + getPaddingY() * 2);
     }
 }

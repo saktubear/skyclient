@@ -17,15 +17,15 @@ import java.util.Map;
  * cached text measurements, and minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xE20A0C10;
-    public static final int BG_HEADER = 0xEC07080B;
-    public static final int BG_SIDEBAR = 0xE8080A0D;
-    public static final int BG_CARD = 0xD8111318;
-    public static final int BG_CARD_HOVER = 0xEA181B22;
-    public static final int BG_CARD_ACTION = 0xE00C0E13;
-    public static final int BG_INPUT = 0xE606070A;
-    public static final int BORDER_SUBTLE = 0x1EFFFFFF;
-    public static final int BORDER_STRONG = 0x38FFFFFF;
+    public static final int BG_WINDOW = 0xE80A0C10;
+    public static final int BG_HEADER = 0xF0080A0E;
+    public static final int BG_SIDEBAR = 0xEC090B0F;
+    public static final int BG_CARD = 0xE611141B;
+    public static final int BG_CARD_HOVER = 0xF0171B24;
+    public static final int BG_CARD_ACTION = 0xE80D1016;
+    public static final int BG_INPUT = 0xEE07090D;
+    public static final int BORDER_SUBTLE = 0x1AFFFFFF;
+    public static final int BORDER_STRONG = 0x34FFFFFF;
     public static final int BORDER_ACCENT = 0xCCFACC15;
     public static final int ACCENT_ICE = 0xFFFACC15;
     public static final int ACCENT_ICE_SOFT = 0xFFFDE047;
@@ -35,10 +35,10 @@ public final class UiWidgets {
     public static final int BTN_DISABLED_HOVER = 0xFFF43F5E;
     public static final int CAT_ALL = 0xFFFACC15;
     public static final int CAT_NEW = 0xFF00AF5C;
-    public static final int CAT_TAG = 0xFF181B22;
-    public static final int TEXT_PRIMARY = 0xFFFFFFFF;
-    public static final int TEXT_SECONDARY = 0xFFD4D8E0;
-    public static final int TEXT_MUTED = 0xFF8E95A2;
+    public static final int CAT_TAG = 0xFF171B23;
+    public static final int TEXT_PRIMARY = 0xFFF8FAFC;
+    public static final int TEXT_SECONDARY = 0xFFCBD5E1;
+    public static final int TEXT_MUTED = 0xFF8B94A5;
 
     public static final Identifier SKY_CREST_TEX = Identifier.of("skyclient", "icon.png");
     public static final StyleSpriteSource SMOOTH_FONT = new StyleSpriteSource.Font(Identifier.of("skyclient", "smooth"));
@@ -200,33 +200,38 @@ public final class UiWidgets {
     public static void drawSlider(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                   String label, String valueText, double normalized, boolean hovered, int accent) {
         normalized = Math.max(0.0, Math.min(1.0, normalized));
-        drawSmooth(ctx, tr, label, x, y, TEXT_PRIMARY, false);
+        drawSmooth(ctx, tr, label, x, y, TEXT_SECONDARY, false);
         int vw = smoothWidth(tr, valueText);
-        drawSmooth(ctx, tr, valueText, x + w - vw, y, ACCENT_ICE_SOFT, false);
+        drawSmooth(ctx, tr, valueText, x + w - vw, y, hovered ? TEXT_PRIMARY : ACCENT_ICE_SOFT, false);
 
         int barY = y + 11;
         int barH = Math.max(4, h - 14);
-        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC0D0F13);
+        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC0D1016);
+        RenderUtils.drawRoundedOutline(ctx, x, barY, w, barH, 2, 0x14FFFFFF);
         int fillW = (int) Math.round(w * normalized);
         if (fillW > 0) {
             RenderUtils.drawRoundedRect(ctx, x, barY, Math.max(4, fillW), barH, 2, accent);
         }
         int knobX = Math.max(x, Math.min(x + w - 8, x + fillW - 4));
+        RenderUtils.drawRoundedRect(ctx, knobX - 1, barY - 3, 10, barH + 6, 4, 0x55000000);
         RenderUtils.drawRoundedRect(ctx, knobX, barY - 2, 8, barH + 4, 3, hovered ? 0xFFFFFFFF : 0xFFE6EAF0);
     }
 
     public static void drawToggleRow(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                      String label, boolean value, boolean hovered, int accent) {
         int bg = hovered ? BG_CARD_HOVER : BG_CARD;
-        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
-        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, hovered ? BORDER_STRONG : BORDER_SUBTLE);
-        drawSmooth(ctx, tr, label, x + 9, y + (h - tr.fontHeight) / 2 + 1, TEXT_PRIMARY, false);
+        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 5, bg);
+        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, hovered ? BORDER_STRONG : BORDER_SUBTLE);
+        drawSmooth(ctx, tr, label, x + 10, y + (h - tr.fontHeight) / 2 + 1, hovered ? TEXT_PRIMARY : TEXT_SECONDARY, false);
 
         int pillW = 30;
         int pillH = 14;
-        int px = x + w - pillW - 8;
+        int px = x + w - pillW - 9;
         int py = y + (h - pillH) / 2;
-        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xFF333740);
+        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xFF2B303A);
+        if (!value) {
+            RenderUtils.drawRoundedOutline(ctx, px, py, pillW, pillH, 7, 0x22FFFFFF);
+        }
         int knobX = value ? (px + pillW - 12) : (px + 2);
         RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, 0xFFFFFFFF);
     }
@@ -254,6 +259,9 @@ public final class UiWidgets {
     public static void drawButton(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                   String label, int bg, int border, int textCol) {
         RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
+        if (w > 12 && h >= 16 && (bg >>> 24) > 0x40) {
+            ctx.fill(x + 4, y + 1, x + w - 4, y + 2, 0x16FFFFFF);
+        }
         if ((border >>> 24) > 0) {
             RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, border);
         }
@@ -375,6 +383,10 @@ public final class UiWidgets {
                 RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 3, 8, 6, 3, color);
                 ctx.fill(cx - 1, cy + 2, cx + 1, cy + 5, color);
             }
+            case "saturation" -> {
+                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 4, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 5, 4, 2, color);
+            }
             case "memory" -> {
                 RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
                 ctx.fill(cx - 3, cy - 2, cx - 1, cy + 2, color);
@@ -388,6 +400,13 @@ public final class UiWidgets {
                 RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
                 ctx.fill(cx - 3, cy - 2, cx + 3, cy - 1, color);
                 ctx.fill(cx - 3, cy + 1, cx + 1, cy + 2, color);
+            }
+            case "media_player" -> {
+                ctx.fill(cx - 4, cy + 2, cx - 2, cy + 5, color);
+                ctx.fill(cx + 2, cy + 1, cx + 4, cy + 4, color);
+                ctx.fill(cx - 2, cy - 4, cx - 1, cy + 4, color);
+                ctx.fill(cx + 3, cy - 5, cx + 4, cy + 3, color);
+                ctx.fill(cx - 2, cy - 5, cx + 4, cy - 3, color);
             }
             default -> RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 8, 3, color);
         }

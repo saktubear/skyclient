@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public class BiomeHudElement extends HudElement {
     private String lastBiomeId = "";
+    private boolean lastPreview = false;
 
     public BiomeHudElement() {
         super("biome", "Biome Display", "biome", 0.01, 0.24, false);
@@ -21,22 +22,25 @@ public class BiomeHudElement extends HudElement {
 
     @Override
     protected void refreshCache(MinecraftClient mc, boolean editorPreview) {
+        boolean preview = editorPreview || mc.player == null || mc.world == null;
+        if (preview != lastPreview) {
+            lastPreview = preview;
+            lastBiomeId = "";
+            dirty = true;
+        }
         String formatted = "Plains";
-        if (!editorPreview && mc.player != null && mc.world != null) {
+        if (!preview) {
             Optional<RegistryKey<Biome>> keyOpt = mc.world.getBiome(mc.player.getBlockPos()).getKey();
-            if (keyOpt.isPresent()) {
-                String path = keyOpt.get().getValue().getPath();
-                if (!path.equals(lastBiomeId)) {
-                    lastBiomeId = path;
-                    formatted = formatBiomeName(path);
-                } else {
-                    return;
-                }
+            String path = keyOpt.isPresent() ? keyOpt.get().getValue().getPath() : "unknown";
+            if (!dirty && path.equals(lastBiomeId) && !cachedText.isEmpty()) {
+                return;
             }
+            lastBiomeId = path;
+            formatted = formatBiomeName(path);
         }
         cachedText = "Biome: " + formatted;
-        cachedWidth = Math.max(64, Math.round(mc.textRenderer.getWidth(cachedText) * getTextSize()) + 10);
-        cachedHeight = Math.max(13, Math.round(mc.textRenderer.fontHeight * getTextSize()) + 6);
+        cachedWidth = Math.max(64, Math.round(mc.textRenderer.getWidth(cachedText) * getTextSize()) + getPaddingX() * 2);
+        cachedHeight = Math.max(13, Math.round(mc.textRenderer.fontHeight * getTextSize()) + getPaddingY() * 2);
     }
 
     private static String formatBiomeName(String path) {

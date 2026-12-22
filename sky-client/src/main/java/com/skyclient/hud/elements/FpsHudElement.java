@@ -37,7 +37,7 @@ public class FpsHudElement extends HudElement {
     @Override
     protected void refreshCache(MinecraftClient mc, boolean editorPreview) {
         int fps = editorPreview ? 240 : mc.getCurrentFps();
-        if (fps != lastFps || cachedText.isEmpty()) {
+        if (dirty || fps != lastFps || cachedText.isEmpty()) {
             lastFps = fps;
             String core = showLabel ? (fps + " FPS") : String.valueOf(fps);
             cachedText = brackets.getValue() ? ("[" + core + "]") : core;

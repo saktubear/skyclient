@@ -1,8 +1,9 @@
 package com.skyclient.mixin;
 
 import com.skyclient.core.ModuleManager;
+import com.skyclient.hud.HudElement;
+import com.skyclient.hud.HudManager;
 import com.skyclient.modules.general.ScoreboardPositionModule;
-import com.skyclient.modules.hud.HudFeatureModule;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -57,8 +58,8 @@ public class HudMixin {
         cancellable = true
     )
     private void skyclient$hideVanillaEffects(GuiGraphicsExtractor ctx, DeltaTracker deltaTracker, CallbackInfo ci) {
-        HudFeatureModule potions = ModuleManager.getInstance().getById("potions") instanceof HudFeatureModule h ? h : null;
-        if (potions != null && potions.isEnabled()) {
+        HudElement potions = HudManager.getInstance().getById("potions");
+        if (potions != null && potions.shouldRender()) {
             ci.cancel();
         }
     }

@@ -21,6 +21,7 @@ public class PotionAlertModule extends Module {
     public final com.skyclient.core.setting.ColorSetting textColor = addSetting(new com.skyclient.core.setting.ColorSetting("textColor", "Text Color", "Alert banner text color", 0xFFFACC15));
 
     private final Set<String> alerted = new HashSet<>();
+    private net.minecraft.client.network.ClientPlayerEntity lastPlayerRef = null;
     private String activeAlertText = "";
     private long alertUntilMs = 0L;
     private long lastCheckMs = 0L;
@@ -30,7 +31,17 @@ public class PotionAlertModule extends Module {
     }
 
     public void renderOverlay(DrawContext ctx, MinecraftClient mc) {
-        if (!isEnabled() || mc.player == null) return;
+        if (!isEnabled() || mc.player == null) {
+            alerted.clear();
+            lastPlayerRef = null;
+            return;
+        }
+        if (mc.player != lastPlayerRef) {
+            lastPlayerRef = mc.player;
+            alerted.clear();
+            alertUntilMs = 0L;
+            activeAlertText = "";
+        }
         long now = System.currentTimeMillis();
         if (now - lastCheckMs >= 500L) {
             lastCheckMs = now;
@@ -52,6 +63,7 @@ public class PotionAlertModule extends Module {
 
     private void checkEffects(MinecraftClient mc, long now) {
         int thresholdTicks = warnSeconds.getIntValue() * 20;
+        Set<String> activeKeys = new HashSet<>();
         for (StatusEffectInstance inst : mc.player.getStatusEffects()) {
             if (inst.isInfinite()) continue;
             var type = inst.getEffectType();
@@ -62,6 +74,7 @@ public class PotionAlertModule extends Module {
             if (!keyPvpBuff) continue;
 
             String key = type.value().getTranslationKey();
+            activeKeys.add(key);
             int dur = inst.getDuration();
             if (dur > 0 && dur <= thresholdTicks) {
                 if (alerted.add(key)) {
@@ -72,5 +85,6 @@ public class PotionAlertModule extends Module {
                 alerted.remove(key);
             }
         }
+        alerted.retainAll(activeKeys);
     }
 }

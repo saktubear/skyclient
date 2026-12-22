@@ -220,6 +220,39 @@ pub fn save_config(cfg: &LauncherConfig) -> Result<(), String> {
     fs::write(path, json).map_err(|e| format!("Failed writing config: {e}"))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkinPreset {
+    pub id: String,
+    pub name: String,
+    pub variant: String, // "classic" | "slim"
+    pub png_base64: String,
+    pub cape_id: Option<String>,
+    pub cape_alias: Option<String>,
+    pub created_at: u64,
+}
+
+pub fn skin_presets_file_path() -> Result<PathBuf, String> {
+    Ok(launcher_root_dir()?.join("skin_presets.json"))
+}
+
+pub fn load_skin_presets() -> Vec<SkinPreset> {
+    let Ok(path) = skin_presets_file_path() else {
+        return Vec::new();
+    };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+pub fn save_skin_presets(presets: &[SkinPreset]) -> Result<(), String> {
+    let path = skin_presets_file_path()?;
+    let json = serde_json::to_string_pretty(presets)
+        .map_err(|e| format!("Failed serializing skin presets: {e}"))?;
+    fs::write(path, json).map_err(|e| format!("Failed writing skin presets: {e}"))
+}
+
 pub fn current_os_name() -> &'static str {
     if cfg!(target_os = "windows") {
         "windows"

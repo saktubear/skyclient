@@ -188,13 +188,19 @@ public final class RenderUtils {
         ctx.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
     }
 
+    private static com.skyclient.modules.performance.PerformanceModeModule cachedPerf;
+    private static long lastPerfLookupMs = 0L;
+
     public static void drawSoftShadow(DrawContext ctx, int x, int y, int width, int height, int radius) {
-        com.skyclient.modules.performance.PerformanceModeModule perf =
-                com.skyclient.core.ModuleManager.getInstance().get(com.skyclient.modules.performance.PerformanceModeModule.class);
-        if (perf != null && perf.shouldSkipSoftShadows()) {
+        long now = System.currentTimeMillis();
+        if (cachedPerf == null || now - lastPerfLookupMs > 2000L) {
+            cachedPerf = com.skyclient.core.ModuleManager.getInstance().get(com.skyclient.modules.performance.PerformanceModeModule.class);
+            lastPerfLookupMs = now;
+        }
+        if (cachedPerf != null && cachedPerf.shouldSkipSoftShadows()) {
             return;
         }
-        drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 4, Math.min(8, radius + 1), 0x38000000);
+        drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 5, Math.min(8, radius + 1), 0x42000000);
     }
 
     public static int multiplyAlpha(int argb, float factor) {

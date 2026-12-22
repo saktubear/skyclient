@@ -709,6 +709,8 @@ async fn import_profile_mrpack(
     let bytes = utils::base64_decode(&mrpack_base64)?;
     let with_sky = include_sky_client.unwrap_or(false);
     let inst = import_mrpack_profile(&state.http, name, bytes, with_sky).await?;
+    let inst_id_icons = inst.id.clone();
+    let _ = mods::resolve_instance_modrinth_icons(&state.http, &inst_id_icons).await;
     let mut cfg = state.config.lock().await;
     let inst_id = inst.id.clone();
     let inst_name = inst.name.clone();
@@ -737,6 +739,8 @@ async fn import_profile_prism(
     let inst = tokio::task::spawn_blocking(move || import_prism_profile(name, bytes, with_sky))
         .await
         .map_err(|e| format!("Failed joining Prism import task: {e}"))??;
+    let inst_id_icons = inst.id.clone();
+    let _ = mods::resolve_instance_modrinth_icons(&state.http, &inst_id_icons).await;
     let mut cfg = state.config.lock().await;
     let inst_id = inst.id.clone();
     let inst_name = inst.name.clone();
@@ -751,6 +755,77 @@ async fn import_profile_prism(
         inst_ver,
     );
     build_snapshot(&cfg)
+}
+
+#[tauri::command]
+async fn refresh_instance_mod_icons(
+    state: State<'_, AppState>,
+    instance_id: String,
+) -> Result<LauncherSnapshot, String> {
+    let _ = mods::resolve_instance_modrinth_icons(&state.http, &instance_id).await;
+    let cfg = state.config.lock().await;
+    build_snapshot(&cfg)
+}
+
+#[tauri::command]
+async fn list_skin_presets() -> Result<Vec<config::SkinPreset>, String> {
+    Ok(config::load_skin_presets())
+}
+
+#[tauri::command]
+async fn save_skin_preset(
+    name: String,
+    variant: String,
+    png_base64: String,
+    cape_id: Option<String>,
+    cape_alias: Option<String>,
+) -> Result<Vec<config::SkinPreset>, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("Preset name cannot be empty.".to_string());
+    }
+    let clean_variant = if variant.eq_ignore_ascii_case("slim") {
+        "slim".to_string()
+    } else {
+        "classic".to_string()
+    };
+    let mut presets = config::load_skin_presets();
+    presets.insert(
+        0,
+        config::SkinPreset {
+            id: uuid::Uuid::new_v4().to_string(),
+            name: clean_name.chars().take(40).collect(),
+            variant: clean_variant,
+            png_base64,
+            cape_id,
+            cape_alias,
+            created_at: config::now_secs(),
+        },
+    );
+    config::save_skin_presets(&presets)?;
+    Ok(presets)
+}
+
+#[tauri::command]
+async fn rename_skin_preset(id: String, name: String) -> Result<Vec<config::SkinPreset>, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("Preset name cannot be empty.".to_string());
+    }
+    let mut presets = config::load_skin_presets();
+    if let Some(p) = presets.iter_mut().find(|p| p.id == id) {
+        p.name = clean_name.chars().take(40).collect();
+        config::save_skin_presets(&presets)?;
+    }
+    Ok(presets)
+}
+
+#[tauri::command]
+async fn delete_skin_preset(id: String) -> Result<Vec<config::SkinPreset>, String> {
+    let mut presets = config::load_skin_presets();
+    presets.retain(|p| p.id != id);
+    config::save_skin_presets(&presets)?;
+    Ok(presets)
 }
 
 #[tauri::command]
@@ -1123,6 +1198,11 @@ pub fn run() {
             install_modrinth_content,
             import_profile_mrpack,
             import_profile_prism,
+            refresh_instance_mod_icons,
+            list_skin_presets,
+            save_skin_preset,
+            rename_skin_preset,
+            delete_skin_preset,
             export_profile_mrpack,
             check_profile_conflicts,
             get_instance_screenshots,

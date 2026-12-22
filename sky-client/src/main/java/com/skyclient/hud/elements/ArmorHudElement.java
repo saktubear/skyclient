@@ -14,13 +14,20 @@ public class ArmorHudElement extends HudElement {
     private static final EquipmentSlot[] ARMOR_SLOTS = {
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
-    private static final ItemStack[] PREVIEW_STACKS = {
-        new ItemStack(Items.DIAMOND_HELMET),
-        new ItemStack(Items.DIAMOND_CHESTPLATE),
-        new ItemStack(Items.DIAMOND_LEGGINGS),
-        new ItemStack(Items.DIAMOND_BOOTS),
-        new ItemStack(Items.DIAMOND_SWORD)
-    };
+    private static ItemStack[] previewStacks = null;
+
+    private static ItemStack[] getPreviewStacks() {
+        if (previewStacks == null) {
+            previewStacks = new ItemStack[]{
+                new ItemStack(Items.DIAMOND_HELMET),
+                new ItemStack(Items.DIAMOND_CHESTPLATE),
+                new ItemStack(Items.DIAMOND_LEGGINGS),
+                new ItemStack(Items.DIAMOND_BOOTS),
+                new ItemStack(Items.DIAMOND_SWORD)
+            };
+        }
+        return previewStacks;
+    }
 
     private boolean showHeldItem = true;
     private boolean showPercentage = false;
@@ -64,8 +71,9 @@ public class ArmorHudElement extends HudElement {
 
         if (editorPreview || mc.player == null) {
             int count = showHeldItem ? 5 : 4;
+            ItemStack[] previews = getPreviewStacks();
             for (int i = 0; i < count; i++) {
-                cachedStacks[i] = PREVIEW_STACKS[i];
+                cachedStacks[i] = previews[i];
                 cachedLabels[i] = showPercentage ? "94%" : "384";
                 cachedColors[i] = 0xFF00AF5C;
                 maxLabelW = Math.max(maxLabelW, tr.getWidth(cachedLabels[i]));

@@ -110,10 +110,13 @@ public class KeystrokesHudElement extends HudElement {
         ctx.drawText(tr, label, tx, y + 3, textCol, !pressed && useDropShadow());
         int subCol = pressed ? RenderUtils.withAlpha(0x0F172A, getOpacity()) : RenderUtils.withAlpha(0x94A3B8, getOpacity());
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(x + w / 2f, y + 13);
-        ctx.getMatrices().scale(0.75f, 0.75f);
-        int sw = tr.getWidth(sub);
-        ctx.drawText(tr, sub, -sw / 2, 0, subCol, false);
-        ctx.getMatrices().popMatrix();
+        try {
+            ctx.getMatrices().translate(x + w / 2f, y + 13);
+            ctx.getMatrices().scale(0.75f, 0.75f);
+            int sw = tr.getWidth(sub);
+            ctx.drawText(tr, sub, -sw / 2, 0, subCol, false);
+        } finally {
+            ctx.getMatrices().popMatrix();
+        }
     }
 }

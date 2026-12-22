@@ -132,6 +132,18 @@ public final class HudModuleBootstrap {
         // 16. Sprint Status HUD element (linked to toggle_sprint module)
         SprintStatusHudElement sprintEl = new SprintStatusHudElement();
         hud.register(sprintEl);
+
+        // 17. Media Player / Spotify Overlay (Linux playerctl + Windows GSMTC + macOS osascript)
+        MediaPlayerHudElement mediaEl = new MediaPlayerHudElement();
+        hud.register(mediaEl);
+        mods.register(new ConfiguredHudModule("media_player", "Media Player", "Clean Spotify & Now Playing overlay for Linux and Windows.", false, true, mediaEl) {{
+            addSetting(new BooleanSetting("showProgressBar", "Progress Bar", "Display playback progress bar and elapsed time", true).onChange(mediaEl::setShowProgressBar));
+            addSetting(new BooleanSetting("showStatus", "Show Status", "Display Playing/Paused label when length is unavailable", true).onChange(mediaEl::setShowStatus));
+            addSetting(new BooleanSetting("showWhenPaused", "Show When Paused", "Keep overlay visible while music is paused", true).onChange(mediaEl::setShowWhenPaused));
+            addSetting(new BooleanSetting("hideWhenIdle", "Hide When Idle", "Hide overlay when no media player is active", true).onChange(mediaEl::setHideWhenIdle));
+            addSetting(new BooleanSetting("compact", "Compact Mode", "Single-line minimal track title overlay", false).onChange(mediaEl::setCompact));
+            addSetting(new BooleanSetting("accentProgress", "Use Theme Accent", "Use client accent color instead of Spotify green", false).onChange(mediaEl::setAccentProgress));
+        }});
     }
 
     private static class ConfiguredHudModule extends HudFeatureModule {

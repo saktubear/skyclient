@@ -19,6 +19,7 @@ public class ScreenshotRecorderMixin {
             ordinal = 0
     )
     private static Consumer<Text> skyclient$wrapScreenshotMessage(Consumer<Text> original) {
+        if (original == null) return null;
         ScreenshotModule mod = ModuleManager.getInstance().get(ScreenshotModule.class);
         if (mod == null || !mod.isEnabled()) return original;
         return text -> original.accept(mod.decorateScreenshotMessage(text));
