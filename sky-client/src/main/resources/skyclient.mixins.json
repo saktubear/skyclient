@@ -18,7 +18,8 @@
     "InactivityFpsLimiterMixin",
     "ScreenshotRecorderMixin",
     "ScreenMixin",
-    "EntityRendererMixin"
+    "EntityRendererMixin",
+    "HandledScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -575,6 +575,35 @@ pub struct MinecraftProfileDetails {
     pub capes: Vec<ProfileCapeInfo>,
 }
 
+async fn inline_cape_textures(
+    client: &Client,
+    mut profile: MinecraftProfileDetails,
+) -> MinecraftProfileDetails {
+    for cape in &mut profile.capes {
+        let upgraded = upgrade_https(&cape.url);
+        if upgraded.starts_with("data:") {
+            continue;
+        }
+        if let Some(data_url) = fetch_skin_data_url(client, &upgraded).await {
+            cape.url = data_url;
+        } else {
+            cape.url = upgraded;
+        }
+    }
+    for skin in &mut profile.skins {
+        let upgraded = upgrade_https(&skin.url);
+        if upgraded.starts_with("data:") {
+            continue;
+        }
+        if let Some(data_url) = fetch_skin_data_url(client, &upgraded).await {
+            skin.url = data_url;
+        } else {
+            skin.url = upgraded;
+        }
+    }
+    profile
+}
+
 pub async fn fetch_minecraft_profile(
     client: &Client,
     access_token: &str,
@@ -592,9 +621,11 @@ pub async fn fetch_minecraft_profile(
         return Err(format!("Minecraft profile error ({status}): {body}"));
     }
 
-    resp.json::<MinecraftProfileDetails>()
+    let profile = resp
+        .json::<MinecraftProfileDetails>()
         .await
-        .map_err(|e| format!("Invalid Minecraft profile JSON: {e}"))
+        .map_err(|e| format!("Invalid Minecraft profile JSON: {e}"))?;
+    Ok(inline_cape_textures(client, profile).await)
 }
 
 pub async fn upload_minecraft_skin(
@@ -644,9 +675,11 @@ pub async fn upload_minecraft_skin(
         return Err(format!("Skin upload failed ({status}): {text}"));
     }
 
-    resp.json::<MinecraftProfileDetails>()
+    let profile = resp
+        .json::<MinecraftProfileDetails>()
         .await
-        .map_err(|e| format!("Invalid skin upload response: {e}"))
+        .map_err(|e| format!("Invalid skin upload response: {e}"))?;
+    Ok(inline_cape_textures(client, profile).await)
 }
 
 pub async fn update_minecraft_cape(
@@ -677,7 +710,7 @@ pub async fn update_minecraft_cape(
     }
 
     if let Ok(profile) = resp.json::<MinecraftProfileDetails>().await {
-        return Ok(profile);
+        return Ok(inline_cape_textures(client, profile).await);
     }
     fetch_minecraft_profile(client, access_token).await
 }

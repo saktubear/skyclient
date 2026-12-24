@@ -20,7 +20,6 @@ import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -97,19 +96,7 @@ public class SkyClientMod implements ClientModInitializer {
             LOGGER.warn("ItemTooltipCallback unavailable: {}", t.getMessage());
         }
 
-        // Visual 9x3 Shulker Box tooltip grid overlay in container screens
-        try {
-            ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-                ScreenEvents.afterRender(screen).register((renderedScreen, drawContext, mouseX, mouseY, tickDelta) -> {
-                    ShulkerTooltipModule shulker = mods.get(ShulkerTooltipModule.class);
-                    if (shulker != null) {
-                        shulker.renderScreenOverlay(renderedScreen, drawContext, mouseX, mouseY);
-                    }
-                });
-            });
-        } catch (Throwable t) {
-            LOGGER.warn("ScreenEvents unavailable for shulker preview: {}", t.getMessage());
-        }
+        // Visual 9x3 Shulker Box preview is rendered reliably via HandledScreenMixin while holding Right Shift.
 
         // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {

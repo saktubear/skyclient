@@ -630,6 +630,13 @@ function getFallbackSteveDataUrl(): string {
   return cachedFallbackSteveDataUrl;
 }
 
+function normalizeTextureUrl(raw: string): string {
+  if (raw.startsWith('http://textures.minecraft.net/')) {
+    return 'https://' + raw.slice('http://'.length);
+  }
+  return raw;
+}
+
 function useExtractedCapeFaces(capeUrl: string | null | undefined) {
   const [faces, setFaces] = useState<{ front: string; back: string } | null>(null);
 
@@ -638,9 +645,12 @@ function useExtractedCapeFaces(capeUrl: string | null | undefined) {
       setFaces(null);
       return;
     }
+    const resolvedUrl = normalizeTextureUrl(capeUrl);
     let cancelled = false;
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (!resolvedUrl.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       if (cancelled) return;
       try {
@@ -657,7 +667,7 @@ function useExtractedCapeFaces(capeUrl: string | null | undefined) {
     img.onerror = () => {
       if (!cancelled) setFaces(null);
     };
-    img.src = capeUrl;
+    img.src = resolvedUrl;
     return () => {
       cancelled = true;
     };
@@ -822,16 +832,19 @@ function useLoadedTextureImage(url?: string | null) {
       setImg(null);
       return;
     }
+    const resolvedUrl = normalizeTextureUrl(url);
     let cancelled = false;
     const image = new Image();
-    image.crossOrigin = 'anonymous';
+    if (!resolvedUrl.startsWith('data:')) {
+      image.crossOrigin = 'anonymous';
+    }
     image.onload = () => {
       if (!cancelled) setImg(image);
     };
     image.onerror = () => {
       if (!cancelled) setImg(null);
     };
-    image.src = url;
+    image.src = resolvedUrl;
     return () => {
       cancelled = true;
     };

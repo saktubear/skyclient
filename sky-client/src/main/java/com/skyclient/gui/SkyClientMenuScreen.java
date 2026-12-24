@@ -354,24 +354,40 @@ public class SkyClientMenuScreen extends Screen {
                 "EDIT HUD LAYOUT", hudBtnBg, hudBtnBg, UiWidgets.contrastInk(hudBtnBg));
     }
 
+    private int[] computeModsToolbar(int cx, int cw) {
+        // Reserve search bar + sort + grid buttons on the right so filter tabs NEVER overlap them
+        int searchW = Math.max(82, Math.min(124, cw / 4));
+        int searchX = cx + cw - 10 - searchW;
+        int sortX = searchX - 18;
+        int gridBtnX = sortX - 18;
+        int maxTabsW = Math.max(120, gridBtnX - 8 - (cx + 10));
+
+        int rawSum = 0;
+        for (int i = 0; i < FILTER_TABS.length; i++) {
+            rawSum += UiWidgets.smoothWidth(this.textRenderer, FILTER_TABS[i].label) + (i > 0 ? 4 : 0);
+        }
+        int availPadTotal = Math.max(0, maxTabsW - rawSum);
+        int tabPad = Math.max(4, Math.min(12, availPadTotal / FILTER_TABS.length));
+        int gap = availPadTotal >= FILTER_TABS.length * 6 ? 4 : 2;
+        return new int[]{searchX, searchW, sortX, gridBtnX, gridBtnX - 6, tabPad, gap};
+    }
+
     private void renderModsTab(DrawContext ctx, int mouseX, int mouseY, int cx, int cy, int cw, int ch, int accent, boolean lowDetail) {
-        int fx = cx + 10;
         int fy = cy + 9;
+        int[] tb = computeModsToolbar(cx, cw);
+        int searchX = tb[0], searchW = tb[1], sortX = tb[2], gridBtnX = tb[3], maxTabRight = tb[4], tabPad = tb[5], tabGap = tb[6];
+
+        int fx = cx + 10;
         for (FilterTab f : FILTER_TABS) {
-            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + 12;
+            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + tabPad;
+            if (fx + fw > maxTabRight) break;
             boolean active = activeFilter == f;
             int bg = active ? accent : (f == FilterTab.NEW ? 0x1E00AF5C : 0x0CFFFFFF);
             int border = active ? accent : (f == FilterTab.NEW ? 0x5500AF5C : 0x14FFFFFF);
             int textCol = active ? UiWidgets.contrastInk(accent) : (f == FilterTab.NEW ? 0xFF4ADE80 : UiWidgets.TEXT_SECONDARY);
             UiWidgets.drawButton(ctx, this.textRenderer, fx, fy, fw, 16, f.label, bg, border, textCol);
-            fx += fw + 4;
+            fx += fw + tabGap;
         }
-
-        // Grid toggle + Sort toggle + Search bar on right
-        int searchW = Math.max(76, Math.min(118, cx + cw - 10 - (fx + 40)));
-        int searchX = cx + cw - 10 - searchW;
-        int sortX = searchX - 18;
-        int gridBtnX = sortX - 18;
 
         boolean gridHov = UiWidgets.hit(mouseX, mouseY, gridBtnX, fy, 15, 16);
         UiWidgets.drawGridIcon(ctx, gridBtnX + 7, fy + 8,
@@ -383,12 +399,20 @@ public class SkyClientMenuScreen extends Screen {
 
         RenderUtils.drawCardBox(ctx, searchX, fy, searchW, 16, 4, UiWidgets.BG_INPUT,
                 searchFocused ? accent : UiWidgets.BORDER_SUBTLE, lowDetail);
-        UiWidgets.drawSearchIcon(ctx, searchX + 8, fy + 8, UiWidgets.TEXT_MUTED);
+        UiWidgets.drawSearchIcon(ctx, searchX + 8, fy + 8, searchFocused ? accent : UiWidgets.TEXT_MUTED);
         boolean hasQuery = !searchQuery.isEmpty();
         int textMaxW = hasQuery ? Math.max(18, searchW - 32) : Math.max(18, searchW - 22);
-        String sLabel = hasQuery ? (searchQuery + (searchFocused ? "|" : "")) : (searchFocused ? "|" : "search...");
-        UiWidgets.drawSmooth(ctx, this.textRenderer,
-                UiWidgets.cachedTrimSmooth(this.textRenderer, sLabel, textMaxW),
+        boolean blinkOn = searchFocused && ((System.currentTimeMillis() / 500L) & 1L) == 0L;
+        String sLabel = hasQuery ? searchQuery : "search...";
+        if (hasQuery && UiWidgets.smoothWidth(this.textRenderer, sLabel) > textMaxW) {
+            int start = 0;
+            while (start < sLabel.length() - 1 && UiWidgets.smoothWidth(this.textRenderer, sLabel.substring(start)) > textMaxW - 4) {
+                start++;
+            }
+            sLabel = sLabel.substring(start);
+        }
+        String displayLabel = hasQuery ? (sLabel + (blinkOn ? "|" : "")) : (blinkOn ? "|" : "search...");
+        UiWidgets.drawSmooth(ctx, this.textRenderer, displayLabel,
                 searchX + 16, fy + 4, hasQuery ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
         if (hasQuery) {
             boolean clearHov = UiWidgets.hit(mouseX, mouseY, searchX + searchW - 14, fy, 14, 16);
@@ -1176,25 +1200,30 @@ public class SkyClientMenuScreen extends Screen {
     }
 
     private boolean handleModsClick(double mx, double my, int cx, int cy, int cw, int ch) {
-        int fx = cx + 10;
         int fy = cy + 9;
-        for (FilterTab f : FILTER_TABS) {
-            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + 12;
-            if (UiWidgets.hit(mx, my, fx, fy, fw, 16)) {
-                activeFilter = f;
+        int[] tb = computeModsToolbar(cx, cw);
+        int searchX = tb[0], searchW = tb[1], sortX = tb[2], gridBtnX = tb[3], maxTabRight = tb[4], tabPad = tb[5], tabGap = tb[6];
+
+        // Hit-test search bar, sort, and grid toggle BEFORE filter tabs so they can never be blocked
+        if (UiWidgets.hit(mx, my, searchX, fy - 2, searchW, 20)) {
+            if (!searchQuery.isEmpty() && mx >= searchX + searchW - 14) {
+                searchQuery = "";
                 scrollOffset = 0;
-                searchFocused = false;
                 markFilterDirty();
-                return true;
             }
-            fx += fw + 4;
+            searchFocused = true;
+            shareCodeFocused = false;
+            creatingProfile = false;
+            renamingProfile = null;
+            return true;
         }
-
-        int searchW = Math.max(76, Math.min(118, cx + cw - 10 - (fx + 40)));
-        int searchX = cx + cw - 10 - searchW;
-        int sortX = searchX - 18;
-        int gridBtnX = sortX - 18;
-
+        if (UiWidgets.hit(mx, my, sortX, fy, 15, 16)) {
+            SortMode[] modes = SortMode.values();
+            sortMode = modes[(sortMode.ordinal() + 1) % modes.length];
+            markFilterDirty();
+            showFlash("Sort: " + sortMode.name());
+            return true;
+        }
         if (UiWidgets.hit(mx, my, gridBtnX, fy, 15, 16)) {
             compactView = !compactView;
             ClientThemeModule theme = ModuleManager.getInstance().get(ClientThemeModule.class);
@@ -1205,23 +1234,19 @@ public class SkyClientMenuScreen extends Screen {
             scrollOffset = 0;
             return true;
         }
-        if (UiWidgets.hit(mx, my, sortX, fy, 15, 16)) {
-            SortMode[] modes = SortMode.values();
-            sortMode = modes[(sortMode.ordinal() + 1) % modes.length];
-            markFilterDirty();
-            showFlash("Sort: " + sortMode.name());
-            return true;
-        }
-        if (UiWidgets.hit(mx, my, searchX, fy, searchW, 16)) {
-            if (!searchQuery.isEmpty() && mx >= searchX + searchW - 14) {
-                searchQuery = "";
+
+        int fx = cx + 10;
+        for (FilterTab f : FILTER_TABS) {
+            int fw = UiWidgets.smoothWidth(this.textRenderer, f.label) + tabPad;
+            if (fx + fw > maxTabRight) break;
+            if (UiWidgets.hit(mx, my, fx, fy, fw, 16)) {
+                activeFilter = f;
                 scrollOffset = 0;
+                searchFocused = false;
                 markFilterDirty();
-                searchFocused = true;
                 return true;
             }
-            searchFocused = true;
-            return true;
+            fx += fw + tabGap;
         }
         searchFocused = false;
 
@@ -1735,6 +1760,15 @@ public class SkyClientMenuScreen extends Screen {
             return true;
         }
 
+        if (activeTab == TopTab.MODS && optionsModule == null && optionsHudElement == null
+                && key == GLFW.GLFW_KEY_F && input.hasCtrl()) {
+            searchFocused = true;
+            shareCodeFocused = false;
+            creatingProfile = false;
+            renamingProfile = null;
+            return true;
+        }
+
         if (searchFocused) {
             if (key == GLFW.GLFW_KEY_V && input.hasCtrl() && this.client != null && this.client.keyboard != null) {
                 String clip = this.client.keyboard.getClipboard();
@@ -1760,7 +1794,7 @@ public class SkyClientMenuScreen extends Screen {
                 searchFocused = false;
                 return true;
             }
-            return true;
+            return key != GLFW.GLFW_KEY_UNKNOWN;
         }
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {

@@ -19,7 +19,8 @@
     "FramerateLimitTrackerMixin",
     "ScreenshotMixin",
     "ScreenMixin",
-    "EntityRendererMixin"
+    "EntityRendererMixin",
+    "AbstractContainerScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

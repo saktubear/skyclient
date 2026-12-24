@@ -9,6 +9,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.item.ItemStack;
@@ -17,6 +18,7 @@ import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -27,16 +29,17 @@ import java.util.List;
  */
 public class ShulkerTooltipModule extends Module {
     public final BooleanSetting visualGrid = addSetting(new BooleanSetting("visualGrid", "Visual 9x3 Grid", "Show a visual 27-slot shulker preview grid while hovering", true));
+    public final BooleanSetting requireRightShift = addSetting(new BooleanSetting("requireRightShift", "Hold Right Shift", "Only display the 9x3 shulker preview while holding Right Shift", true));
     public final BooleanSetting textSummary = addSetting(new BooleanSetting("textSummary", "Text Summary", "Append a compact contents summary to shulker tooltips", false));
     public final BooleanSetting tintByColor = addSetting(new BooleanSetting("tintByColor", "Dye-Color Tint", "Tint the preview panel border using the shulker box color", true));
     public final BooleanSetting showTitle = addSetting(new BooleanSetting("showTitle", "Show Header", "Display the shulker name and slot count above the grid", true));
-    public final BooleanSetting showEmpty = addSetting(new BooleanSetting("showEmpty", "Preview Empty Boxes", "Show the empty 9x3 frame even when a shulker has no items", false));
+    public final BooleanSetting showEmpty = addSetting(new BooleanSetting("showEmpty", "Preview Empty Boxes", "Show the empty 9x3 frame even when a shulker has no items", true));
 
     private static boolean slotFieldResolved = false;
     private static Field focusedSlotField = null;
 
     public ShulkerTooltipModule() {
-        super("shulker_tooltips", "Shulker Box Tooltips", "Shows a visual 9x3 inventory preview when hovering shulker boxes.", ModuleCategory.GENERAL, true, true);
+        super("shulker_tooltips", "Shulker Box Tooltips", "Shows a visual 9x3 inventory preview while holding Right Shift over shulker boxes.", ModuleCategory.GENERAL, true, true);
     }
 
     public static boolean isShulkerBox(ItemStack stack) {
@@ -45,8 +48,18 @@ public class ShulkerTooltipModule extends Module {
         return id != null && id.getPath().endsWith("shulker_box");
     }
 
+    public static boolean isRightShiftDown() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getWindow() == null) return false;
+        return InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+    }
+
     public void appendTooltip(ItemStack stack, List<Text> lines) {
-        if (!isEnabled() || !textSummary.getValue() || !isShulkerBox(stack) || lines == null) return;
+        if (!isEnabled() || !isShulkerBox(stack) || lines == null) return;
+        if (visualGrid.getValue() && requireRightShift.getValue() && !isRightShiftDown()) {
+            lines.add(Text.literal("Hold Right Shift to preview contents").formatted(Formatting.ITALIC, Formatting.GRAY));
+        }
+        if (!textSummary.getValue()) return;
         ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
         if (container == null) return;
 
@@ -71,14 +84,19 @@ public class ShulkerTooltipModule extends Module {
     }
 
     public void renderScreenOverlay(Screen screen, DrawContext ctx, int mouseX, int mouseY) {
-        if (!isEnabled() || !visualGrid.getValue() || !(screen instanceof HandledScreen<?> handled)) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.textRenderer == null) return;
+        if (!(screen instanceof HandledScreen<?> handled)) return;
+        renderForSlot(getFocusedSlotSafe(handled), ctx, mouseX, mouseY);
+    }
 
-        Slot hovered = getFocusedSlotSafe(handled);
-        if (hovered == null || !hovered.hasStack()) return;
+    public boolean renderForSlot(Slot hovered, DrawContext ctx, int mouseX, int mouseY) {
+        if (!isEnabled() || !visualGrid.getValue()) return false;
+        if (requireRightShift.getValue() && !isRightShiftDown()) return false;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.textRenderer == null) return false;
+
+        if (hovered == null || !hovered.hasStack()) return false;
         ItemStack stack = hovered.getStack();
-        if (!isShulkerBox(stack)) return;
+        if (!isShulkerBox(stack)) return false;
 
         ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
         List<ItemStack> items = container != null ? container.stream().toList() : List.of();
@@ -87,7 +105,7 @@ public class ShulkerTooltipModule extends Module {
         for (ItemStack s : items) {
             if (s != null && !s.isEmpty()) occupied++;
         }
-        if (occupied == 0 && !showEmpty.getValue()) return;
+        if (occupied == 0 && !showEmpty.getValue()) return false;
 
         final int cols = 9;
         final int rows = 3;
@@ -149,6 +167,7 @@ public class ShulkerTooltipModule extends Module {
                 }
             }
         }
+        return true;
     }
 
     private static Slot getFocusedSlotSafe(HandledScreen<?> screen) {

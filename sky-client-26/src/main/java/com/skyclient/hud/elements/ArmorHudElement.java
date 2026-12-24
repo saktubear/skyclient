@@ -257,15 +257,14 @@ public class ArmorHudElement extends HudElement {
             }
 
             if (anyLowDurability) {
-                String warnText = "! LOW";
-                int ww = tr.width(warnText) + 8;
-                int wx = (cachedWidth - ww) / 2;
+                int box = 11;
+                int wx = (cachedWidth - box) / 2;
                 int wy = -13;
-                RenderUtils.drawRoundedRect(ctx, wx, wy, ww, 11, 3,
+                RenderUtils.drawRoundedRect(ctx, wx, wy, box, box, 3,
                         RenderUtils.withAlpha(0xFF7F1D1D, op * (0.78f + 0.18f * pulse)));
-                RenderUtils.drawRoundedOutline(ctx, wx, wy, ww, 11, 3,
+                RenderUtils.drawRoundedOutline(ctx, wx, wy, box, box, 3,
                         RenderUtils.withAlpha(0xFFEF4444, op * (0.75f + 0.25f * pulse)));
-                ctx.text(tr, warnText, wx + 4, wy + 2, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
+                drawWarningIcon(ctx, wx + 2, wy + 2, op, pulse);
             }
             return;
         }
@@ -298,15 +297,14 @@ public class ArmorHudElement extends HudElement {
         }
 
         if (anyLowDurability) {
-            String warnText = "! LOW";
-            int ww = tr.width(warnText) + 8;
-            int wx = (cachedWidth - ww) / 2;
+            int box = 11;
+            int wx = (cachedWidth - box) / 2;
             int wy = -13;
-            RenderUtils.drawRoundedRect(ctx, wx, wy, ww, 11, 3,
+            RenderUtils.drawRoundedRect(ctx, wx, wy, box, box, 3,
                     RenderUtils.withAlpha(0xFF7F1D1D, op * (0.78f + 0.18f * pulse)));
-            RenderUtils.drawRoundedOutline(ctx, wx, wy, ww, 11, 3,
+            RenderUtils.drawRoundedOutline(ctx, wx, wy, box, box, 3,
                     RenderUtils.withAlpha(0xFFEF4444, op * (0.75f + 0.25f * pulse)));
-            ctx.text(tr, warnText, wx + 4, wy + 2, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
+            drawWarningIcon(ctx, wx + 2, wy + 2, op, pulse);
         }
     }
 }
