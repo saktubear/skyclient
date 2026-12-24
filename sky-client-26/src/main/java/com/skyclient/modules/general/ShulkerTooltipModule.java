@@ -10,6 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -19,7 +20,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Renders a compact 9x3 visual slot grid preview when hovering a Shulker Box in any inventory
@@ -50,7 +55,7 @@ public class ShulkerTooltipModule extends Module {
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container == null) return;
 
-        List<ItemStack> items = container.allItemsCopyStream().toList();
+        List<ItemStack> items = extractItems(container);
         int nonEmpty = 0;
         int shown = 0;
         for (ItemStack inner : items) {
@@ -81,7 +86,7 @@ public class ShulkerTooltipModule extends Module {
         if (!isShulkerBox(stack)) return;
 
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
-        List<ItemStack> items = container != null ? container.allItemsCopyStream().toList() : List.of();
+        List<ItemStack> items = container != null ? extractItems(container) : List.of();
 
         int occupied = 0;
         for (ItemStack s : items) {
@@ -177,6 +182,114 @@ public class ShulkerTooltipModule extends Module {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static boolean containerExtractorResolved = false;
+    private static Method cachedCopyIntoMethod = null;
+    private static Method cachedStreamOrIterMethod = null;
+    private static Field cachedItemsField = null;
+    private static Method cachedTemplateCreateMethod = null;
+
+    private static List<ItemStack> extractItems(ItemContainerContents container) {
+        if (container == null) return List.of();
+        if (!containerExtractorResolved) {
+            containerExtractorResolved = true;
+            Class<?> cls = container.getClass();
+            try {
+                Method m = cls.getMethod("copyInto", NonNullList.class);
+                cachedCopyIntoMethod = m;
+            } catch (Throwable ignored) {}
+            if (cachedCopyIntoMethod == null) {
+                for (String name : new String[]{
+                        "allItemsCopyStream", "itemsCopyStream", "stream", "nonEmptyItemCopyStream",
+                        "allItemsCopy", "itemsCopy", "items", "nonEmptyItemsCopy", "nonEmptyItems"
+                }) {
+                    try {
+                        Method m = cls.getMethod(name);
+                        if (Stream.class.isAssignableFrom(m.getReturnType())
+                                || Iterable.class.isAssignableFrom(m.getReturnType())) {
+                            cachedStreamOrIterMethod = m;
+                            break;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+            if (cachedCopyIntoMethod == null && cachedStreamOrIterMethod == null) {
+                for (Field f : cls.getDeclaredFields()) {
+                    if (List.class.isAssignableFrom(f.getType())) {
+                        try {
+                            f.setAccessible(true);
+                            cachedItemsField = f;
+                            break;
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            }
+        }
+
+        if (cachedCopyIntoMethod != null) {
+            try {
+                NonNullList<ItemStack> list = NonNullList.withSize(27, ItemStack.EMPTY);
+                cachedCopyIntoMethod.invoke(container, list);
+                return list;
+            } catch (Throwable ignored) {}
+        }
+
+        Iterable<?> rawIterable = null;
+        if (cachedStreamOrIterMethod != null) {
+            try {
+                Object result = cachedStreamOrIterMethod.invoke(container);
+                if (result instanceof Stream<?> st) {
+                    rawIterable = st.toList();
+                } else if (result instanceof Iterable<?> it) {
+                    rawIterable = it;
+                }
+            } catch (Throwable ignored) {}
+        } else if (cachedItemsField != null) {
+            try {
+                Object result = cachedItemsField.get(container);
+                if (result instanceof Iterable<?> it) {
+                    rawIterable = it;
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        if (rawIterable == null) return List.of();
+        List<ItemStack> out = new ArrayList<>(27);
+        for (Object elem : rawIterable) {
+            out.add(unwrapItemStack(elem));
+            if (out.size() >= 27) break;
+        }
+        return out;
+    }
+
+    private static ItemStack unwrapItemStack(Object elem) {
+        if (elem == null) return ItemStack.EMPTY;
+        if (elem instanceof Optional<?> opt) {
+            elem = opt.orElse(null);
+            if (elem == null) return ItemStack.EMPTY;
+        }
+        if (elem instanceof ItemStack stack) {
+            return stack;
+        }
+        try {
+            if (cachedTemplateCreateMethod == null || !cachedTemplateCreateMethod.getDeclaringClass().isInstance(elem)) {
+                for (String mName : new String[]{"create", "createItemStack", "toItemStack", "copy"}) {
+                    try {
+                        Method m = elem.getClass().getMethod(mName);
+                        if (ItemStack.class.isAssignableFrom(m.getReturnType())) {
+                            cachedTemplateCreateMethod = m;
+                            break;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+            if (cachedTemplateCreateMethod != null) {
+                Object created = cachedTemplateCreateMethod.invoke(elem);
+                if (created instanceof ItemStack stack) return stack;
+            }
+        } catch (Throwable ignored) {}
+        return ItemStack.EMPTY;
     }
 
     private static int resolveShulkerTint(ItemStack stack) {
