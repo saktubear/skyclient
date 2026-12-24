@@ -17,7 +17,8 @@
     "ClientWorldPropertiesMixin",
     "InactivityFpsLimiterMixin",
     "ScreenshotRecorderMixin",
-    "ScreenMixin"
+    "ScreenMixin",
+    "EntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "skyclient:font/sky_badge.png",
+      "ascent": 7,
+      "height": 9,
+      "chars": ["\uE001"]
+    }
+  ]
+}

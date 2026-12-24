@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  NameMcGlRenderer,
+  renderNameMcSnapshot,
+  type SkinPoseMode,
+} from './lib/namemcRenderer';
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -560,56 +565,22 @@ function DiscordLogo({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-type SkinPoseMode = 'namemc' | 'front' | 'back';
-
-interface ExtractedSkinFaces {
-  head: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  hat: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  torso: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  jacket: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  rArm: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  rSleeve: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  lArm: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  lSleeve: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  rLeg: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  rPants: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  lLeg: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  lPants: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  legacy: boolean;
-}
-
 function cropSkinFace(img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number, flipX = false): string {
+  const scale = sw <= 20 ? 16 : 1;
+  const cw = Math.max(1, Math.round(sw * scale));
+  const ch = Math.max(1, Math.round(sh * scale));
   const c = document.createElement('canvas');
-  c.width = sw;
-  c.height = sh;
+  c.width = cw;
+  c.height = ch;
   const ctx = c.getContext('2d');
   if (!ctx) return '';
   ctx.imageSmoothingEnabled = false;
   if (flipX) {
-    ctx.translate(sw, 0);
+    ctx.translate(cw, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
   return c.toDataURL('image/png');
-}
-
-function extractSkinBoxFaces(
-  img: HTMLImageElement,
-  ox: number,
-  oy: number,
-  w: number,
-  h: number,
-  d: number,
-  flipX = false,
-): Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string> {
-  return {
-    top: cropSkinFace(img, ox + d, oy, w, d, flipX),
-    bottom: cropSkinFace(img, ox + d + w, oy, w, d, flipX),
-    right: cropSkinFace(img, ox, oy + d, d, h, flipX),
-    front: cropSkinFace(img, ox + d, oy + d, w, h, flipX),
-    left: cropSkinFace(img, ox + d + w, oy + d, d, h, flipX),
-    back: cropSkinFace(img, ox + d + w + d, oy + d, w, h, flipX),
-  };
 }
 
 let cachedFallbackSteveDataUrl: string | null = null;
@@ -657,58 +628,6 @@ function getFallbackSteveDataUrl(): string {
   r(16, 61, 16, 3, '#52525b');
   cachedFallbackSteveDataUrl = c.toDataURL('image/png');
   return cachedFallbackSteveDataUrl;
-}
-
-function SkinBox3D({
-  faces,
-  w,
-  h,
-  d,
-  unit,
-  extra = 0,
-  style,
-}: {
-  faces: Record<'front' | 'back' | 'left' | 'right' | 'top' | 'bottom', string>;
-  w: number;
-  h: number;
-  d: number;
-  unit: number;
-  extra?: number;
-  isOuter?: boolean;
-  style?: React.CSSProperties;
-}) {
-  const bw = (w + extra) * unit;
-  const bh = (h + extra) * unit;
-  const bd = (d + extra) * unit;
-  const faceBase: React.CSSProperties = {
-    position: 'absolute',
-    backgroundSize: '100% 100%',
-    backgroundRepeat: 'no-repeat',
-    imageRendering: 'pixelated',
-    backfaceVisibility: 'hidden',
-  };
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        width: bw,
-        height: bh,
-        left: '50%',
-        top: '50%',
-        marginLeft: -bw / 2,
-        marginTop: -bh / 2,
-        transformStyle: 'preserve-3d',
-        ...style,
-      }}
-    >
-      <div style={{ ...faceBase, width: bw, height: bh, backgroundImage: `url(${faces.front})`, transform: `translateZ(${bd / 2}px)` }} />
-      <div style={{ ...faceBase, width: bw, height: bh, backgroundImage: `url(${faces.back})`, transform: `rotateY(180deg) translateZ(${bd / 2}px)` }} />
-      <div style={{ ...faceBase, width: bd, height: bh, left: (bw - bd) / 2, backgroundImage: `url(${faces.right})`, transform: `rotateY(-90deg) translateZ(${bw / 2}px)` }} />
-      <div style={{ ...faceBase, width: bd, height: bh, left: (bw - bd) / 2, backgroundImage: `url(${faces.left})`, transform: `rotateY(90deg) translateZ(${bw / 2}px)` }} />
-      <div style={{ ...faceBase, width: bw, height: bd, top: (bh - bd) / 2, backgroundImage: `url(${faces.top})`, transform: `rotateX(90deg) translateZ(${bh / 2}px)` }} />
-      <div style={{ ...faceBase, width: bw, height: bd, top: (bh - bd) / 2, backgroundImage: `url(${faces.bottom})`, transform: `rotateX(-90deg) translateZ(${bh / 2}px)` }} />
-    </div>
-  );
 }
 
 function useExtractedCapeFaces(capeUrl: string | null | undefined) {
@@ -895,6 +814,32 @@ function Cape3DCard({
   );
 }
 
+function useLoadedTextureImage(url?: string | null) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!url) {
+      setImg(null);
+      return;
+    }
+    let cancelled = false;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      if (!cancelled) setImg(image);
+    };
+    image.onerror = () => {
+      if (!cancelled) setImg(null);
+    };
+    image.src = url;
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  return img;
+}
+
 function Minecraft3DSkinRig({
   dataUrl,
   slim,
@@ -912,240 +857,184 @@ function Minecraft3DSkinRig({
   interactive?: boolean;
   alt: string;
 }) {
-  const [faces, setFaces] = useState<ExtractedSkinFaces | null>(null);
-  const [dragRot, setDragRot] = useState<{ x: number; y: number } | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStartRef = useRef<{ px: number; py: number; rx: number; ry: number } | null>(null);
-  const capeFaces = useExtractedCapeFaces(capeUrl);
+  const skinImg = useLoadedTextureImage(dataUrl || getFallbackSteveDataUrl());
+  const capeImg = useLoadedTextureImage(capeUrl);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<NameMcGlRenderer | null>(null);
+  const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
+
+  const baseRot = pose === 'namemc' ? { x: 10, y: -24 } : pose === 'back' ? { x: 6, y: 158 } : { x: 2, y: 0 };
+  const rotRef = useRef<{ x: number; y: number }>(baseRot);
+  const dragRef = useRef<{ px: number; py: number; rx: number; ry: number } | null>(null);
 
   useEffect(() => {
-    setDragRot(null);
+    rotRef.current = { ...baseRot };
   }, [pose]);
 
+  const boxW = Math.round(28 * unit);
+  const boxH = Math.round(36 * unit);
+
+  // Shared offscreen WebGL snapshot for non-interactive preset/lineup cards
   useEffect(() => {
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (cancelled) return;
-      try {
-        const legacy = img.height < 64;
-        const armW = slim ? 3 : 4;
-        setFaces({
-          head: extractSkinBoxFaces(img, 0, 0, 8, 8, 8),
-          hat: extractSkinBoxFaces(img, 32, 0, 8, 8, 8),
-          torso: extractSkinBoxFaces(img, 16, 16, 8, 12, 4),
-          jacket: extractSkinBoxFaces(img, 16, 32, 8, 12, 4),
-          rArm: extractSkinBoxFaces(img, 40, 16, armW, 12, 4),
-          rSleeve: extractSkinBoxFaces(img, 40, 32, armW, 12, 4),
-          lArm: legacy ? extractSkinBoxFaces(img, 40, 16, armW, 12, 4, true) : extractSkinBoxFaces(img, 32, 48, armW, 12, 4),
-          lSleeve: legacy ? extractSkinBoxFaces(img, 40, 32, armW, 12, 4, true) : extractSkinBoxFaces(img, 48, 48, armW, 12, 4),
-          rLeg: extractSkinBoxFaces(img, 0, 16, 4, 12, 4),
-          rPants: extractSkinBoxFaces(img, 0, 32, 4, 12, 4),
-          lLeg: legacy ? extractSkinBoxFaces(img, 0, 16, 4, 12, 4, true) : extractSkinBoxFaces(img, 16, 48, 4, 12, 4),
-          lPants: legacy ? extractSkinBoxFaces(img, 0, 32, 4, 12, 4, true) : extractSkinBoxFaces(img, 0, 48, 4, 12, 4),
-          legacy,
-        });
-      } catch {
-        setFaces(null);
-      }
-    };
-    img.src = dataUrl || getFallbackSteveDataUrl();
+    if (interactive || !skinImg) {
+      setSnapshotUrl(null);
+      return;
+    }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const shot = renderNameMcSnapshot(
+      {
+        skinImg,
+        capeImg,
+        slim,
+        rotX: baseRot.x,
+        rotY: baseRot.y,
+        pose,
+        animTime: 0,
+      },
+      Math.max(180, Math.round(boxW * dpr)),
+      Math.max(240, Math.round(boxH * dpr)),
+    );
+    setSnapshotUrl(shot);
+  }, [interactive, skinImg, capeImg, slim, pose, baseRot.x, baseRot.y, boxW, boxH]);
+
+  // Live 60fps interactive WebGL NameMC viewer for hero stage & cape stage
+  useEffect(() => {
+    if (!interactive || !canvasRef.current) return;
+    let renderer: NameMcGlRenderer | null = null;
+    try {
+      renderer = new NameMcGlRenderer(canvasRef.current);
+      rendererRef.current = renderer;
+      setWebglFailed(false);
+    } catch {
+      setWebglFailed(true);
+      return;
+    }
     return () => {
-      cancelled = true;
+      renderer?.dispose();
+      rendererRef.current = null;
     };
-  }, [dataUrl, slim]);
+  }, [interactive]);
 
-  const baseRot = pose === 'namemc' ? { x: -8, y: -24 } : pose === 'back' ? { x: -6, y: 158 } : { x: 0, y: 0 };
-  const rot = dragRot ?? baseRot;
-  const armW = slim ? 3 : 4;
-  const isNameMc = pose === 'namemc';
+  useEffect(() => {
+    if (!interactive || webglFailed || !skinImg) return;
+    let raf = 0;
+    const startMs = performance.now();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-  if (!faces) {
+    const frame = (now: number) => {
+      const r = rendererRef.current;
+      if (!r) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const pw = Math.max(160, Math.round(boxW * dpr));
+      const ph = Math.max(200, Math.round(boxH * dpr));
+      r.render(pw, ph, {
+        skinImg,
+        capeImg,
+        slim,
+        rotX: rotRef.current.x,
+        rotY: rotRef.current.y,
+        pose,
+        animTime: (now - startMs) / 1000,
+      });
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [interactive, webglFailed, skinImg, capeImg, slim, pose, boxW, boxH]);
+
+  // Non-interactive preset cards render a razor-sharp 3D NameMC snapshot image
+  if (!interactive) {
     return (
-      <div className="flex items-center justify-center" style={{ height: 32 * unit }}>
+      <div
+        role="img"
+        aria-label={alt}
+        className="relative flex items-center justify-center select-none"
+        style={{ width: boxW, height: boxH }}
+      >
+        {snapshotUrl ? (
+          <img
+            src={snapshotUrl}
+            alt={alt}
+            className="w-full h-full object-contain pointer-events-none"
+            draggable={false}
+          />
+        ) : (
+          <SkinBodyCanvas
+            dataUrl={dataUrl || getFallbackSteveDataUrl()}
+            slim={slim}
+            showBack={pose === 'back'}
+            heightClass="h-[112px]"
+            alt={alt}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Fallback if WebGL context is unavailable
+  if (webglFailed) {
+    return (
+      <div className="flex items-center justify-center" style={{ width: boxW, height: boxH }}>
         <SkinBodyCanvas
           dataUrl={dataUrl || getFallbackSteveDataUrl()}
           slim={slim}
           showBack={pose === 'back'}
-          heightClass="h-[140px]"
+          heightClass="h-[210px]"
           alt={alt}
         />
       </div>
     );
   }
 
-  const limbPivotY = -6 * unit;
-
   return (
     <div
       role="img"
       aria-label={alt}
-      onPointerDown={
-        interactive
-          ? (e) => {
-              (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
-              dragStartRef.current = { px: e.clientX, py: e.clientY, rx: rot.x, ry: rot.y };
-              setIsDragging(true);
-            }
-          : undefined
-      }
-      onPointerMove={
-        interactive
-          ? (e) => {
-              if (!dragStartRef.current) return;
-              const dx = e.clientX - dragStartRef.current.px;
-              const dy = e.clientY - dragStartRef.current.py;
-              setDragRot({
-                x: Math.max(-45, Math.min(45, dragStartRef.current.rx - dy * 0.45)),
-                y: dragStartRef.current.ry + dx * 0.65,
-              });
-            }
-          : undefined
-      }
-      onPointerUp={
-        interactive
-          ? () => {
-              dragStartRef.current = null;
-              setIsDragging(false);
-            }
-          : undefined
-      }
-      onPointerCancel={
-        interactive
-          ? () => {
-              dragStartRef.current = null;
-              setIsDragging(false);
-            }
-          : undefined
-      }
-      className={`relative flex items-center justify-center select-none ${
-        interactive ? 'cursor-grab active:cursor-grabbing' : ''
-      }`}
-      style={{ width: 22 * unit, height: 34 * unit, perspective: 900 }}
+      onPointerDown={(e) => {
+        (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+        dragRef.current = {
+          px: e.clientX,
+          py: e.clientY,
+          rx: rotRef.current.x,
+          ry: rotRef.current.y,
+        };
+      }}
+      onPointerMove={(e) => {
+        if (!dragRef.current) return;
+        const dx = e.clientX - dragRef.current.px;
+        const dy = e.clientY - dragRef.current.py;
+        rotRef.current = {
+          x: Math.max(-42, Math.min(48, dragRef.current.rx + dy * 0.45)),
+          y: dragRef.current.ry + dx * 0.7,
+        };
+      }}
+      onPointerUp={() => {
+        dragRef.current = null;
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null;
+      }}
+      className="relative flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
+      style={{ width: boxW, height: boxH }}
     >
+      {/* Subtle NameMC grounded studio shadow under feet */}
       <div
+        className="pointer-events-none absolute"
         style={{
-          position: 'relative',
-          width: 0,
-          height: 0,
-          transformStyle: 'preserve-3d',
-          transform: `translateY(${unit * 0.4}px) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
-          transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          bottom: Math.round(boxH * 0.08),
+          width: Math.round(boxW * 0.42),
+          height: Math.round(boxW * 0.1),
+          borderRadius: '9999px',
+          background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.58) 0%, rgba(0,0,0,0) 72%)',
         }}
-      >
-        {/* Head + Hat (pivot at neck) */}
-        <div
-          style={{
-            position: 'absolute',
-            transformStyle: 'preserve-3d',
-            transformOrigin: `0px ${4 * unit}px`,
-            transform: `translateY(${-12 * unit}px) ${isNameMc ? 'rotateY(7deg) rotateX(2deg)' : ''}`,
-          }}
-        >
-          <SkinBox3D faces={faces.head} w={8} h={8} d={8} unit={unit} />
-          <SkinBox3D faces={faces.hat} w={8} h={8} d={8} unit={unit} extra={0.72} isOuter />
-        </div>
-
-        {/* Torso + Jacket */}
-        <div style={{ position: 'absolute', transformStyle: 'preserve-3d', transform: `translateY(${-2 * unit}px)` }}>
-          <SkinBox3D faces={faces.torso} w={8} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.jacket} w={8} h={12} d={4} unit={unit} extra={0.5} isOuter />}
-        </div>
-
-        {/* Attached 3D Cape on back */}
-        {capeFaces && (
-          <div
-            style={{
-              position: 'absolute',
-              width: 10 * unit,
-              height: 16 * unit,
-              left: '50%',
-              top: '50%',
-              marginLeft: -5 * unit,
-              marginTop: -8 * unit,
-              transformStyle: 'preserve-3d',
-              transformOrigin: `50% 0%`,
-              transform: `translate3d(0px, ${0 * unit}px, ${-2.4 * unit}px) rotateX(${isNameMc ? -14 : -10}deg)`,
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                backgroundImage: `url(${capeFaces.front})`,
-                backgroundSize: '100% 100%',
-                imageRendering: 'pixelated',
-                transform: `rotateY(180deg) translateZ(${unit * 0.45}px)`,
-                backfaceVisibility: 'hidden',
-              }}
-            />
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                backgroundImage: `url(${capeFaces.back})`,
-                backgroundSize: '100% 100%',
-                imageRendering: 'pixelated',
-                transform: `translateZ(${unit * 0.45}px)`,
-                backfaceVisibility: 'hidden',
-              }}
-            />
-          </div>
-        )}
-
-        {/* Right Arm (pivot at shoulder) */}
-        <div
-          style={{
-            position: 'absolute',
-            transformStyle: 'preserve-3d',
-            transformOrigin: `0px ${limbPivotY}px`,
-            transform: `translate3d(${-(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(16deg) rotateZ(4deg)' : ''}`,
-          }}
-        >
-          <SkinBox3D faces={faces.rArm} w={armW} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.rSleeve} w={armW} h={12} d={4} unit={unit} extra={0.48} isOuter />}
-        </div>
-
-        {/* Left Arm (pivot at shoulder) */}
-        <div
-          style={{
-            position: 'absolute',
-            transformStyle: 'preserve-3d',
-            transformOrigin: `0px ${limbPivotY}px`,
-            transform: `translate3d(${(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(-16deg) rotateZ(-4deg)' : ''}`,
-          }}
-        >
-          <SkinBox3D faces={faces.lArm} w={armW} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.lSleeve} w={armW} h={12} d={4} unit={unit} extra={0.48} isOuter />}
-        </div>
-
-        {/* Right Leg (pivot at hip) */}
-        <div
-          style={{
-            position: 'absolute',
-            transformStyle: 'preserve-3d',
-            transformOrigin: `0px ${limbPivotY}px`,
-            transform: `translate3d(${-2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(-13deg)' : ''}`,
-          }}
-        >
-          <SkinBox3D faces={faces.rLeg} w={4} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.rPants} w={4} h={12} d={4} unit={unit} extra={0.45} isOuter />}
-        </div>
-
-        {/* Left Leg (pivot at hip) */}
-        <div
-          style={{
-            position: 'absolute',
-            transformStyle: 'preserve-3d',
-            transformOrigin: `0px ${limbPivotY}px`,
-            transform: `translate3d(${2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(13deg)' : ''}`,
-          }}
-        >
-          <SkinBox3D faces={faces.lLeg} w={4} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.lPants} w={4} h={12} d={4} unit={unit} extra={0.45} isOuter />}
-        </div>
-      </div>
+      />
+      <canvas
+        ref={canvasRef}
+        style={{ width: boxW, height: boxH }}
+        className="relative z-10 block"
+      />
     </div>
   );
 }
@@ -4304,6 +4193,7 @@ export default function App() {
                                     pose="namemc"
                                     capeUrl={linkedCapeUrl}
                                     unit={4.9}
+                                    interactive={false}
                                     alt={preset.name}
                                   />
                                   {preset.capeAlias && (

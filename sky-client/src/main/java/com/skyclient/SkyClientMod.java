@@ -157,12 +157,6 @@ public class SkyClientMod implements ClientModInitializer {
 
     private static void renderSkyOverlaysAndHud(DrawContext context, ModuleManager mods) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        NametagsModule nametags = mods.get(NametagsModule.class);
-        if (nametags != null) {
-            try {
-                nametags.renderNametags(context, mc);
-            } catch (Throwable ignored) {}
-        }
         DamageTintModule dmg = mods.get(DamageTintModule.class);
         if (dmg != null) dmg.renderOverlay(context, mc);
         LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);

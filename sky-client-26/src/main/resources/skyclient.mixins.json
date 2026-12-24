@@ -18,7 +18,8 @@
     "SkyRendererMixin",
     "FramerateLimitTrackerMixin",
     "ScreenshotMixin",
-    "ScreenMixin"
+    "ScreenMixin",
+    "EntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0
