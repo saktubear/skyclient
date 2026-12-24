@@ -1,6 +1,7 @@
 package com.skyclient.mixin;
 
 import com.skyclient.core.ModuleManager;
+import com.skyclient.modules.pvp.FreelookModule;
 import com.skyclient.modules.visuals.NametagsModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -17,10 +18,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Adds the Sky Client crest icon directly onto vanilla player nametags (Dawn / Lunar style)
- * without altering chat messages, server ranks, colors, or vanilla nametag rendering.
+ * and optionally displays the local player's own nametag in F5 and Freelook mode.
  */
 @Mixin(EntityRenderer.class)
 public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> {
+    private static boolean skyclient$shouldShowSelf(AbstractClientPlayerEntity player) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.player != player || mc.options == null) return false;
+        if (mc.options.hudHidden || player.isInvisible()) return false;
+        FreelookModule freelook = ModuleManager.getInstance().get(FreelookModule.class);
+        boolean inFreelook = freelook != null && freelook.isFreelooking();
+        boolean inThirdPerson = mc.options.getPerspective() != Perspective.FIRST_PERSON;
+        if (!inThirdPerson && !inFreelook) return false;
+        NametagsModule nametags = ModuleManager.getInstance().get(NametagsModule.class);
+        return nametags != null && nametags.shouldShowOwnNametag();
+    }
+
     @Inject(method = "getDisplayName", at = @At("RETURN"), cancellable = true, require = 0)
     private void skyclient$prefixPlayerNametag(T entity, CallbackInfoReturnable<Text> cir) {
         if (entity instanceof AbstractClientPlayerEntity player) {
@@ -37,13 +50,8 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
     }
 
     @Inject(method = "hasLabel", at = @At("HEAD"), cancellable = true, require = 0)
-    private void skyclient$showSelfLabelInThirdPerson(T entity, double squaredDistanceToCamera, CallbackInfoReturnable<Boolean> cir) {
-        if (!(entity instanceof AbstractClientPlayerEntity player)) return;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.player != player || mc.options == null) return;
-        if (mc.options.hudHidden || mc.options.getPerspective() == Perspective.FIRST_PERSON || player.isInvisible()) return;
-        NametagsModule nametags = ModuleManager.getInstance().get(NametagsModule.class);
-        if (nametags != null && nametags.isEnabled() && nametags.showLogo.getValue() && nametags.showSelf.getValue()) {
+    private void skyclient$showSelfLabelInThirdPersonOrFreelook(T entity, double squaredDistanceToCamera, CallbackInfoReturnable<Boolean> cir) {
+        if (entity instanceof AbstractClientPlayerEntity player && skyclient$shouldShowSelf(player)) {
             cir.setReturnValue(true);
         }
     }
@@ -52,20 +60,16 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
     private void skyclient$decorateRenderStateNametag(T entity, S state, float tickProgress, CallbackInfo ci) {
         if (!(entity instanceof AbstractClientPlayerEntity player) || state == null) return;
         NametagsModule nametags = ModuleManager.getInstance().get(NametagsModule.class);
-        if (nametags == null || !nametags.isEnabled() || !nametags.showLogo.getValue()) return;
+        if (nametags == null || !nametags.isEnabled()) return;
 
         Text current = state.displayName;
-        if (current == null) {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc != null && mc.player == player && mc.options != null
-                    && !mc.options.hudHidden
-                    && mc.options.getPerspective() != Perspective.FIRST_PERSON
-                    && !player.isInvisible()
-                    && nametags.showSelf.getValue()) {
-                current = player.getDisplayName();
+        if (current == null && skyclient$shouldShowSelf(player)) {
+            current = player.getDisplayName();
+            if (current != null) {
+                state.displayName = current;
             }
         }
-        if (current != null) {
+        if (current != null && nametags.showLogo.getValue()) {
             Text decorated = nametags.decorateNametag(player, current);
             if (decorated != current) {
                 state.displayName = decorated;

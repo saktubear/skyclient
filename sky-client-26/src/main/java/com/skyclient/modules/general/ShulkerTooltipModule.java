@@ -3,6 +3,7 @@ package com.skyclient.modules.general;
 import com.skyclient.core.Module;
 import com.skyclient.core.ModuleCategory;
 import com.skyclient.core.setting.BooleanSetting;
+import com.skyclient.core.setting.KeybindSetting;
 import com.skyclient.gui.RenderUtils;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
@@ -33,7 +34,8 @@ import java.util.stream.Stream;
  */
 public class ShulkerTooltipModule extends Module {
     public final BooleanSetting visualGrid = addSetting(new BooleanSetting("visualGrid", "Visual 9x3 Grid", "Show a visual 27-slot shulker preview grid while hovering", true));
-    public final BooleanSetting requireRightShift = addSetting(new BooleanSetting("requireRightShift", "Hold Right Shift", "Only display the 9x3 shulker preview while holding Right Shift", true));
+    public final BooleanSetting requireHoldKey = addSetting(new BooleanSetting("requireHoldKey", "Require Hold Key", "Only show the 9x3 shulker preview while holding the preview key", true));
+    public final KeybindSetting previewKey = addSetting(new KeybindSetting("previewKey", "Preview Key", "Hold this key while hovering a shulker box to preview its contents", InputConstants.KEY_LSHIFT));
     public final BooleanSetting textSummary = addSetting(new BooleanSetting("textSummary", "Text Summary", "Append a compact contents summary to shulker tooltips", false));
     public final BooleanSetting tintByColor = addSetting(new BooleanSetting("tintByColor", "Dye-Color Tint", "Tint the preview panel border using the shulker box color", true));
     public final BooleanSetting showTitle = addSetting(new BooleanSetting("showTitle", "Show Header", "Display the shulker name and slot count above the grid", true));
@@ -43,7 +45,7 @@ public class ShulkerTooltipModule extends Module {
     private static Field hoveredSlotField = null;
 
     public ShulkerTooltipModule() {
-        super("shulker_tooltips", "Shulker Box Tooltips", "Shows a visual 9x3 inventory preview while holding Right Shift over shulker boxes.", ModuleCategory.GENERAL, true, true);
+        super("shulker_tooltips", "Shulker Box Tooltips", "Shows a visual 9x3 inventory preview while holding the preview key (default Left Shift).", ModuleCategory.GENERAL, true, true);
     }
 
     public static boolean isShulkerBox(ItemStack stack) {
@@ -52,14 +54,14 @@ public class ShulkerTooltipModule extends Module {
         return id != null && id.getPath().endsWith("shulker_box");
     }
 
-    public static boolean isRightShiftDown() {
-        return InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+    public boolean isPreviewKeyDown() {
+        return previewKey.isUnbound() || previewKey.isDown();
     }
 
     public void appendTooltip(ItemStack stack, List<Component> lines) {
         if (!isEnabled() || !isShulkerBox(stack) || lines == null) return;
-        if (visualGrid.getValue() && requireRightShift.getValue() && !isRightShiftDown()) {
-            lines.add(Component.literal("Hold Right Shift to preview contents").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
+        if (visualGrid.getValue() && requireHoldKey.getValue() && !previewKey.isUnbound() && !previewKey.isDown()) {
+            lines.add(Component.literal("Hold " + previewKey.getDisplayName() + " to preview contents").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));
         }
         if (!textSummary.getValue()) return;
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
@@ -92,7 +94,7 @@ public class ShulkerTooltipModule extends Module {
 
     public boolean renderForSlot(Slot hovered, GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
         if (!isEnabled() || !visualGrid.getValue()) return false;
-        if (requireRightShift.getValue() && !isRightShiftDown()) return false;
+        if (requireHoldKey.getValue() && !isPreviewKeyDown()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.font == null) return false;
 

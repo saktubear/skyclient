@@ -47,6 +47,8 @@ public class SkyClientMenuScreen extends Screen {
 
     private String searchQuery = "";
     private boolean searchFocused = false;
+    private String lastKeyTypedChar = "";
+    private long lastKeyTypedAtMs = 0L;
 
     private Module optionsModule = null;
     private HudElement optionsHudElement = null;
@@ -1712,7 +1714,7 @@ public class SkyClientMenuScreen extends Screen {
                 renameBuffer = "";
                 return true;
             }
-            return true;
+            return false;
         }
 
         if (creatingProfile) {
@@ -1734,7 +1736,7 @@ public class SkyClientMenuScreen extends Screen {
                 newProfileName = "";
                 return true;
             }
-            return true;
+            return false;
         }
 
         if (shareCodeFocused) {
@@ -1757,7 +1759,7 @@ public class SkyClientMenuScreen extends Screen {
                 shareCodeFocused = false;
                 return true;
             }
-            return true;
+            return false;
         }
 
         if (activeTab == TopTab.MODS && optionsModule == null && optionsHudElement == null
@@ -1794,7 +1796,18 @@ public class SkyClientMenuScreen extends Screen {
                 searchFocused = false;
                 return true;
             }
-            return key != GLFW.GLFW_KEY_UNKNOWN;
+            if (!input.hasCtrl() && searchQuery.length() < 24) {
+                String typed = mapSearchKey(key);
+                if (typed != null) {
+                    searchQuery += typed;
+                    lastKeyTypedChar = typed;
+                    lastKeyTypedAtMs = System.currentTimeMillis();
+                    scrollOffset = 0;
+                    markFilterDirty();
+                    return true;
+                }
+            }
+            return false;
         }
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {
@@ -1834,13 +1847,36 @@ public class SkyClientMenuScreen extends Screen {
                 return true;
             }
             if (searchFocused && searchQuery.length() < 24) {
-                searchQuery += input.asString();
-                scrollOffset = 0;
-                markFilterDirty();
+                String ch = input.asString();
+                if (ch != null && !ch.isEmpty()) {
+                    if (ch.equalsIgnoreCase(lastKeyTypedChar) && System.currentTimeMillis() - lastKeyTypedAtMs < 120L) {
+                        lastKeyTypedChar = "";
+                        return true;
+                    }
+                    searchQuery += ch;
+                    scrollOffset = 0;
+                    markFilterDirty();
+                }
                 return true;
             }
         }
         return super.charTyped(input);
+    }
+
+    private static String mapSearchKey(int key) {
+        if (key >= 'A' && key <= 'Z') {
+            return String.valueOf((char) (key + 32));
+        }
+        if (key >= '0' && key <= '9') {
+            return String.valueOf((char) key);
+        }
+        if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) {
+            return String.valueOf((char) ('0' + (key - GLFW.GLFW_KEY_KP_0)));
+        }
+        if (key == ' ' || key == '-' || key == '.' || key == '_') {
+            return String.valueOf((char) key);
+        }
+        return null;
     }
 
     @Override

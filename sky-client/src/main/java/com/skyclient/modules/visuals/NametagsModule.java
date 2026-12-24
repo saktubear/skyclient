@@ -31,13 +31,17 @@ public class NametagsModule extends Module {
     ));
     public final BooleanSetting showSelf = addSetting(new BooleanSetting(
             "showSelf",
-            "Show On Own Nametag",
-            "Show the Sky Client icon on your own nametag when visible in third-person",
+            "Show Own Nametag",
+            "Show your own nametag (with Sky Client logo) in F5 and Freelook mode",
             true
     ));
 
     public NametagsModule() {
-        super("nametags", "Nametags", "Adds the Sky Client icon to vanilla nametags of Sky Client players.", ModuleCategory.VISUALS, true, true);
+        super("nametags", "Nametags", "Adds the Sky Client icon to vanilla nametags and optionally shows your own in F5/Freelook.", ModuleCategory.VISUALS, true, true);
+    }
+
+    public boolean shouldShowOwnNametag() {
+        return isEnabled() && showSelf.getValue();
     }
 
     public Text decorateNametag(AbstractClientPlayerEntity target, Text original) {
