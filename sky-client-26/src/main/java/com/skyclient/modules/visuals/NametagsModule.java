@@ -48,7 +48,7 @@ public class NametagsModule extends Module {
 
         SkyClientPresence.markLocalPlayer(mc.player.getUUID(), mc.player.getName().getString());
 
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         if (camera == null) return;
 
         Vec3 camPos = readCameraPosSafe(camera);

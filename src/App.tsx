@@ -21,6 +21,7 @@ import {
 import { ArchitecturalFooter } from './components/ArchitecturalFooter';
 import { AmbientRainCanvas } from './components/AmbientRainCanvas';
 import { RevealSection } from './components/RevealSection';
+import minecraftShaderBg from './assets/images/minecraft_valley_clean_1798101446948.jpg';
 import { smoothScrollToId } from './utils/smoothScroll';
 import {
   EMBEDDED_JAR_BASE64,
@@ -530,32 +531,34 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-black text-white">
-      {/* Fixed Blurred Mountains Scenery Backdrop + Ambient Rain */}
+      {/* Fixed Minecraft Shader Render Backdrop + Ambient Rain */}
       <div
         className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
-        style={{ background: 'linear-gradient(180deg, #04050a 0%, #0b111c 56%, #2a2117 100%)' }}
+        style={{ background: 'linear-gradient(180deg, #0b1116 0%, #101b1d 56%, #070b0d 100%)' }}
         aria-hidden="true"
       >
         {!bgFailed && (
           <img
-            src="/src/assets/images/scenery_alpine_night_1798039861838.jpg"
+            src={minecraftShaderBg}
             alt=""
-            referrerPolicy="no-referrer"
             onError={() => setBgFailed(true)}
             className="w-full h-full object-cover object-center"
-            style={{ filter: 'blur(9px) brightness(0.86) contrast(1.04)', transform: 'scale(1.06)' }}
+            style={{ filter: 'blur(2.5px) brightness(0.56) contrast(1.08) saturate(1.06)', transform: 'scale(1.03)' }}
           />
         )}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 92% 78% at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 100%)',
+              'radial-gradient(ellipse 90% 78% at 50% 42%, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.62) 100%)',
           }}
         />
         <div
           className="absolute inset-0"
-          style={{ backgroundColor: 'rgba(3, 5, 10, 0.48)' }}
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4,7,12,0.52) 0%, rgba(4,7,12,0.34) 48%, rgba(4,7,12,0.66) 100%)',
+          }}
         />
       </div>
       <AmbientRainCanvas />

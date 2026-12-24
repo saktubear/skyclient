@@ -50,7 +50,7 @@ public class ShulkerTooltipModule extends Module {
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container == null) return;
 
-        List<ItemStack> items = container.stream().toList();
+        List<ItemStack> items = container.allItemsCopyStream().toList();
         int nonEmpty = 0;
         int shown = 0;
         for (ItemStack inner : items) {
@@ -81,7 +81,7 @@ public class ShulkerTooltipModule extends Module {
         if (!isShulkerBox(stack)) return;
 
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
-        List<ItemStack> items = container != null ? container.stream().toList() : List.of();
+        List<ItemStack> items = container != null ? container.allItemsCopyStream().toList() : List.of();
 
         int occupied = 0;
         for (ItemStack s : items) {
