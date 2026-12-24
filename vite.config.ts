@@ -84,6 +84,8 @@ export default defineConfig(() => {
               req.url = req.url.replace(/^\/client\/?(\?|$)/, '/client.html$1');
             } else if (req.url && /^\/preview\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/preview\/?(\?|$)/, '/preview.html$1');
+            } else if (req.url && /^\/scenery\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/scenery\/?(\?|$)/, '/scenery.html$1');
             }
             next();
           });
@@ -101,6 +103,8 @@ export default defineConfig(() => {
               req.url = req.url.replace(/^\/client\/?(\?|$)/, '/client.html$1');
             } else if (req.url && /^\/preview\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/preview\/?(\?|$)/, '/preview.html$1');
+            } else if (req.url && /^\/scenery\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/scenery\/?(\?|$)/, '/scenery.html$1');
             }
             next();
           });
@@ -114,6 +118,7 @@ export default defineConfig(() => {
           launcher: path.resolve(__dirname, 'launcher.html'),
           client: path.resolve(__dirname, 'client.html'),
           preview: path.resolve(__dirname, 'preview.html'),
+          scenery: path.resolve(__dirname, 'scenery.html'),
         },
       },
     },

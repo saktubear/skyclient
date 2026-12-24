@@ -1,0 +1,203 @@
+package com.skyclient.modules.general;
+
+import com.skyclient.core.Module;
+import com.skyclient.core.ModuleCategory;
+import com.skyclient.core.setting.BooleanSetting;
+import com.skyclient.gui.RenderUtils;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+
+import java.lang.reflect.Field;
+import java.util.List;
+
+/**
+ * Renders a compact 9x3 visual slot grid preview when hovering a Shulker Box in any inventory
+ * or container screen, with optional dye-color tinting and compact text tooltip summary.
+ */
+public class ShulkerTooltipModule extends Module {
+    public final BooleanSetting visualGrid = addSetting(new BooleanSetting("visualGrid", "Visual 9x3 Grid", "Show a visual 27-slot shulker preview grid while hovering", true));
+    public final BooleanSetting textSummary = addSetting(new BooleanSetting("textSummary", "Text Summary", "Append a compact contents summary to shulker tooltips", false));
+    public final BooleanSetting tintByColor = addSetting(new BooleanSetting("tintByColor", "Dye-Color Tint", "Tint the preview panel border using the shulker box color", true));
+    public final BooleanSetting showTitle = addSetting(new BooleanSetting("showTitle", "Show Header", "Display the shulker name and slot count above the grid", true));
+    public final BooleanSetting showEmpty = addSetting(new BooleanSetting("showEmpty", "Preview Empty Boxes", "Show the empty 9x3 frame even when a shulker has no items", false));
+
+    private static boolean slotFieldResolved = false;
+    private static Field hoveredSlotField = null;
+
+    public ShulkerTooltipModule() {
+        super("shulker_tooltips", "Shulker Box Tooltips", "Shows a visual 9x3 inventory preview when hovering shulker boxes.", ModuleCategory.GENERAL, true, true);
+    }
+
+    public static boolean isShulkerBox(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id != null && id.getPath().endsWith("shulker_box");
+    }
+
+    public void appendTooltip(ItemStack stack, List<Component> lines) {
+        if (!isEnabled() || !textSummary.getValue() || !isShulkerBox(stack) || lines == null) return;
+        ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+        if (container == null) return;
+
+        List<ItemStack> items = container.stream().toList();
+        int nonEmpty = 0;
+        int shown = 0;
+        for (ItemStack inner : items) {
+            if (inner == null || inner.isEmpty()) continue;
+            nonEmpty++;
+            if (shown < 5) {
+                lines.add(Component.literal("  ").append(inner.getHoverName().copy().withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(" x" + inner.getCount()).withStyle(ChatFormatting.DARK_GRAY)));
+                shown++;
+            }
+        }
+        int remaining = nonEmpty - shown;
+        if (remaining > 0) {
+            lines.add(Component.literal("  and " + remaining + " more slot" + (remaining == 1 ? "" : "s") + "...").withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
+        } else if (nonEmpty == 0 && showEmpty.getValue()) {
+            lines.add(Component.literal("  Empty").withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
+        }
+    }
+
+    public void renderScreenOverlay(Screen screen, GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
+        if (!isEnabled() || !visualGrid.getValue() || !(screen instanceof AbstractContainerScreen<?> containerScreen)) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.font == null) return;
+
+        Slot hovered = getHoveredSlotSafe(containerScreen);
+        if (hovered == null || !hovered.hasItem()) return;
+        ItemStack stack = hovered.getItem();
+        if (!isShulkerBox(stack)) return;
+
+        ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+        List<ItemStack> items = container != null ? container.stream().toList() : List.of();
+
+        int occupied = 0;
+        for (ItemStack s : items) {
+            if (s != null && !s.isEmpty()) occupied++;
+        }
+        if (occupied == 0 && !showEmpty.getValue()) return;
+
+        final int cols = 9;
+        final int rows = 3;
+        final int cell = 18;
+        final int pad = 5;
+        final int headerH = showTitle.getValue() ? 13 : 0;
+        final int panelW = cols * cell + pad * 2;
+        final int panelH = rows * cell + pad * 2 + headerH;
+
+        int screenW = ctx.guiWidth();
+        int screenH = ctx.guiHeight();
+
+        int px = mouseX + 12;
+        int py = mouseY - panelH - 14;
+        if (py < 4) {
+            py = mouseY + 24;
+        }
+        if (px + panelW > screenW - 4) {
+            px = Math.max(4, screenW - panelW - 4);
+        }
+        if (py + panelH > screenH - 4) {
+            py = Math.max(4, screenH - panelH - 4);
+        }
+
+        int accent = tintByColor.getValue() ? resolveShulkerTint(stack) : 0xFF38BDF8;
+        int bgColor = 0xEE101319;
+        int borderColor = RenderUtils.withAlpha(accent, 0.72f);
+
+        RenderUtils.drawSoftShadow(ctx, px, py, panelW, panelH, 6);
+        RenderUtils.drawGlassPanel(ctx, px, py, panelW, panelH, 6, bgColor, borderColor);
+
+        Font tr = mc.font;
+        if (showTitle.getValue()) {
+            String countLabel = occupied + "/27";
+            int countW = tr.width(countLabel);
+            String title = RenderUtils.trimToWidth(tr, stack.getHoverName().getString(), panelW - pad * 2 - countW - 8);
+            ctx.text(tr, title, px + pad + 1, py + 4, 0xFFF1F5F9, true);
+            ctx.text(tr, countLabel, px + panelW - pad - countW - 1, py + 4, RenderUtils.withAlpha(accent, 0.95f), true);
+        }
+
+        int gridX = px + pad;
+        int gridY = py + pad + headerH;
+
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                int idx = r * cols + c;
+                int sx = gridX + c * cell;
+                int sy = gridY + r * cell;
+                RenderUtils.drawRoundedRect(ctx, sx + 1, sy + 1, cell - 2, cell - 2, 2, 0xB8181D26);
+                RenderUtils.drawRoundedOutline(ctx, sx + 1, sy + 1, cell - 2, cell - 2, 2, 0x26FFFFFF);
+
+                if (idx < items.size()) {
+                    ItemStack inner = items.get(idx);
+                    if (inner != null && !inner.isEmpty()) {
+                        ctx.item(inner, sx + 1, sy + 1);
+                        ctx.itemDecorations(tr, inner, sx + 1, sy + 1);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Slot getHoveredSlotSafe(AbstractContainerScreen<?> screen) {
+        if (!slotFieldResolved) {
+            slotFieldResolved = true;
+            for (String name : new String[]{"hoveredSlot", "focusedSlot"}) {
+                try {
+                    Field f = AbstractContainerScreen.class.getDeclaredField(name);
+                    f.setAccessible(true);
+                    hoveredSlotField = f;
+                    break;
+                } catch (Throwable ignored) {}
+            }
+            if (hoveredSlotField == null) {
+                for (Field f : AbstractContainerScreen.class.getDeclaredFields()) {
+                    if (Slot.class.isAssignableFrom(f.getType())) {
+                        f.setAccessible(true);
+                        hoveredSlotField = f;
+                        break;
+                    }
+                }
+            }
+        }
+        if (hoveredSlotField == null) return null;
+        try {
+            return (Slot) hoveredSlotField.get(screen);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static int resolveShulkerTint(ItemStack stack) {
+        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String path = id != null ? id.getPath() : "";
+        if (path.startsWith("white_")) return 0xFFE2E8F0;
+        if (path.startsWith("orange_")) return 0xFFFB923C;
+        if (path.startsWith("magenta_")) return 0xFFE879F9;
+        if (path.startsWith("light_blue_")) return 0xFF38BDF8;
+        if (path.startsWith("yellow_")) return 0xFFFACC15;
+        if (path.startsWith("lime_")) return 0xFFA3E635;
+        if (path.startsWith("pink_")) return 0xFFF472B6;
+        if (path.startsWith("gray_")) return 0xFF94A3B8;
+        if (path.startsWith("light_gray_")) return 0xFFCBD5E1;
+        if (path.startsWith("cyan_")) return 0xFF22D3EE;
+        if (path.startsWith("purple_")) return 0xFFC084FC;
+        if (path.startsWith("blue_")) return 0xFF60A5FA;
+        if (path.startsWith("brown_")) return 0xFFB47850;
+        if (path.startsWith("green_")) return 0xFF4ADE80;
+        if (path.startsWith("red_")) return 0xFFF87171;
+        if (path.startsWith("black_")) return 0xFF64748B;
+        return 0xFFC084FC;
+    }
+}

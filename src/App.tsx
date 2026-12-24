@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { ArchitecturalFooter } from './components/ArchitecturalFooter';
+import { AmbientRainCanvas } from './components/AmbientRainCanvas';
 import { RevealSection } from './components/RevealSection';
 import { smoothScrollToId } from './utils/smoothScroll';
 import {
@@ -330,6 +331,7 @@ export default function App() {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [detectedOS] = useState<DetectedOS>(() => detectClientOS());
   const [osMenuOpen, setOsMenuOpen] = useState(false);
+  const [bgFailed, setBgFailed] = useState(false);
 
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const osMenuRef = useRef<HTMLDivElement | null>(null);
@@ -527,7 +529,37 @@ export default function App() {
     INSTALL_METHODS.find((m) => m.id === activeInstallTab) ?? INSTALL_METHODS[0];
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="relative min-h-screen bg-black text-white">
+      {/* Fixed Blurred Mountains Scenery Backdrop + Ambient Rain */}
+      <div
+        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+        style={{ background: 'linear-gradient(180deg, #04050a 0%, #0b111c 56%, #2a2117 100%)' }}
+        aria-hidden="true"
+      >
+        {!bgFailed && (
+          <img
+            src="/src/assets/images/scenery_alpine_night_1798039861838.jpg"
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setBgFailed(true)}
+            className="w-full h-full object-cover object-center"
+            style={{ filter: 'blur(9px) brightness(0.86) contrast(1.04)', transform: 'scale(1.06)' }}
+          />
+        )}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 92% 78% at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{ backgroundColor: 'rgba(3, 5, 10, 0.48)' }}
+        />
+      </div>
+      <AmbientRainCanvas />
+
       {/* Top Reading Progress Line */}
       <div
         ref={progressBarRef}
@@ -651,11 +683,11 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-24 space-y-24">
-        {/* EXPRESSIVE 3-COLUMN CENTERPIECE HERO (#overview) */}
-        <section id="overview" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center pt-2 sm:pt-6">
+      <main className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-24 space-y-24">
+        {/* EXPRESSIVE 2-COLUMN HERO (#overview) */}
+        <section id="overview" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center pt-2 sm:pt-6">
           {/* Left Column: Headline, Dashed Arrow, CTAs & Big Stat */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-7 space-y-6">
             <div className="space-y-1">
               <p className="font-script text-3xl sm:text-4xl text-[#FACC15] leading-none">
                 Meet
@@ -665,14 +697,14 @@ export default function App() {
               </h1>
             </div>
 
-            {/* Sweeping Dashed Arrow Toward Center Emblem */}
+            {/* Sweeping Dashed Arrow Toward Right Emblem */}
             <div className="hidden lg:block py-1" aria-hidden="true">
               <svg
                 width="210"
                 height="62"
                 viewBox="0 0 210 62"
                 fill="none"
-                className="text-[#EF4444]"
+                className="text-[#EF4444] scale-x-[-1]"
               >
                 <path
                   d="M196 14C144 -6 112 52 54 52C26 52 16 32 16 14"
@@ -883,8 +915,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Center Column: Iconic Yellow-Ringed Circular Focal Stage */}
-          <div className="lg:col-span-4 flex items-center justify-center py-4 lg:py-0">
+          {/* Right Column: Yellow-Ringed Sky Client Emblem & Signature Sign-Off */}
+          <div className="lg:col-span-5 flex flex-col items-center lg:items-end justify-center gap-6 py-4 lg:py-0">
             <div className="relative">
               {/* Offset Red Accent Ring */}
               <div
@@ -918,37 +950,8 @@ export default function App() {
                 aria-hidden="true"
               />
             </div>
-          </div>
 
-          {/* Right Column: Account Manager Spotlight & Signature Sign-Off */}
-          <div className="lg:col-span-4 flex flex-col justify-between gap-8 items-start lg:items-end">
-            <div className="w-full max-w-[300px] space-y-2.5">
-              <p className="font-mono text-[11px] font-semibold text-[#FACC15] lg:text-right">
-                ( Accounts )
-              </p>
-              <div className="oled-card overflow-hidden">
-                <div className="p-2 pb-0">
-                  <div className="rounded-xl overflow-hidden border border-white/10 bg-black">
-                    <img
-                      src="/assets/aistudio/image_7ef03115.png"
-                      alt="Sky Launcher Minecraft Account switcher"
-                      decoding="async"
-                      className="w-full h-auto block object-cover"
-                    />
-                  </div>
-                </div>
-                <div className="px-3.5 py-3 mt-2 border-t border-dashed border-white/12 space-y-1">
-                  <h3 className="font-display text-[14px] font-bold tracking-[-0.015em] text-white">
-                    Switch Accounts<span className="text-[#EF4444]">.</span>
-                  </h3>
-                  <p className="text-[11.5px] leading-relaxed text-zinc-400">
-                    Sign in with Microsoft or play offline, switch accounts in one click, and jump straight to your skins &amp; capes.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:text-right leading-none pt-1">
+            <div className="text-center lg:text-right leading-none pt-1">
               <p className="font-script text-3xl sm:text-4xl text-white">
                 Simple
               </p>

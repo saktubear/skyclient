@@ -126,6 +126,7 @@ export interface LauncherContentItem {
   installedVersion: string | null;
   fileName: string | null;
   modrinthUrl: string;
+  modrinthSlug?: string | null;
 }
 
 export interface LauncherSnapshot {

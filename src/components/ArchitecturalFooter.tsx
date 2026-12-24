@@ -14,7 +14,7 @@ export function ArchitecturalFooter({
   releasesUrl,
 }: ArchitecturalFooterProps) {
   return (
-    <footer className="bg-black text-white border-t border-dashed border-white/15">
+    <footer className="relative z-10 bg-[#060609]/74 backdrop-blur-md text-white border-t border-dashed border-white/15">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14 space-y-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           <div className="md:col-span-6 space-y-4">

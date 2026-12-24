@@ -8,6 +8,7 @@ import com.skyclient.hud.elements.ComboHudElement;
 import com.skyclient.hud.elements.ReachHudElement;
 import com.skyclient.modules.general.ChatPositionModule;
 import com.skyclient.modules.general.ScoreboardPositionModule;
+import com.skyclient.modules.general.ShulkerTooltipModule;
 import com.skyclient.modules.general.TimeWeatherModule;
 import com.skyclient.modules.hud.HudModuleBootstrap;
 import com.skyclient.modules.hud.SaturationModule;
@@ -19,6 +20,7 @@ import com.skyclient.modules.visuals.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -56,6 +58,7 @@ public class SkyClientMod implements ClientModInitializer {
         mods.register(new DamageTintModule());
         mods.register(new LowHealthWarningModule());
         mods.register(new PotionAlertModule());
+        mods.register(new NametagsModule());
 
         // Performance Modules
         mods.register(new PerformanceModeModule());
@@ -65,6 +68,7 @@ public class SkyClientMod implements ClientModInitializer {
         mods.register(new ScoreboardPositionModule());
         mods.register(new ChatPositionModule());
         mods.register(new TimeWeatherModule());
+        mods.register(new ShulkerTooltipModule());
         mods.register(new com.skyclient.modules.general.ScreenshotModule());
 
         // Settings Module
@@ -81,14 +85,30 @@ public class SkyClientMod implements ClientModInitializer {
         // Register custom HUD layer (HudElementRegistry on 1.21.6+, reflective HudRenderCallback fallback on older Fabric API)
         registerHudLayers(mods);
 
-        // AppleSkin-style food nutrition & saturation tooltips
+        // AppleSkin-style food nutrition & Shulker Box tooltip summaries
         try {
             ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipType, lines) -> {
                 SaturationModule sat = mods.get(SaturationModule.class);
                 if (sat != null) sat.appendTooltip(stack, lines);
+                ShulkerTooltipModule shulker = mods.get(ShulkerTooltipModule.class);
+                if (shulker != null) shulker.appendTooltip(stack, lines);
             });
         } catch (Throwable t) {
             LOGGER.warn("ItemTooltipCallback unavailable: {}", t.getMessage());
+        }
+
+        // Visual 9x3 Shulker Box tooltip grid overlay in container screens
+        try {
+            ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+                ScreenEvents.afterRender(screen).register((renderedScreen, drawContext, mouseX, mouseY, tickDelta) -> {
+                    ShulkerTooltipModule shulker = mods.get(ShulkerTooltipModule.class);
+                    if (shulker != null) {
+                        shulker.renderScreenOverlay(renderedScreen, drawContext, mouseX, mouseY);
+                    }
+                });
+            });
+        } catch (Throwable t) {
+            LOGGER.warn("ScreenEvents unavailable for shulker preview: {}", t.getMessage());
         }
 
         // Event-driven Reach & Combo tracking on melee attack
@@ -137,6 +157,12 @@ public class SkyClientMod implements ClientModInitializer {
 
     private static void renderSkyOverlaysAndHud(DrawContext context, ModuleManager mods) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        NametagsModule nametags = mods.get(NametagsModule.class);
+        if (nametags != null) {
+            try {
+                nametags.renderNametags(context, mc);
+            } catch (Throwable ignored) {}
+        }
         DamageTintModule dmg = mods.get(DamageTintModule.class);
         if (dmg != null) dmg.renderOverlay(context, mc);
         LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);

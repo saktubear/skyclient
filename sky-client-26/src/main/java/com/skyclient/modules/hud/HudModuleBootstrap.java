@@ -58,7 +58,7 @@ public final class HudModuleBootstrap {
         ArmorHudElement armorEl = new ArmorHudElement();
         hud.register(armorEl);
         mods.register(new ConfiguredHudModule("armor", "Armor Status", "Displays equipped armor and item durability.", true, false, armorEl) {{
-            addSetting(new BooleanSetting("ukuStyle", "Uku's Armor Style", "Compact icon slots with thin durability bar underneath", false).onChange(armorEl::setUkuStyle));
+            addSetting(new BooleanSetting("ukuStyle", "Uku's Armor Style", "Compact icon slots with thin durability bar underneath", true).onChange(armorEl::setUkuStyle));
             addSetting(new BooleanSetting("showHeld", "Show Held Item", "Include main-hand item durability", true).onChange(armorEl::setShowHeldItem));
             addSetting(new BooleanSetting("percent", "Percentage Mode", "Show percentage instead of raw durability", false).onChange(armorEl::setShowPercentage));
             addSetting(new BooleanSetting("horizontal", "Horizontal Layout", "Arrange armor slots horizontally", false).onChange(armorEl::setHorizontal));

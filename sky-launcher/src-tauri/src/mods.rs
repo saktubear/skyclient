@@ -87,6 +87,8 @@ pub struct LauncherContentItem {
     pub installed_version: Option<String>,
     pub file_name: Option<String>,
     pub modrinth_url: String,
+    #[serde(default)]
+    pub modrinth_slug: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,6 +128,8 @@ pub(crate) struct InstalledContentEntry {
     pub(crate) version_number: String,
     pub(crate) file_name: String,
     pub(crate) sha1: Option<String>,
+    #[serde(default)]
+    pub(crate) modrinth_slug: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -317,6 +321,9 @@ pub fn list_instance_content(
             installed_version: entry.map(|e| e.version_number.clone()),
             file_name,
             modrinth_url: format!("https://modrinth.com/mod/{}", def.slug),
+            modrinth_slug: entry
+                .and_then(|e| e.modrinth_slug.clone())
+                .or_else(|| Some(def.slug.to_string())),
         });
     }
 
@@ -342,6 +349,7 @@ pub fn list_instance_content(
             "shader" => "Shader Pack",
             _ => "Mod",
         };
+        let canonical_slug = entry.modrinth_slug.as_deref().unwrap_or(slug);
         items.push(LauncherContentItem {
             slug: slug.clone(),
             name: entry.name.clone(),
@@ -353,7 +361,8 @@ pub fn list_instance_content(
             enabled,
             installed_version: Some(entry.version_number.clone()),
             file_name: Some(entry.file_name.clone()),
-            modrinth_url: format!("https://modrinth.com/{url_segment}/{slug}"),
+            modrinth_url: format!("https://modrinth.com/{url_segment}/{canonical_slug}"),
+            modrinth_slug: entry.modrinth_slug.clone(),
         });
     }
 
@@ -631,6 +640,7 @@ async fn install_or_update_content(
                             version_number: "1.0.0+26.x".to_string(),
                             file_name,
                             sha1: Some(sha1_hex),
+                            modrinth_slug: Some(slug.to_string()),
                         },
                     );
                 }
@@ -676,6 +686,7 @@ async fn install_or_update_content(
                 version_number: "1.0.0+universal".to_string(),
                 file_name: bundled_name,
                 sha1: None,
+                modrinth_slug: Some(slug.to_string()),
             },
         );
         return Ok(());
@@ -753,6 +764,7 @@ async fn install_or_update_content(
             version_number: latest.version_number,
             file_name: file.filename.clone(),
             sha1: file.hashes.get("sha1").cloned(),
+            modrinth_slug: Some(slug.to_string()),
         },
     );
 
@@ -991,7 +1003,7 @@ pub async fn resolve_instance_modrinth_icons(
     let mut targets: Vec<(String, PathBuf, Option<String>)> = Vec::new();
 
     for (slug, entry) in &manifest.items {
-        if slug == "sky-client" || entry.icon_url.is_some() {
+        if slug == "sky-client" || (entry.icon_url.is_some() && entry.modrinth_slug.is_some()) {
             continue;
         }
         let dir = subfolder_for_type(&inst_dir, &entry.content_type);
@@ -1119,6 +1131,11 @@ pub async fn resolve_instance_modrinth_icons(
     for (slug, sha1) in &hashed_targets {
         if let Some(Some(meta)) = cache.get(sha1) {
             if let Some(entry) = manifest.items.get_mut(slug) {
+                if !meta.slug.trim().is_empty() && entry.modrinth_slug.as_deref() != Some(meta.slug.as_str()) {
+                    entry.modrinth_slug = Some(meta.slug.clone());
+                    updated_count += 1;
+                    manifest_dirty = true;
+                }
                 if let Some(ref icon) = meta.icon_url {
                     if !icon.trim().is_empty() && entry.icon_url.is_none() {
                         entry.icon_url = Some(icon.clone());

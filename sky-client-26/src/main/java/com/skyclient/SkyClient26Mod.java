@@ -9,6 +9,7 @@ import com.skyclient.hud.elements.ReachHudElement;
 import com.skyclient.modules.general.ChatPositionModule;
 import com.skyclient.modules.general.ScoreboardPositionModule;
 import com.skyclient.modules.general.ScreenshotModule;
+import com.skyclient.modules.general.ShulkerTooltipModule;
 import com.skyclient.modules.general.TimeWeatherModule;
 import com.skyclient.modules.hud.HudModuleBootstrap;
 import com.skyclient.modules.hud.SaturationModule;
@@ -59,6 +60,7 @@ public class SkyClient26Mod implements ClientModInitializer {
         mods.register(new DamageTintModule());
         mods.register(new LowHealthWarningModule());
         mods.register(new PotionAlertModule());
+        mods.register(new NametagsModule());
 
         // Performance Modules
         mods.register(new PerformanceModeModule());
@@ -68,6 +70,7 @@ public class SkyClient26Mod implements ClientModInitializer {
         mods.register(new ScoreboardPositionModule());
         mods.register(new ChatPositionModule());
         mods.register(new TimeWeatherModule());
+        mods.register(new ShulkerTooltipModule());
         mods.register(new ScreenshotModule());
 
         // Settings Module
@@ -107,11 +110,16 @@ public class SkyClient26Mod implements ClientModInitializer {
                 }
         );
 
-        // AppleSkin-style food nutrition & saturation tooltips
+        // AppleSkin-style food nutrition & Shulker Box tooltip summaries
         ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipFlag, lines) -> {
             SaturationModule sat = mods.get(SaturationModule.class);
             if (sat != null) sat.appendTooltip(stack, lines);
+            ShulkerTooltipModule shulker = mods.get(ShulkerTooltipModule.class);
+            if (shulker != null) shulker.appendTooltip(stack, lines);
         });
+
+        // Visual 9x3 Shulker Box tooltip grid overlay in container screens
+        registerShulkerScreenOverlay(mods);
 
         // Event-driven Reach & Combo tracking on melee attack
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
@@ -159,6 +167,12 @@ public class SkyClient26Mod implements ClientModInitializer {
 
     private static void renderSkyOverlaysAndHud(GuiGraphicsExtractor context, ModuleManager mods) {
         Minecraft mc = Minecraft.getInstance();
+        NametagsModule nametags = mods.get(NametagsModule.class);
+        if (nametags != null) {
+            try {
+                nametags.renderNametags(context, mc);
+            } catch (Throwable ignored) {}
+        }
         DamageTintModule dmg = mods.get(DamageTintModule.class);
         if (dmg != null) dmg.renderOverlay(context, mc);
         LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);
@@ -167,5 +181,62 @@ public class SkyClient26Mod implements ClientModInitializer {
         if (potAlert != null) potAlert.renderOverlay(context, mc);
 
         HudManager.getInstance().renderHud(context);
+    }
+
+    private static void registerShulkerScreenOverlay(ModuleManager mods) {
+        try {
+            Class<?> screenEventsClass = Class.forName("net.fabricmc.fabric.api.client.screen.v1.ScreenEvents");
+            Object afterInitEvent = screenEventsClass.getField("AFTER_INIT").get(null);
+            Class<?> afterInitClass = Class.forName("net.fabricmc.fabric.api.client.screen.v1.ScreenEvents$AfterInit");
+
+            java.lang.reflect.Method hookMethod = null;
+            Class<?> hookInterface = null;
+            for (String methodName : new String[]{"afterExtract", "afterRender"}) {
+                try {
+                    hookMethod = screenEventsClass.getMethod(methodName, net.minecraft.client.gui.screens.Screen.class);
+                    String ifaceName = methodName.equals("afterExtract")
+                            ? "net.fabricmc.fabric.api.client.screen.v1.ScreenEvents$AfterExtract"
+                            : "net.fabricmc.fabric.api.client.screen.v1.ScreenEvents$AfterRender";
+                    hookInterface = Class.forName(ifaceName);
+                    break;
+                } catch (Throwable ignored) {}
+            }
+            if (hookMethod == null || hookInterface == null) return;
+
+            final java.lang.reflect.Method resolvedHookMethod = hookMethod;
+            final Class<?> resolvedHookInterface = hookInterface;
+
+            Object afterInitProxy = java.lang.reflect.Proxy.newProxyInstance(
+                    SkyClient26Mod.class.getClassLoader(),
+                    new Class<?>[]{afterInitClass},
+                    (p, m, args) -> {
+                        if (args != null && args.length >= 2 && args[1] instanceof net.minecraft.client.gui.screens.Screen screen) {
+                            Object subEvent = resolvedHookMethod.invoke(null, screen);
+                            Object subProxy = java.lang.reflect.Proxy.newProxyInstance(
+                                    SkyClient26Mod.class.getClassLoader(),
+                                    new Class<?>[]{resolvedHookInterface},
+                                    (sp, sm, sargs) -> {
+                                        if (sargs != null && sargs.length >= 4
+                                                && sargs[0] instanceof net.minecraft.client.gui.screens.Screen renderedScreen
+                                                && sargs[1] instanceof GuiGraphicsExtractor ctx
+                                                && sargs[2] instanceof Integer mx
+                                                && sargs[3] instanceof Integer my) {
+                                            ShulkerTooltipModule shulker = mods.get(ShulkerTooltipModule.class);
+                                            if (shulker != null) {
+                                                shulker.renderScreenOverlay(renderedScreen, ctx, mx, my);
+                                            }
+                                        }
+                                        return null;
+                                    }
+                            );
+                            subEvent.getClass().getMethod("register", Object.class).invoke(subEvent, subProxy);
+                        }
+                        return null;
+                    }
+            );
+            afterInitEvent.getClass().getMethod("register", Object.class).invoke(afterInitEvent, afterInitProxy);
+        } catch (Throwable t) {
+            LOGGER.warn("ScreenEvents hook unavailable for shulker preview: {}", t.getMessage());
+        }
     }
 }

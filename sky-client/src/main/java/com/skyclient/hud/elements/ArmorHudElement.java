@@ -14,6 +14,7 @@ public class ArmorHudElement extends HudElement {
     private static final EquipmentSlot[] ARMOR_SLOTS = {
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
+    private static final int LOW_DURABILITY_THRESHOLD = 30;
     private static ItemStack[] previewStacks = null;
 
     private static ItemStack[] getPreviewStacks() {
@@ -32,13 +33,16 @@ public class ArmorHudElement extends HudElement {
     private boolean showHeldItem = true;
     private boolean showPercentage = false;
     private boolean horizontal = false;
-    private boolean ukuStyle = false;
+    private boolean ukuStyle = true;
 
     private final ItemStack[] cachedStacks = new ItemStack[5];
     private final String[] cachedLabels = new String[5];
     private final int[] cachedColors = new int[5];
     private final float[] cachedRatios = new float[5];
+    private final int[] cachedRemaining = new int[5];
     private final boolean[] cachedDamageable = new boolean[5];
+    private final boolean[] cachedLow = new boolean[5];
+    private boolean anyLowDurability = false;
     private int activeCount = 0;
 
     public ArmorHudElement() {
@@ -68,33 +72,46 @@ public class ArmorHudElement extends HudElement {
 
     @Override
     protected long getMinRefreshIntervalMs() {
-        return 200L;
+        return 150L;
     }
 
+    /**
+     * Smooth durability gradient matching uku's armor hud:
+     * green at full (1.0) -> yellow (0.5) -> orange (0.25) -> bright red (0.0).
+     */
     private static int durabilityColor(float ratio) {
-        if (ratio > 0.65f) return 0xFF22C55E;
-        if (ratio > 0.40f) return 0xFFEAB308;
-        if (ratio > 0.20f) return 0xFFF97316;
-        return 0xFFEF4444;
+        float r = Math.max(0f, Math.min(1f, ratio));
+        if (r >= 0.5f) {
+            return RenderUtils.lerpColor(0xFFFACC15, 0xFF22C55E, (r - 0.5f) / 0.5f);
+        }
+        if (r >= 0.25f) {
+            return RenderUtils.lerpColor(0xFFF97316, 0xFFFACC15, (r - 0.25f) / 0.25f);
+        }
+        return RenderUtils.lerpColor(0xFFEF4444, 0xFFF97316, r / 0.25f);
     }
 
     @Override
     protected void refreshCache(MinecraftClient mc, boolean editorPreview) {
         activeCount = 0;
+        anyLowDurability = false;
         TextRenderer tr = mc.textRenderer;
         int maxLabelW = 0;
 
         if (editorPreview || mc.player == null) {
             int count = showHeldItem ? 5 : 4;
             ItemStack[] previews = getPreviewStacks();
-            float[] demoRatios = {0.94f, 0.78f, 0.46f, 0.88f, 0.96f};
-            String[] demoRaw = {"341", "412", "228", "377", "1498"};
+            float[] demoRatios = {1.0f, 0.72f, 0.45f, 0.05f, 0.96f};
+            int[] demoRaw = {363, 380, 223, 22, 1498};
             for (int i = 0; i < count; i++) {
                 cachedStacks[i] = previews[i];
                 cachedRatios[i] = demoRatios[i];
+                cachedRemaining[i] = demoRaw[i];
                 cachedDamageable[i] = true;
-                cachedLabels[i] = showPercentage ? (Math.round(demoRatios[i] * 100f) + "%") : demoRaw[i];
-                cachedColors[i] = ukuStyle ? durabilityColor(demoRatios[i]) : (demoRatios[i] > 0.5f ? 0xFFFFFFFF : 0xFFFACC15);
+                boolean low = demoRaw[i] < LOW_DURABILITY_THRESHOLD;
+                cachedLow[i] = low;
+                if (low) anyLowDurability = true;
+                cachedLabels[i] = showPercentage ? (Math.round(demoRatios[i] * 100f) + "%") : String.valueOf(demoRaw[i]);
+                cachedColors[i] = low ? 0xFFEF4444 : durabilityColor(demoRatios[i]);
                 maxLabelW = Math.max(maxLabelW, tr.getWidth(cachedLabels[i]));
                 activeCount++;
             }
@@ -136,7 +153,7 @@ public class ArmorHudElement extends HudElement {
             cachedWidth = activeCount * 36 + 6;
             cachedHeight = 24;
         } else {
-            cachedWidth = 22 + maxLabelW + 10;
+            cachedWidth = 22 + maxLabelW + 14;
             cachedHeight = activeCount * 18 + 6;
         }
     }
@@ -148,23 +165,34 @@ public class ArmorHudElement extends HudElement {
             int max = st.getMaxDamage();
             int rem = Math.max(0, max - st.getDamage());
             float ratio = Math.max(0f, Math.min(1f, (float) rem / max));
+            boolean low = rem < LOW_DURABILITY_THRESHOLD;
             cachedDamageable[activeCount] = true;
             cachedRatios[activeCount] = ratio;
+            cachedRemaining[activeCount] = rem;
+            cachedLow[activeCount] = low;
+            if (low) anyLowDurability = true;
             cachedLabels[activeCount] = showPercentage ? (Math.round(ratio * 100f) + "%") : String.valueOf(rem);
-            if (ukuStyle) {
-                cachedColors[activeCount] = durabilityColor(ratio);
-            } else {
-                if (ratio > 0.5f) cachedColors[activeCount] = 0xFFFFFFFF;
-                else if (ratio > 0.2f) cachedColors[activeCount] = 0xFFFACC15;
-                else cachedColors[activeCount] = 0xFFEF4444;
-            }
+            cachedColors[activeCount] = low ? 0xFFEF4444 : durabilityColor(ratio);
         } else {
             cachedDamageable[activeCount] = false;
             cachedRatios[activeCount] = 1f;
+            cachedRemaining[activeCount] = Integer.MAX_VALUE;
+            cachedLow[activeCount] = false;
             cachedLabels[activeCount] = st.getCount() > 1 ? ("x" + st.getCount()) : "";
             cachedColors[activeCount] = 0xFFFFFFFF;
         }
         activeCount++;
+    }
+
+    private void drawWarningIcon(DrawContext ctx, int x, int y, float op, float pulse) {
+        int bg = RenderUtils.withAlpha(0xFFDC2626, op * (0.78f + 0.22f * pulse));
+        int border = RenderUtils.withAlpha(0xFFFCA5A5, op * (0.70f + 0.30f * pulse));
+        RenderUtils.drawRoundedRect(ctx, x, y, 8, 8, 2, bg);
+        RenderUtils.drawRoundedOutline(ctx, x, y, 8, 8, 2, border);
+        // Crisp exclamation mark
+        int fg = RenderUtils.withAlpha(0xFFFFFFFF, op);
+        ctx.fill(x + 3, y + 1, x + 5, y + 5, fg);
+        ctx.fill(x + 3, y + 6, x + 5, y + 7, fg);
     }
 
     @Override
@@ -172,6 +200,7 @@ public class ArmorHudElement extends HudElement {
         if (activeCount == 0 && !editorPreview) return;
         TextRenderer tr = mc.textRenderer;
         float op = getOpacity();
+        float pulse = 0.5f + 0.5f * (float) Math.sin((System.currentTimeMillis() % 800L) / 800.0 * Math.PI * 2.0);
 
         if (ukuStyle) {
             if (isShowBackground()) {
@@ -183,12 +212,18 @@ public class ArmorHudElement extends HudElement {
             for (int i = 0; i < activeCount; i++) {
                 int sx = horizontal ? 2 + i * (slotW + gap) : 2;
                 int sy = horizontal ? 2 : 2 + i * (slotH + gap);
+                boolean low = cachedLow[i];
 
-                // Clean compact slot chip inspired by uku's armor hud
-                RenderUtils.drawRoundedRect(ctx, sx, sy, slotW, slotH, 3,
-                        RenderUtils.withAlpha(0xFF0C1018, op * 0.52f));
-                RenderUtils.drawRoundedOutline(ctx, sx, sy, slotW, slotH, 3,
-                        RenderUtils.withAlpha(0xFFFFFFFF, op * 0.14f));
+                // Compact slot chip matching uku's armor hud with red warning outline when < 30 dura
+                int chipBg = low
+                        ? RenderUtils.withAlpha(0xFF3F0A0A, op * (0.60f + 0.16f * pulse))
+                        : RenderUtils.withAlpha(0xFF0C1018, op * 0.54f);
+                int chipBorder = low
+                        ? RenderUtils.withAlpha(0xFFEF4444, op * (0.70f + 0.30f * pulse))
+                        : RenderUtils.withAlpha(0xFFFFFFFF, op * 0.14f);
+
+                RenderUtils.drawRoundedRect(ctx, sx, sy, slotW, slotH, 3, chipBg);
+                RenderUtils.drawRoundedOutline(ctx, sx, sy, slotW, slotH, 3, chipBorder);
 
                 ctx.drawItem(cachedStacks[i], sx + 3, sy + 1);
 
@@ -217,6 +252,22 @@ public class ArmorHudElement extends HudElement {
                         ctx.getMatrices().popMatrix();
                     }
                 }
+
+                if (low) {
+                    drawWarningIcon(ctx, sx + slotW - 7, sy - 2, op, pulse);
+                }
+            }
+
+            if (anyLowDurability) {
+                String warnText = "! LOW";
+                int ww = tr.getWidth(warnText) + 8;
+                int wx = (cachedWidth - ww) / 2;
+                int wy = -13;
+                RenderUtils.drawRoundedRect(ctx, wx, wy, ww, 11, 3,
+                        RenderUtils.withAlpha(0xFF7F1D1D, op * (0.78f + 0.18f * pulse)));
+                RenderUtils.drawRoundedOutline(ctx, wx, wy, ww, 11, 3,
+                        RenderUtils.withAlpha(0xFFEF4444, op * (0.75f + 0.25f * pulse)));
+                ctx.drawText(tr, warnText, wx + 4, wy + 2, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
             }
             return;
         }
@@ -230,6 +281,9 @@ public class ArmorHudElement extends HudElement {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
                     ctx.drawText(tr, cachedLabels[i], ix + 17, 8, col, useDropShadow());
                 }
+                if (cachedLow[i]) {
+                    drawWarningIcon(ctx, ix + 10, 0, op, pulse);
+                }
             }
         } else {
             for (int i = 0; i < activeCount; i++) {
@@ -239,7 +293,22 @@ public class ArmorHudElement extends HudElement {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
                     ctx.drawText(tr, cachedLabels[i], 23, iy + 5, col, useDropShadow());
                 }
+                if (cachedLow[i]) {
+                    drawWarningIcon(ctx, cachedWidth - 11, iy + 5, op, pulse);
+                }
             }
+        }
+
+        if (anyLowDurability) {
+            String warnText = "! LOW";
+            int ww = tr.getWidth(warnText) + 8;
+            int wx = (cachedWidth - ww) / 2;
+            int wy = -13;
+            RenderUtils.drawRoundedRect(ctx, wx, wy, ww, 11, 3,
+                    RenderUtils.withAlpha(0xFF7F1D1D, op * (0.78f + 0.18f * pulse)));
+            RenderUtils.drawRoundedOutline(ctx, wx, wy, ww, 11, 3,
+                    RenderUtils.withAlpha(0xFFEF4444, op * (0.75f + 0.25f * pulse)));
+            ctx.drawText(tr, warnText, wx + 4, wy + 2, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
         }
     }
 }

@@ -134,6 +134,48 @@ function formatDownloads(num: number): string {
   return String(num);
 }
 
+function extractModrinthSlugFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const parts = url.split('?')[0].split('#')[0].split('/').filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1].toLowerCase() : null;
+}
+
+function normalizeJarBaseName(fileName: string | null | undefined): string {
+  if (!fileName) return '';
+  let stem = fileName
+    .toLowerCase()
+    .replace(/\.disabled$/i, '')
+    .replace(/\.(jar|zip)$/i, '');
+  // Strip common loader + version suffixes like "-fabric-0.6.13+mc1.21.11", "-1.21.11-2.3.4", "_v1.0"
+  stem = stem.replace(/[-_+](?:fabric|quilt|neoforge|forge|mc|universal)(?:[-_+].*)?$/i, '');
+  stem = stem.replace(/[-_+]v?\d+(?:\.\d+)*(?:[-_+a-z0-9.]*)?$/i, '');
+  return stem.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function isModAlreadyInstalled(hit: ModrinthSearchResult, contentList: LauncherContentItem[]): boolean {
+  const hitSlug = hit.slug.trim().toLowerCase();
+  const hitTitle = hit.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return contentList.some((m) => {
+    if (m.slug.trim().toLowerCase() === hitSlug) return true;
+    if (m.modrinthSlug && m.modrinthSlug.trim().toLowerCase() === hitSlug) return true;
+    const urlSlug = extractModrinthSlugFromUrl(m.modrinthUrl);
+    if (urlSlug && urlSlug === hitSlug && !m.fileName?.toLowerCase().includes(m.slug.toLowerCase() + '.jar')) {
+      return true;
+    }
+    if (urlSlug && urlSlug === hitSlug && m.modrinthSlug) return true;
+    const mTitle = m.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (hitTitle.length >= 3 && mTitle === hitTitle) return true;
+    if (m.fileName) {
+      const jarBase = normalizeJarBaseName(m.fileName);
+      if (jarBase && jarBase === hitSlug) return true;
+      const jarBaseCompact = jarBase.replace(/-/g, '');
+      const hitSlugCompact = hitSlug.replace(/-/g, '');
+      if (hitSlugCompact.length >= 4 && jarBaseCompact === hitSlugCompact) return true;
+    }
+    return false;
+  });
+}
+
 function ModrinthLogo({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg
@@ -461,36 +503,6 @@ function SkinBodyCanvas({
   );
 }
 
-function SkinPresetThumb({ pngBase64, alt }: { pngBase64: string; alt: string }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !pngBase64) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const img = new Image();
-    img.onload = () => {
-      canvas.width = 48;
-      canvas.height = 48;
-      ctx.clearRect(0, 0, 48, 48);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 48, 48);
-      ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 48, 48);
-    };
-    img.src = pngBase64.startsWith('data:') ? pngBase64 : `data:image/png;base64,${pngBase64}`;
-  }, [pngBase64]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-label={alt}
-      style={{ imageRendering: 'pixelated' }}
-      className="w-11 h-11 rounded-lg bg-[#141414] border border-white/[0.1] shrink-0"
-    />
-  );
-}
-
 function PlayerAvatar({
   username,
   uuid,
@@ -600,6 +612,53 @@ function extractSkinBoxFaces(
   };
 }
 
+let cachedFallbackSteveDataUrl: string | null = null;
+function getFallbackSteveDataUrl(): string {
+  if (cachedFallbackSteveDataUrl) return cachedFallbackSteveDataUrl;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (!ctx) return '';
+  const r = (x: number, y: number, w: number, h: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  // Head (classic Steve palette)
+  r(0, 0, 32, 16, '#b58463');
+  r(8, 0, 8, 8, '#3f2a1d'); // hair top
+  r(0, 8, 32, 3, '#3f2a1d'); // hair fringe
+  r(8, 10, 1, 2, '#3f2a1d');
+  r(15, 10, 1, 2, '#3f2a1d');
+  r(16, 8, 16, 5, '#3f2a1d'); // back hair
+  r(9, 12, 2, 1, '#f4f4f4');
+  r(10, 12, 1, 1, '#483fa8'); // left eye
+  r(13, 12, 2, 1, '#f4f4f4');
+  r(13, 12, 1, 1, '#483fa8'); // right eye
+  r(11, 13, 2, 1, '#9d6a4c'); // nose
+  r(10, 14, 4, 1, '#6f422b'); // mouth
+  // Torso (cyan tee)
+  r(16, 16, 24, 16, '#00a3ad');
+  r(20, 20, 8, 2, '#008c95');
+  r(22, 20, 4, 2, '#b58463'); // neck v
+  // Right & Left Arms
+  r(40, 16, 16, 16, '#b58463');
+  r(40, 20, 16, 4, '#00a3ad');
+  r(44, 16, 4, 4, '#00a3ad');
+  r(32, 48, 16, 16, '#b58463');
+  r(32, 52, 16, 4, '#00a3ad');
+  r(36, 48, 4, 4, '#00a3ad');
+  // Legs (indigo jeans + shoes)
+  r(0, 16, 16, 16, '#3b4a9a');
+  r(4, 29, 8, 3, '#52525b');
+  r(0, 29, 4, 3, '#52525b');
+  r(12, 29, 4, 3, '#52525b');
+  r(16, 48, 16, 16, '#3b4a9a');
+  r(16, 61, 16, 3, '#52525b');
+  cachedFallbackSteveDataUrl = c.toDataURL('image/png');
+  return cachedFallbackSteveDataUrl;
+}
+
 function SkinBox3D({
   faces,
   w,
@@ -615,6 +674,7 @@ function SkinBox3D({
   d: number;
   unit: number;
   extra?: number;
+  isOuter?: boolean;
   style?: React.CSSProperties;
 }) {
   const bw = (w + extra) * unit;
@@ -625,7 +685,7 @@ function SkinBox3D({
     backgroundSize: '100% 100%',
     backgroundRepeat: 'no-repeat',
     imageRendering: 'pixelated',
-    backfaceVisibility: extra > 0 ? 'visible' : 'hidden',
+    backfaceVisibility: 'hidden',
   };
   return (
     <div
@@ -651,22 +711,212 @@ function SkinBox3D({
   );
 }
 
+function useExtractedCapeFaces(capeUrl: string | null | undefined) {
+  const [faces, setFaces] = useState<{ front: string; back: string } | null>(null);
+
+  useEffect(() => {
+    if (!capeUrl) {
+      setFaces(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        // Mojang cape UV layout (64x32 standard): outer back face at (1,1,10,16), inner front face at (12,1,10,16)
+        const scale = img.width >= 64 ? img.width / 64 : 1;
+        setFaces({
+          front: cropSkinFace(img, 1 * scale, 1 * scale, 10 * scale, 16 * scale),
+          back: cropSkinFace(img, 12 * scale, 1 * scale, 10 * scale, 16 * scale),
+        });
+      } catch {
+        setFaces(null);
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setFaces(null);
+    };
+    img.src = capeUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [capeUrl]);
+
+  return faces;
+}
+
+function Cape3DCard({
+  capeUrl,
+  alias,
+  unit = 7.2,
+  interactive = true,
+}: {
+  capeUrl?: string | null;
+  alias: string;
+  unit?: number;
+  interactive?: boolean;
+}) {
+  const faces = useExtractedCapeFaces(capeUrl);
+  const [rot, setRot] = useState<{ x: number; y: number }>({ x: -10, y: 22 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{ px: number; py: number; rx: number; ry: number } | null>(null);
+  const w = 10 * unit;
+  const h = 16 * unit;
+  const d = Math.max(2, unit * 0.9);
+
+  return (
+    <div
+      role="img"
+      aria-label={`${alias} 3D cape`}
+      onPointerDown={
+        interactive
+          ? (e) => {
+              (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+              dragRef.current = { px: e.clientX, py: e.clientY, rx: rot.x, ry: rot.y };
+              setIsDragging(true);
+            }
+          : undefined
+      }
+      onPointerMove={
+        interactive
+          ? (e) => {
+              if (!dragRef.current) return;
+              const dx = e.clientX - dragRef.current.px;
+              const dy = e.clientY - dragRef.current.py;
+              setRot({
+                x: Math.max(-40, Math.min(40, dragRef.current.rx - dy * 0.45)),
+                y: dragRef.current.ry + dx * 0.7,
+              });
+            }
+          : undefined
+      }
+      onPointerUp={
+        interactive
+          ? () => {
+              dragRef.current = null;
+              setIsDragging(false);
+            }
+          : undefined
+      }
+      onPointerCancel={
+        interactive
+          ? () => {
+              dragRef.current = null;
+              setIsDragging(false);
+            }
+          : undefined
+      }
+      className={`relative flex items-center justify-center select-none ${
+        interactive ? 'cursor-grab active:cursor-grabbing' : ''
+      }`}
+      style={{ width: w * 1.65, height: h * 1.28, perspective: 700 }}
+    >
+      <div
+        style={{
+          position: 'relative',
+          width: w,
+          height: h,
+          transformStyle: 'preserve-3d',
+          transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+          transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            transform: `translateZ(${d / 2}px)`,
+            imageRendering: 'pixelated',
+            backgroundSize: '100% 100%',
+            backgroundImage: faces?.front
+              ? `url(${faces.front})`
+              : 'linear-gradient(160deg, #1f2937 0%, #09090b 100%)',
+            border: faces?.front ? 'none' : '1px solid rgba(255,255,255,0.16)',
+            boxShadow: '0 10px 24px rgba(0,0,0,0.45)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            transform: `rotateY(180deg) translateZ(${d / 2}px)`,
+            imageRendering: 'pixelated',
+            backgroundSize: '100% 100%',
+            backgroundImage: faces?.back
+              ? `url(${faces.back})`
+              : 'linear-gradient(160deg, #18181b 0%, #09090b 100%)',
+            border: faces?.back ? 'none' : '1px solid rgba(255,255,255,0.12)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            width: d,
+            height: h,
+            left: -d / 2,
+            background: '#18181b',
+            transform: 'rotateY(-90deg)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            width: d,
+            height: h,
+            left: w - d / 2,
+            background: '#18181b',
+            transform: 'rotateY(90deg)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            width: w,
+            height: d,
+            top: -d / 2,
+            background: '#27272a',
+            transform: 'rotateX(90deg)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            width: w,
+            height: d,
+            top: h - d / 2,
+            background: '#09090b',
+            transform: 'rotateX(-90deg)',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Minecraft3DSkinRig({
   dataUrl,
   slim,
   pose = 'namemc',
   unit = 6.2,
+  capeUrl,
+  interactive = true,
   alt,
 }: {
   dataUrl: string;
   slim: boolean;
   pose?: SkinPoseMode;
   unit?: number;
+  capeUrl?: string | null;
+  interactive?: boolean;
   alt: string;
 }) {
   const [faces, setFaces] = useState<ExtractedSkinFaces | null>(null);
   const [dragRot, setDragRot] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<{ px: number; py: number; rx: number; ry: number } | null>(null);
+  const capeFaces = useExtractedCapeFaces(capeUrl);
 
   useEffect(() => {
     setDragRot(null);
@@ -678,31 +928,35 @@ function Minecraft3DSkinRig({
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (cancelled) return;
-      const legacy = img.height < 64;
-      const armW = slim ? 3 : 4;
-      setFaces({
-        head: extractSkinBoxFaces(img, 0, 0, 8, 8, 8),
-        hat: extractSkinBoxFaces(img, 32, 0, 8, 8, 8),
-        torso: extractSkinBoxFaces(img, 16, 16, 8, 12, 4),
-        jacket: extractSkinBoxFaces(img, 16, 32, 8, 12, 4),
-        rArm: extractSkinBoxFaces(img, 40, 16, armW, 12, 4),
-        rSleeve: extractSkinBoxFaces(img, 40, 32, armW, 12, 4),
-        lArm: legacy ? extractSkinBoxFaces(img, 40, 16, armW, 12, 4, true) : extractSkinBoxFaces(img, 32, 48, armW, 12, 4),
-        lSleeve: legacy ? extractSkinBoxFaces(img, 40, 32, armW, 12, 4, true) : extractSkinBoxFaces(img, 48, 48, armW, 12, 4),
-        rLeg: extractSkinBoxFaces(img, 0, 16, 4, 12, 4),
-        rPants: extractSkinBoxFaces(img, 0, 32, 4, 12, 4),
-        lLeg: legacy ? extractSkinBoxFaces(img, 0, 16, 4, 12, 4, true) : extractSkinBoxFaces(img, 16, 48, 4, 12, 4),
-        lPants: legacy ? extractSkinBoxFaces(img, 0, 32, 4, 12, 4, true) : extractSkinBoxFaces(img, 0, 48, 4, 12, 4),
-        legacy,
-      });
+      try {
+        const legacy = img.height < 64;
+        const armW = slim ? 3 : 4;
+        setFaces({
+          head: extractSkinBoxFaces(img, 0, 0, 8, 8, 8),
+          hat: extractSkinBoxFaces(img, 32, 0, 8, 8, 8),
+          torso: extractSkinBoxFaces(img, 16, 16, 8, 12, 4),
+          jacket: extractSkinBoxFaces(img, 16, 32, 8, 12, 4),
+          rArm: extractSkinBoxFaces(img, 40, 16, armW, 12, 4),
+          rSleeve: extractSkinBoxFaces(img, 40, 32, armW, 12, 4),
+          lArm: legacy ? extractSkinBoxFaces(img, 40, 16, armW, 12, 4, true) : extractSkinBoxFaces(img, 32, 48, armW, 12, 4),
+          lSleeve: legacy ? extractSkinBoxFaces(img, 40, 32, armW, 12, 4, true) : extractSkinBoxFaces(img, 48, 48, armW, 12, 4),
+          rLeg: extractSkinBoxFaces(img, 0, 16, 4, 12, 4),
+          rPants: extractSkinBoxFaces(img, 0, 32, 4, 12, 4),
+          lLeg: legacy ? extractSkinBoxFaces(img, 0, 16, 4, 12, 4, true) : extractSkinBoxFaces(img, 16, 48, 4, 12, 4),
+          lPants: legacy ? extractSkinBoxFaces(img, 0, 32, 4, 12, 4, true) : extractSkinBoxFaces(img, 0, 48, 4, 12, 4),
+          legacy,
+        });
+      } catch {
+        setFaces(null);
+      }
     };
-    img.src = dataUrl;
+    img.src = dataUrl || getFallbackSteveDataUrl();
     return () => {
       cancelled = true;
     };
   }, [dataUrl, slim]);
 
-  const baseRot = pose === 'namemc' ? { x: -8, y: -24 } : pose === 'back' ? { x: -4, y: 180 } : { x: 0, y: 0 };
+  const baseRot = pose === 'namemc' ? { x: -8, y: -24 } : pose === 'back' ? { x: -6, y: 158 } : { x: 0, y: 0 };
   const rot = dragRot ?? baseRot;
   const armW = slim ? 3 : 4;
   const isNameMc = pose === 'namemc';
@@ -710,36 +964,65 @@ function Minecraft3DSkinRig({
   if (!faces) {
     return (
       <div className="flex items-center justify-center" style={{ height: 32 * unit }}>
-        <SkinBodyCanvas dataUrl={dataUrl} slim={slim} showBack={pose === 'back'} heightClass="h-[184px]" alt={alt} />
+        <SkinBodyCanvas
+          dataUrl={dataUrl || getFallbackSteveDataUrl()}
+          slim={slim}
+          showBack={pose === 'back'}
+          heightClass="h-[140px]"
+          alt={alt}
+        />
       </div>
     );
   }
+
+  const limbPivotY = -6 * unit;
 
   return (
     <div
       role="img"
       aria-label={alt}
-      onPointerDown={(e) => {
-        (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
-        dragStartRef.current = { px: e.clientX, py: e.clientY, rx: rot.x, ry: rot.y };
-      }}
-      onPointerMove={(e) => {
-        if (!dragStartRef.current) return;
-        const dx = e.clientX - dragStartRef.current.px;
-        const dy = e.clientY - dragStartRef.current.py;
-        setDragRot({
-          x: Math.max(-45, Math.min(45, dragStartRef.current.rx - dy * 0.45)),
-          y: dragStartRef.current.ry + dx * 0.65,
-        });
-      }}
-      onPointerUp={() => {
-        dragStartRef.current = null;
-      }}
-      onPointerCancel={() => {
-        dragStartRef.current = null;
-      }}
-      className="relative flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
-      style={{ width: 24 * unit, height: 34 * unit, perspective: 850 }}
+      onPointerDown={
+        interactive
+          ? (e) => {
+              (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+              dragStartRef.current = { px: e.clientX, py: e.clientY, rx: rot.x, ry: rot.y };
+              setIsDragging(true);
+            }
+          : undefined
+      }
+      onPointerMove={
+        interactive
+          ? (e) => {
+              if (!dragStartRef.current) return;
+              const dx = e.clientX - dragStartRef.current.px;
+              const dy = e.clientY - dragStartRef.current.py;
+              setDragRot({
+                x: Math.max(-45, Math.min(45, dragStartRef.current.rx - dy * 0.45)),
+                y: dragStartRef.current.ry + dx * 0.65,
+              });
+            }
+          : undefined
+      }
+      onPointerUp={
+        interactive
+          ? () => {
+              dragStartRef.current = null;
+              setIsDragging(false);
+            }
+          : undefined
+      }
+      onPointerCancel={
+        interactive
+          ? () => {
+              dragStartRef.current = null;
+              setIsDragging(false);
+            }
+          : undefined
+      }
+      className={`relative flex items-center justify-center select-none ${
+        interactive ? 'cursor-grab active:cursor-grabbing' : ''
+      }`}
+      style={{ width: 22 * unit, height: 34 * unit, perspective: 900 }}
     >
       <div
         style={{
@@ -747,76 +1030,120 @@ function Minecraft3DSkinRig({
           width: 0,
           height: 0,
           transformStyle: 'preserve-3d',
-          transform: `translateY(${unit * 0.5}px) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
-          transition: dragStartRef.current ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: `translateY(${unit * 0.4}px) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+          transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
-        {/* Head + Hat */}
+        {/* Head + Hat (pivot at neck) */}
         <div
           style={{
             position: 'absolute',
             transformStyle: 'preserve-3d',
-            transform: `translateY(${-12 * unit}px) ${isNameMc ? 'rotateY(6deg) rotateX(2deg)' : ''}`,
+            transformOrigin: `0px ${4 * unit}px`,
+            transform: `translateY(${-12 * unit}px) ${isNameMc ? 'rotateY(7deg) rotateX(2deg)' : ''}`,
           }}
         >
           <SkinBox3D faces={faces.head} w={8} h={8} d={8} unit={unit} />
-          <SkinBox3D faces={faces.hat} w={8} h={8} d={8} unit={unit} extra={0.6} />
+          <SkinBox3D faces={faces.hat} w={8} h={8} d={8} unit={unit} extra={0.72} isOuter />
         </div>
 
         {/* Torso + Jacket */}
         <div style={{ position: 'absolute', transformStyle: 'preserve-3d', transform: `translateY(${-2 * unit}px)` }}>
           <SkinBox3D faces={faces.torso} w={8} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.jacket} w={8} h={12} d={4} unit={unit} extra={0.45} />}
+          {!faces.legacy && <SkinBox3D faces={faces.jacket} w={8} h={12} d={4} unit={unit} extra={0.5} isOuter />}
         </div>
 
-        {/* Right Arm (viewer left on front) */}
+        {/* Attached 3D Cape on back */}
+        {capeFaces && (
+          <div
+            style={{
+              position: 'absolute',
+              width: 10 * unit,
+              height: 16 * unit,
+              left: '50%',
+              top: '50%',
+              marginLeft: -5 * unit,
+              marginTop: -8 * unit,
+              transformStyle: 'preserve-3d',
+              transformOrigin: `50% 0%`,
+              transform: `translate3d(0px, ${0 * unit}px, ${-2.4 * unit}px) rotateX(${isNameMc ? -14 : -10}deg)`,
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: `url(${capeFaces.front})`,
+                backgroundSize: '100% 100%',
+                imageRendering: 'pixelated',
+                transform: `rotateY(180deg) translateZ(${unit * 0.45}px)`,
+                backfaceVisibility: 'hidden',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                backgroundImage: `url(${capeFaces.back})`,
+                backgroundSize: '100% 100%',
+                imageRendering: 'pixelated',
+                transform: `translateZ(${unit * 0.45}px)`,
+                backfaceVisibility: 'hidden',
+              }}
+            />
+          </div>
+        )}
+
+        {/* Right Arm (pivot at shoulder) */}
         <div
           style={{
             position: 'absolute',
             transformStyle: 'preserve-3d',
-            transformOrigin: '0px -6px',
-            transform: `translate3d(${-(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(16deg) rotateZ(6deg)' : ''}`,
+            transformOrigin: `0px ${limbPivotY}px`,
+            transform: `translate3d(${-(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(16deg) rotateZ(4deg)' : ''}`,
           }}
         >
           <SkinBox3D faces={faces.rArm} w={armW} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.rSleeve} w={armW} h={12} d={4} unit={unit} extra={0.42} />}
+          {!faces.legacy && <SkinBox3D faces={faces.rSleeve} w={armW} h={12} d={4} unit={unit} extra={0.48} isOuter />}
         </div>
 
-        {/* Left Arm (viewer right on front) */}
+        {/* Left Arm (pivot at shoulder) */}
         <div
           style={{
             position: 'absolute',
             transformStyle: 'preserve-3d',
-            transformOrigin: '0px -6px',
-            transform: `translate3d(${(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(-16deg) rotateZ(-6deg)' : ''}`,
+            transformOrigin: `0px ${limbPivotY}px`,
+            transform: `translate3d(${(4 + armW / 2) * unit}px, ${-2 * unit}px, 0) ${isNameMc ? 'rotateX(-16deg) rotateZ(-4deg)' : ''}`,
           }}
         >
           <SkinBox3D faces={faces.lArm} w={armW} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.lSleeve} w={armW} h={12} d={4} unit={unit} extra={0.42} />}
+          {!faces.legacy && <SkinBox3D faces={faces.lSleeve} w={armW} h={12} d={4} unit={unit} extra={0.48} isOuter />}
         </div>
 
-        {/* Right Leg */}
+        {/* Right Leg (pivot at hip) */}
         <div
           style={{
             position: 'absolute',
             transformStyle: 'preserve-3d',
-            transform: `translate3d(${-2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(-14deg)' : ''}`,
+            transformOrigin: `0px ${limbPivotY}px`,
+            transform: `translate3d(${-2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(-13deg)' : ''}`,
           }}
         >
           <SkinBox3D faces={faces.rLeg} w={4} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.rPants} w={4} h={12} d={4} unit={unit} extra={0.4} />}
+          {!faces.legacy && <SkinBox3D faces={faces.rPants} w={4} h={12} d={4} unit={unit} extra={0.45} isOuter />}
         </div>
 
-        {/* Left Leg */}
+        {/* Left Leg (pivot at hip) */}
         <div
           style={{
             position: 'absolute',
             transformStyle: 'preserve-3d',
-            transform: `translate3d(${2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(14deg)' : ''}`,
+            transformOrigin: `0px ${limbPivotY}px`,
+            transform: `translate3d(${2 * unit}px, ${10 * unit}px, 0) ${isNameMc ? 'rotateX(13deg)' : ''}`,
           }}
         >
           <SkinBox3D faces={faces.lLeg} w={4} h={12} d={4} unit={unit} />
-          {!faces.legacy && <SkinBox3D faces={faces.lPants} w={4} h={12} d={4} unit={unit} extra={0.4} />}
+          {!faces.legacy && <SkinBox3D faces={faces.lPants} w={4} h={12} d={4} unit={unit} extra={0.45} isOuter />}
         </div>
       </div>
     </div>
@@ -830,6 +1157,7 @@ function PlayerSkinModel({
   pose = 'namemc',
   interactive3D = false,
   unit = 6.2,
+  capeUrl,
 }: {
   username: string;
   uuid?: string;
@@ -837,6 +1165,7 @@ function PlayerSkinModel({
   pose?: SkinPoseMode;
   interactive3D?: boolean;
   unit?: number;
+  capeUrl?: string | null;
 }) {
   const cleanName = username.trim() || 'Steve';
   const { skin, loading } = useLivePlayerSkin(cleanName, uuid, refreshNonce);
@@ -846,13 +1175,14 @@ function PlayerSkinModel({
     setBodyFailed(false);
   }, [cleanName, uuid, skin?.bodyUrl, refreshNonce]);
 
-  if (interactive3D && skin?.skinDataUrl) {
+  if (interactive3D) {
     return (
       <Minecraft3DSkinRig
-        dataUrl={skin.skinDataUrl}
-        slim={skin.model === 'slim'}
+        dataUrl={skin?.skinDataUrl || getFallbackSteveDataUrl()}
+        slim={skin?.model === 'slim'}
         pose={pose}
         unit={unit}
+        capeUrl={capeUrl}
         alt={`${cleanName} Minecraft skin`}
       />
     );
@@ -947,7 +1277,7 @@ export default function App() {
   const [skinSaving, setSkinSaving] = useState(false);
   const [skinNotice, setSkinNotice] = useState<string | null>(null);
   const [skinRefreshNonce, setSkinRefreshNonce] = useState(0);
-  const [skinStudioTab, setSkinStudioTab] = useState<'current' | 'presets' | 'upload' | 'capes'>('current');
+  const [skinStudioTab, setSkinStudioTab] = useState<'skins' | 'capes' | 'presets'>('skins');
   const [skinPoseMode, setSkinPoseMode] = useState<SkinPoseMode>('namemc');
   const [skinPresets, setSkinPresets] = useState<SkinPreset[]>([]);
   const [presetNameInput, setPresetNameInput] = useState('');
@@ -1601,11 +1931,13 @@ export default function App() {
   }, [section, profileContentTab, viewedInstance?.id]);
 
   useEffect(() => {
-    if (section !== 'instance-detail' || !viewedInstance) return;
+    if ((section !== 'instance-detail' && section !== 'discover') || !viewedInstance) return;
     if (iconRefreshAttemptedRef.current.has(viewedInstance.id)) return;
     const rawList = snapshot?.contentByInstance[viewedInstance.id] ?? [];
-    const hasMissingIcon = rawList.some((item) => !item.iconUrl && item.slug !== 'sky-client');
-    if (!hasMissingIcon) {
+    const hasUnresolved = rawList.some(
+      (item) => (!item.iconUrl || !item.modrinthSlug) && item.slug !== 'sky-client',
+    );
+    if (!hasUnresolved) {
       iconRefreshAttemptedRef.current.add(viewedInstance.id);
       return;
     }
@@ -3368,7 +3700,7 @@ export default function App() {
                     <>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {searchResults.map((hit) => {
-                          const alreadyInstalled = viewedContent.some((m) => m.slug === hit.slug);
+                          const alreadyInstalled = isModAlreadyInstalled(hit, viewedContent);
                           return (
                             <div
                               key={hit.slug}
@@ -3442,515 +3774,290 @@ export default function App() {
             </div>
           )}
 
-          {/* SKINS & CAPES STUDIO (Modrinth-style) */}
-          {section === 'skins' && (
-            <div key="view-skins" className="sky-view-enter flex-1 overflow-y-auto p-4 sm:p-5">
-              <div className="max-w-5xl mx-auto space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.12]">
-                  <div className="flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-lg bg-[#111111] border border-white/[0.16] flex items-center justify-center text-[#00AF5C]">
-                      <Shirt className="w-4 h-4" />
-                    </span>
-                    <div>
-                      <h2 className="font-display text-lg font-extrabold tracking-[-0.02em] leading-none text-white">
-                        Skins &amp; Capes
-                      </h2>
-                      <p className="text-xs text-zinc-400 mt-1">
-                        Save reusable skin presets, switch arm models, and manage Microsoft capes
-                      </p>
-                    </div>
-                  </div>
+          {/* FULL-PAGE SKINS, CAPES & PRESETS STUDIO */}
+          {section === 'skins' && (() => {
+            const activeCapeObj = profileDetails?.capes?.find((c) => c.state === 'ACTIVE') ?? null;
+            const activeSkinDataUrl = (() => {
+              if (skinFileBase64) return `data:image/png;base64,${skinFileBase64}`;
+              if (activeAccount) {
+                const entry =
+                  liveSkinCache.get(
+                    skinCacheKey(
+                      activeAccount.username,
+                      activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
+                    ),
+                  ) ?? liveSkinCache.get(skinCacheKey(activeAccount.username));
+                if (entry?.skinDataUrl) return entry.skinDataUrl;
+              }
+              return getFallbackSteveDataUrl();
+            })();
 
-                  {activeAccount?.accountType === 'msa' ? (
-                    <span className="text-xs text-zinc-300 font-medium whitespace-nowrap">
-                      Linked · <span className="text-white font-semibold">{activeAccount.username}</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthTab('microsoft');
-                        setAuthError(null);
-                        setAccountModalOpen(true);
-                      }}
-                      className="sky-btn h-8.5 px-3.5 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Shield className="w-3.5 h-3.5" />
-                      <span>Sign in with Microsoft</span>
-                    </button>
-                  )}
-                </div>
+            const resolveCapeUrlById = (capeId?: string | null) => {
+              if (!capeId) return null;
+              return profileDetails?.capes?.find((c) => c.id === capeId)?.url ?? null;
+            };
 
-                {skinNotice && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[#0A0A0A] border border-[#00AF5C]/40 text-xs text-emerald-300 font-medium flex items-center justify-between gap-3">
-                    <span>{skinNotice}</span>
-                    <button
-                      type="button"
-                      aria-label="Dismiss notice"
-                      onClick={() => setSkinNotice(null)}
-                      className="text-zinc-400 hover:text-white cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.1] w-fit">
-                  {(
-                    [
-                      { id: 'current', label: 'Current Skin' },
-                      { id: 'presets', label: `Presets · ${skinPresets.length}` },
-                      { id: 'upload', label: 'Upload Skin' },
-                      { id: 'capes', label: `Capes · ${profileDetails?.capes?.length ?? 0}` },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSkinStudioTab(tab.id)}
-                      className={`sky-btn py-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
-                        skinStudioTab === tab.id
-                          ? 'bg-white/[0.12] text-white'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                {skinStudioTab === 'current' ? (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                    <div className="lg:col-span-6 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                          Active Skin · NameMC Pose
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {(
-                            [
-                              { id: 'namemc', label: 'NameMC' },
-                              { id: 'front', label: 'Front' },
-                              { id: 'back', label: 'Back' },
-                            ] as const
-                          ).map((pm) => (
-                            <button
-                              key={pm.id}
-                              type="button"
-                              onClick={() => setSkinPoseMode(pm.id)}
-                              className={`sky-btn h-7 px-2 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap ${
-                                skinPoseMode === pm.id
-                                  ? 'bg-white/[0.14] text-white'
-                                  : 'text-zinc-400 hover:text-zinc-200'
-                              }`}
-                            >
-                              {pm.label}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            title="Refresh live skin"
-                            onClick={() => {
-                              if (activeAccount) {
-                                clearPlayerSkinCache(
-                                  activeAccount.username,
-                                  activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
-                                );
-                              } else {
-                                clearPlayerSkinCache();
-                              }
-                              setSkinRefreshNonce((n) => n + 1);
-                              setSkinNotice('Refreshed latest skin.');
-                            }}
-                            className="sky-btn h-7 w-7 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="relative flex-1 rounded-xl bg-[#070708] border border-white/[0.08] min-h-[290px] flex flex-col items-center justify-center p-5 overflow-hidden">
-                        <div
-                          className="absolute inset-0 opacity-25 pointer-events-none"
-                          style={{
-                            backgroundImage:
-                              'radial-gradient(circle at 50% 60%, rgba(0,175,92,0.22), transparent 62%)',
-                          }}
-                        />
-                        <div className="relative z-10 flex flex-col items-center">
-                          <div className="mb-1 px-2.5 py-0.5 rounded bg-black/75 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
-                            {activeAccount?.username || 'Steve'}
-                          </div>
-                          <PlayerSkinModel
-                            username={activeAccount?.username || 'Steve'}
-                            uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
-                            refreshNonce={skinRefreshNonce}
-                            pose={skinPoseMode}
-                            interactive3D
-                            unit={6.4}
-                          />
-                          <div className="mt-1 text-[10px] text-zinc-500">Drag to rotate</div>
-                        </div>
+            return (
+              <div key="view-skins" className="sky-view-enter flex-1 flex flex-col overflow-y-auto p-5 sm:p-6">
+                <div className="w-full flex-1 flex flex-col gap-5">
+                  {/* Top Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.12]">
+                    <div className="flex items-center gap-3">
+                      <span className="w-9 h-9 rounded-lg bg-[#111111] border border-white/[0.16] flex items-center justify-center text-[#00AF5C]">
+                        <Shirt className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-xl font-extrabold tracking-[-0.02em] leading-none text-white">
+                          Skins &amp; Capes Studio
+                        </h2>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          Full-page 3D showcase for skins, capes, and reusable presets
+                        </p>
                       </div>
                     </div>
 
-                    <div className="lg:col-span-6 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col justify-between gap-5">
-                      <div className="space-y-4">
-                        <div>
-                          <h3 className="text-sm font-bold text-white">Account Appearance</h3>
-                          <p className="text-xs text-zinc-400 mt-1">
-                            Your currently active Minecraft skin, arm model, and equipped cape.
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 text-xs">
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3">
-                            <div className="text-[11px] text-zinc-500">Player</div>
-                            <div className="font-semibold text-white mt-0.5 truncate">
-                              {activeAccount?.username || 'Steve'}
-                            </div>
-                          </div>
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3">
-                            <div className="text-[11px] text-zinc-500">Arm Model</div>
-                            <div className="font-semibold text-white mt-0.5 capitalize">{skinVariant}</div>
-                          </div>
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-3 col-span-2">
-                            <div className="text-[11px] text-zinc-500">Equipped Cape</div>
-                            <div className="font-semibold text-white mt-0.5 truncate">
-                              {profileDetails?.capes?.find((c) => c.state === 'ACTIVE')?.alias || 'No Cape Equipped'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.08]">
-                        <button
-                          type="button"
-                          disabled={skinSaving}
-                          onClick={() => void handleSaveSkinPreset()}
-                          className="sky-btn h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                        >
-                          <Bookmark className="w-3.5 h-3.5" />
-                          <span>Save Current to Presets</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSkinStudioTab('presets')}
-                          className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-white cursor-pointer whitespace-nowrap"
-                        >
-                          Browse Presets ({skinPresets.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSkinStudioTab('upload')}
-                          className="sky-btn h-9 px-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-white cursor-pointer whitespace-nowrap"
-                        >
-                          Upload New Skin
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                  {/* Left: Interactive 3D NameMC Pose Preview Stage */}
-                  <div className="lg:col-span-5 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                        Preview
-                      </div>
-                      <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-white/[0.12]">
                         {(
                           [
-                            { id: 'namemc', label: 'NameMC' },
-                            { id: 'front', label: 'Front' },
-                            { id: 'back', label: 'Back' },
+                            { id: 'skins', label: 'Skins' },
+                            { id: 'capes', label: `Capes · ${profileDetails?.capes?.length ?? 0}` },
+                            { id: 'presets', label: `Presets · ${skinPresets.length}` },
                           ] as const
-                        ).map((pm) => (
+                        ).map((tab) => (
                           <button
-                            key={pm.id}
+                            key={tab.id}
                             type="button"
-                            onClick={() => setSkinPoseMode(pm.id)}
-                            className={`sky-btn h-7 px-2 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap ${
-                              skinPoseMode === pm.id
-                                ? 'bg-white/[0.14] text-white'
-                                : 'text-zinc-400 hover:text-zinc-200'
+                            onClick={() => setSkinStudioTab(tab.id)}
+                            className={`sky-btn py-1.5 px-4 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
+                              skinStudioTab === tab.id
+                                ? 'bg-white text-black'
+                                : 'text-zinc-400 hover:text-white'
                             }`}
                           >
-                            {pm.label}
+                            {tab.label}
                           </button>
                         ))}
                       </div>
-                    </div>
 
-                    <div className="relative rounded-xl bg-[#070708] border border-white/[0.08] min-h-[268px] flex flex-col items-center justify-center p-5 overflow-hidden">
-                      <div
-                        className="absolute inset-0 opacity-25 pointer-events-none"
-                        style={{
-                          backgroundImage:
-                            'radial-gradient(circle at 50% 62%, rgba(0,175,92,0.22), transparent 62%)',
-                        }}
-                      />
-                      <div className="relative z-10 flex flex-col items-center">
-                        <div className="mb-1 px-2.5 py-0.5 rounded bg-black/75 border border-white/[0.1] text-[11px] font-semibold text-white tracking-wide whitespace-nowrap">
-                          {selectedPresetId
-                            ? skinPresets.find((p) => p.id === selectedPresetId)?.name || activeAccount?.username || 'Steve'
-                            : activeAccount?.username || 'Steve'}
-                        </div>
-                        {skinFileBase64 ? (
-                          <Minecraft3DSkinRig
-                            dataUrl={`data:image/png;base64,${skinFileBase64}`}
-                            slim={skinVariant === 'slim'}
-                            pose={skinPoseMode}
-                            unit={6.0}
-                            alt="Selected skin preview"
-                          />
-                        ) : (
-                          <PlayerSkinModel
-                            username={activeAccount?.username || 'Steve'}
-                            uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
-                            refreshNonce={skinRefreshNonce}
-                            pose={skinPoseMode}
-                            interactive3D
-                            unit={6.0}
-                          />
-                        )}
-                        <div className="mt-1 text-[10px] text-zinc-500">Drag to rotate</div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                      <div className="text-zinc-400">
-                        Model:{' '}
-                        <span className="font-semibold text-white capitalize">{skinVariant}</span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={skinSaving}
-                        onClick={() => void handleSaveSkinPreset()}
-                        className="sky-btn h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Bookmark className="w-3.5 h-3.5 text-[#00AF5C]" />
-                        <span>Save as Preset</span>
-                      </button>
+                      {activeAccount?.accountType === 'msa' ? (
+                        <span className="hidden sm:inline text-xs text-zinc-300 font-medium whitespace-nowrap">
+                          {activeAccount.username}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('microsoft');
+                            setAuthError(null);
+                            setAccountModalOpen(true);
+                          }}
+                          className="sky-btn h-8.5 px-3.5 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Shield className="w-3.5 h-3.5" />
+                          <span>Sign in</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right: Active Studio Tab Content */}
-                  <div className="lg:col-span-7 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 space-y-4">
+                  {skinNotice && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#0A0A0A] border border-[#00AF5C]/40 text-xs text-emerald-300 font-medium flex items-center justify-between gap-3">
+                      <span>{skinNotice}</span>
+                      <button
+                        type="button"
+                        aria-label="Dismiss notice"
+                        onClick={() => setSkinNotice(null)}
+                        className="text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
 
-                    {skinStudioTab === 'presets' && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            type="text"
-                            value={presetNameInput}
-                            onChange={(e) => setPresetNameInput(e.target.value)}
-                            placeholder="Preset name (e.g. Tournament Main)"
-                            className="flex-1 min-w-[180px] h-9 px-3 rounded-lg bg-[#0A0A0A] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
-                          />
-                          <button
-                            type="button"
-                            disabled={skinSaving}
-                            onClick={() => void handleSaveSkinPreset()}
-                            className="sky-btn h-9 px-3.5 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-55"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Save Preset</span>
-                          </button>
-                        </div>
-
-                        {skinPresets.length === 0 ? (
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-8 text-center space-y-2.5">
-                            <div className="text-sm font-semibold text-white">No skin presets yet</div>
-                            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-                              Upload a 64×64 PNG skin or save your active skin to switch looks in one click.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setSkinStudioTab('upload')}
-                              className="sky-btn h-8 px-3.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>Upload First Skin</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            {skinPresets.map((preset) => {
-                              const isSelected = selectedPresetId === preset.id;
-                              const isRenaming = renamingPresetId === preset.id;
-                              const isConfirmingDelete = confirmDeletePresetId === preset.id;
-                              return (
-                                <div
-                                  key={preset.id}
-                                  className={`rounded-xl p-3 bg-[#0A0A0A] border transition-colors flex flex-col gap-2.5 ${
-                                    isSelected ? 'border-[#00AF5C]/55' : 'border-white/[0.1] hover:border-white/[0.18]'
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <SkinPresetThumb pngBase64={preset.pngBase64} alt={preset.name} />
-                                    <div className="min-w-0 flex-1">
-                                      {isRenaming ? (
-                                        <div className="flex items-center gap-1.5">
-                                          <input
-                                            type="text"
-                                            autoFocus
-                                            value={renamingPresetName}
-                                            onChange={(e) => setRenamingPresetName(e.target.value)}
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter') void handleRenameSkinPreset(preset.id);
-                                              if (e.key === 'Escape') setRenamingPresetId(null);
-                                            }}
-                                            className="w-full h-7 px-2 rounded bg-black border border-white/[0.2] text-xs text-white focus:outline-none"
-                                          />
-                                          <button
-                                            type="button"
-                                            onClick={() => void handleRenameSkinPreset(preset.id)}
-                                            className="p-1 text-[#00AF5C] hover:text-emerald-300 cursor-pointer"
-                                          >
-                                            <Check className="w-3.5 h-3.5" />
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <>
-                                          <div className="text-xs font-semibold text-white truncate">
-                                            {preset.name}
-                                          </div>
-                                          <div className="text-[11px] text-zinc-400 capitalize mt-0.5 truncate">
-                                            {preset.variant}
-                                            {preset.capeAlias ? ` · ${preset.capeAlias}` : ''}
-                                          </div>
-                                        </>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
-                                    <button
-                                      type="button"
-                                      disabled={skinSaving}
-                                      onClick={() => void handleApplySkinPreset(preset)}
-                                      className="sky-btn h-7 px-3 rounded-lg bg-white hover:bg-neutral-200 text-[11px] font-bold text-black cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                                    >
-                                      {activeAccount?.accountType === 'msa' ? 'Apply' : 'Preview'}
-                                    </button>
-
-                                    {isConfirmingDelete ? (
-                                      <div className="flex items-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => void handleDeleteSkinPreset(preset.id)}
-                                          className="h-7 px-2.5 rounded-lg bg-[#EF4444]/20 border border-[#EF4444]/50 text-[11px] font-semibold text-[#FCA5A5] cursor-pointer"
-                                        >
-                                          Delete
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setConfirmDeletePresetId(null)}
-                                          className="h-7 px-2 rounded-lg text-[11px] text-zinc-400 hover:text-white cursor-pointer"
-                                        >
-                                          Cancel
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <div className="flex items-center gap-1">
-                                        <button
-                                          type="button"
-                                          title="Rename preset"
-                                          onClick={() => {
-                                            setRenamingPresetId(preset.id);
-                                            setRenamingPresetName(preset.name);
-                                          }}
-                                          className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
-                                        >
-                                          <Pencil className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          title="Duplicate preset"
-                                          onClick={() => void handleDuplicateSkinPreset(preset)}
-                                          className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
-                                        >
-                                          <Copy className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          title="Delete preset"
-                                          onClick={() => setConfirmDeletePresetId(preset.id)}
-                                          className="p-1.5 rounded-md text-zinc-400 hover:text-[#EF4444] hover:bg-white/[0.06] cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {skinStudioTab === 'upload' && (
-                      <div className="space-y-4">
-                        <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.2] hover:border-[#00AF5C]/60 bg-[#0A0A0A] px-5 py-7 cursor-pointer transition-colors">
-                          <Upload className="w-5 h-5 text-[#00AF5C]" />
-                          <div className="text-xs font-semibold text-white">
-                            {skinFileName || 'Click to choose a 64×64 PNG skin'}
-                          </div>
-                          <div className="text-[11px] text-zinc-500">PNG format · max 256 KB</div>
-                          <input
-                            type="file"
-                            accept="image/png"
-                            onChange={handleSelectSkinFile}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0A0A0A] border border-white/[0.1] px-4 py-3">
-                          <div className="text-xs">
-                            <div className="font-semibold text-white">Arm Model</div>
-                            <div className="text-[11px] text-zinc-400">
-                              Classic (4 px arms) or Slim (3 px Alex arms)
+                  {/* SECTION 1: SKINS */}
+                  {skinStudioTab === 'skins' && (
+                    <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                      {/* Large 3D NameMC Skin Stage */}
+                      <div className="xl:col-span-6 sky-glass-panel rounded-2xl border border-white/[0.12] p-6 flex flex-col gap-4 min-h-[440px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-bold text-white">
+                              {selectedPresetId
+                                ? skinPresets.find((p) => p.id === selectedPresetId)?.name || activeAccount?.username || 'Steve'
+                                : activeAccount?.username || 'Steve'}
+                            </div>
+                            <div className="text-[11px] text-zinc-400 capitalize mt-0.5">
+                              {skinVariant} model{activeCapeObj ? ` · ${activeCapeObj.alias}` : ''}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 p-1 rounded-lg bg-black border border-white/[0.1]">
-                            {(['classic', 'slim'] as const).map((variant) => (
+                          <div className="flex items-center gap-1">
+                            {(
+                              [
+                                { id: 'namemc', label: 'NameMC' },
+                                { id: 'front', label: 'Front' },
+                                { id: 'back', label: 'Back' },
+                              ] as const
+                            ).map((pm) => (
                               <button
-                                key={variant}
+                                key={pm.id}
                                 type="button"
-                                onClick={() => setSkinVariant(variant)}
-                                className={`px-3 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
-                                  skinVariant === variant
-                                    ? 'bg-white text-black'
-                                    : 'text-zinc-400 hover:text-white'
+                                onClick={() => setSkinPoseMode(pm.id)}
+                                className={`sky-btn h-7 px-2.5 rounded-md text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                                  skinPoseMode === pm.id
+                                    ? 'bg-white/[0.14] text-white'
+                                    : 'text-zinc-400 hover:text-zinc-200'
                                 }`}
                               >
-                                {variant}
+                                {pm.label}
                               </button>
                             ))}
+                            <button
+                              type="button"
+                              title="Refresh live skin"
+                              onClick={() => {
+                                if (activeAccount) {
+                                  clearPlayerSkinCache(
+                                    activeAccount.username,
+                                    activeAccount.accountType === 'msa' ? activeAccount.uuid : undefined,
+                                  );
+                                } else {
+                                  clearPlayerSkinCache();
+                                }
+                                setSkinFileBase64(null);
+                                setSkinFileName('');
+                                setSelectedPresetId(null);
+                                setSkinRefreshNonce((n) => n + 1);
+                                setSkinNotice('Refreshed latest skin.');
+                              }}
+                              className="sky-btn h-7 w-7 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                            </button>
                           </div>
                         </div>
 
-                        {skinFileBase64 && (
+                        <div className="relative flex-1 rounded-xl bg-[#060608] border border-white/[0.08] flex flex-col items-center justify-center p-6 overflow-hidden">
+                          <div
+                            className="absolute inset-0 opacity-25 pointer-events-none"
+                            style={{
+                              backgroundImage:
+                                'radial-gradient(circle at 50% 62%, rgba(0,175,92,0.22), transparent 60%)',
+                            }}
+                          />
+                          <div className="relative z-10 flex flex-col items-center gap-2">
+                            {skinFileBase64 ? (
+                              <Minecraft3DSkinRig
+                                dataUrl={`data:image/png;base64,${skinFileBase64}`}
+                                slim={skinVariant === 'slim'}
+                                pose={skinPoseMode}
+                                capeUrl={activeCapeObj?.url ?? null}
+                                unit={7.6}
+                                alt="Active skin 3D preview"
+                              />
+                            ) : (
+                              <PlayerSkinModel
+                                username={activeAccount?.username || 'Steve'}
+                                uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                                refreshNonce={skinRefreshNonce}
+                                pose={skinPoseMode}
+                                capeUrl={activeCapeObj?.url ?? null}
+                                interactive3D
+                                unit={7.6}
+                              />
+                            )}
+                            <span className="text-[11px] text-zinc-500">Drag to rotate in 3D</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Upload & 3D Skin Library */}
+                      <div className="xl:col-span-6 flex flex-col gap-5">
+                        <div className="sky-glass-panel rounded-2xl border border-white/[0.12] p-5 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-white">Upload &amp; Configure</h3>
+                            <div className="flex items-center gap-1 p-1 rounded-lg bg-black border border-white/[0.1]">
+                              {(['classic', 'slim'] as const).map((variant) => (
+                                <button
+                                  key={variant}
+                                  type="button"
+                                  onClick={() => setSkinVariant(variant)}
+                                  className={`px-3 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
+                                    skinVariant === variant
+                                      ? 'bg-white text-black'
+                                      : 'text-zinc-400 hover:text-white'
+                                  }`}
+                                >
+                                  {variant}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.2] hover:border-[#00AF5C]/60 bg-[#0A0A0A] px-5 py-6 cursor-pointer transition-colors">
+                            <Upload className="w-5 h-5 text-[#00AF5C]" />
+                            <div className="text-xs font-semibold text-white">
+                              {skinFileName || 'Drop or click to choose a 64×64 PNG skin'}
+                            </div>
+                            <div className="text-[11px] text-zinc-500">PNG format · max 256 KB</div>
+                            <input
+                              type="file"
+                              accept="image/png"
+                              onChange={handleSelectSkinFile}
+                              className="hidden"
+                            />
+                          </label>
+
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={skinSaving || activeAccount?.accountType !== 'msa'}
-                              onClick={handleUploadSkin}
-                              className="sky-btn flex-1 h-9 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-45 text-xs font-bold text-[#041C0F] cursor-pointer"
-                            >
-                              {skinSaving ? 'Applying...' : 'Apply to Minecraft'}
-                            </button>
+                            {skinFileBase64 && (
+                              <button
+                                type="button"
+                                disabled={skinSaving || activeAccount?.accountType !== 'msa'}
+                                onClick={handleUploadSkin}
+                                className="sky-btn flex-1 h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] disabled:opacity-45 text-xs font-bold text-[#041C0F] cursor-pointer whitespace-nowrap"
+                              >
+                                {skinSaving ? 'Applying...' : 'Apply to Minecraft'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={skinSaving}
                               onClick={() => void handleSaveSkinPreset()}
-                              className="sky-btn h-9 px-4 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                              className="sky-btn h-9 px-4 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                             >
-                              Save Preset
+                              <Bookmark className="w-3.5 h-3.5 text-[#00AF5C]" />
+                              <span>Save to Presets</span>
                             </button>
+                            {skinFileBase64 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSkinFileBase64(null);
+                                  setSkinFileName('');
+                                  setSelectedPresetId(null);
+                                }}
+                                className="sky-btn h-9 px-3 rounded-lg text-xs text-zinc-400 hover:text-white cursor-pointer"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 3D Skins Quick Grid */}
+                        <div className="sky-glass-panel rounded-2xl border border-white/[0.12] p-5 flex-1 flex flex-col gap-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-white">3D Skins Lineup</h3>
+                            <button
+                              type="button"
+                              onClick={() => setSkinStudioTab('presets')}
+                              className="text-[11px] font-medium text-[#00AF5C] hover:text-emerald-300 cursor-pointer"
+                            >
+                              Open Presets →
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             <button
                               type="button"
                               onClick={() => {
@@ -3958,77 +4065,163 @@ export default function App() {
                                 setSkinFileName('');
                                 setSelectedPresetId(null);
                               }}
-                              className="sky-btn h-9 px-3 rounded-lg text-xs text-zinc-400 hover:text-white cursor-pointer"
+                              className={`rounded-xl p-3 bg-[#070709] border flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${
+                                !selectedPresetId && !skinFileBase64
+                                  ? 'border-[#00AF5C]/65'
+                                  : 'border-white/[0.1] hover:border-white/[0.22]'
+                              }`}
                             >
-                              Clear
+                              <div className="h-[116px] flex items-center justify-center overflow-hidden">
+                                <PlayerSkinModel
+                                  username={activeAccount?.username || 'Steve'}
+                                  uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                                  refreshNonce={skinRefreshNonce}
+                                  pose="namemc"
+                                  capeUrl={activeCapeObj?.url ?? null}
+                                  interactive3D
+                                  unit={3.1}
+                                />
+                              </div>
+                              <div className="text-[11px] font-semibold text-white truncate max-w-full">
+                                Current
+                              </div>
                             </button>
-                          </div>
-                        )}
 
-                        {activeAccount?.accountType !== 'msa' && (
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.1] p-3.5 text-xs text-zinc-400">
-                            Previewing offline. Sign in with Microsoft to upload skins directly to Mojang.
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {skinStudioTab === 'capes' && (
-                      <div className="space-y-3">
-                        {activeAccount?.accountType === 'msa' ? (
-                          profileDetails && profileDetails.capes.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {skinPresets.slice(0, 5).map((preset) => (
                               <button
+                                key={preset.id}
                                 type="button"
-                                disabled={skinSaving}
-                                onClick={() => handleSetCape(null)}
-                                className={`rounded-xl p-3.5 text-left border cursor-pointer transition-colors ${
-                                  !profileDetails.capes.some((c) => c.state === 'ACTIVE')
-                                    ? 'bg-white/[0.08] border-[#00AF5C]/55 text-white'
-                                    : 'bg-[#0A0A0A] border-white/[0.1] text-zinc-300 hover:border-white/[0.2]'
+                                onClick={() => {
+                                  setSelectedPresetId(preset.id);
+                                  setSkinVariant(preset.variant === 'slim' ? 'slim' : 'classic');
+                                  setSkinFileBase64(preset.pngBase64);
+                                  setSkinFileName(`${preset.name}.png`);
+                                }}
+                                className={`rounded-xl p-3 bg-[#070709] border flex flex-col items-center gap-1.5 cursor-pointer transition-colors ${
+                                  selectedPresetId === preset.id
+                                    ? 'border-[#00AF5C]/65'
+                                    : 'border-white/[0.1] hover:border-white/[0.22]'
                                 }`}
                               >
-                                <div className="text-xs font-semibold">No Cape</div>
-                                <div className="text-[11px] text-zinc-400 mt-0.5">Hide equipped cape</div>
+                                <div className="h-[116px] flex items-center justify-center overflow-hidden">
+                                  <Minecraft3DSkinRig
+                                    dataUrl={
+                                      preset.pngBase64.startsWith('data:')
+                                        ? preset.pngBase64
+                                        : `data:image/png;base64,${preset.pngBase64}`
+                                    }
+                                    slim={preset.variant === 'slim'}
+                                    pose="namemc"
+                                    capeUrl={resolveCapeUrlById(preset.capeId)}
+                                    unit={3.1}
+                                    interactive={false}
+                                    alt={preset.name}
+                                  />
+                                </div>
+                                <div className="text-[11px] font-semibold text-white truncate max-w-full">
+                                  {preset.name}
+                                </div>
                               </button>
-                              {profileDetails.capes.map((cape) => (
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SECTION 2: CAPES (Full-page 3D Cape Showcase) */}
+                  {skinStudioTab === 'capes' && (
+                    <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                      {/* Large 3D Back View Wearing Cape */}
+                      <div className="xl:col-span-4 sky-glass-panel rounded-2xl border border-white/[0.12] p-6 flex flex-col gap-4 min-h-[420px]">
+                        <div>
+                          <h3 className="text-sm font-bold text-white">Equipped Cape Preview</h3>
+                          <p className="text-xs text-zinc-400 mt-0.5">
+                            {activeCapeObj?.alias || 'No cape currently equipped'}
+                          </p>
+                        </div>
+                        <div className="flex-1 rounded-xl bg-[#060608] border border-white/[0.08] flex flex-col items-center justify-center p-5 overflow-hidden">
+                          <Minecraft3DSkinRig
+                            dataUrl={activeSkinDataUrl}
+                            slim={skinVariant === 'slim'}
+                            pose="back"
+                            capeUrl={activeCapeObj?.url ?? null}
+                            unit={6.8}
+                            alt="3D cape preview on player"
+                          />
+                          <span className="text-[11px] text-zinc-500 mt-1">Drag to rotate</span>
+                        </div>
+                      </div>
+
+                      {/* Full-width 3D Capes Grid */}
+                      <div className="xl:col-span-8 sky-glass-panel rounded-2xl border border-white/[0.12] p-5 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-bold text-white">3D Cape Collection</h3>
+                          <span className="text-xs text-zinc-400 tabular-nums">
+                            {profileDetails?.capes?.length ?? 0} available
+                          </span>
+                        </div>
+
+                        {activeAccount?.accountType === 'msa' ? (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                            <button
+                              type="button"
+                              disabled={skinSaving}
+                              onClick={() => handleSetCape(null)}
+                              className={`rounded-2xl p-4 bg-[#070709] border flex flex-col items-center gap-3 cursor-pointer transition-colors ${
+                                !activeCapeObj
+                                  ? 'border-[#00AF5C]/65'
+                                  : 'border-white/[0.1] hover:border-white/[0.22]'
+                              }`}
+                            >
+                              <div className="h-[138px] flex items-center justify-center">
+                                <Cape3DCard alias="No Cape" capeUrl={null} unit={6.6} interactive={false} />
+                              </div>
+                              <div className="w-full flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-white">No Cape</span>
+                                {!activeCapeObj && <Check className="w-3.5 h-3.5 text-[#00AF5C]" />}
+                              </div>
+                            </button>
+
+                            {(profileDetails?.capes ?? []).map((cape) => {
+                              const isActive = cape.state === 'ACTIVE';
+                              return (
                                 <button
                                   key={cape.id}
                                   type="button"
                                   disabled={skinSaving}
                                   onClick={() => handleSetCape(cape.id)}
-                                  className={`rounded-xl p-3.5 text-left border cursor-pointer transition-colors flex items-center justify-between gap-2 ${
-                                    cape.state === 'ACTIVE'
-                                      ? 'bg-white/[0.08] border-[#00AF5C]/55 text-white'
-                                      : 'bg-[#0A0A0A] border-white/[0.1] text-zinc-300 hover:border-white/[0.2]'
+                                  className={`rounded-2xl p-4 bg-[#070709] border flex flex-col items-center gap-3 cursor-pointer transition-colors ${
+                                    isActive
+                                      ? 'border-[#00AF5C]/65'
+                                      : 'border-white/[0.1] hover:border-white/[0.22]'
                                   }`}
                                 >
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-semibold truncate">
-                                      {cape.alias || 'Minecraft Cape'}
-                                    </div>
-                                    <div className="text-[11px] text-zinc-400 mt-0.5">
-                                      {cape.state === 'ACTIVE' ? 'Equipped' : 'Owned'}
-                                    </div>
+                                  <div className="h-[138px] flex items-center justify-center">
+                                    <Cape3DCard
+                                      alias={cape.alias || 'Minecraft Cape'}
+                                      capeUrl={cape.url}
+                                      unit={6.6}
+                                    />
                                   </div>
-                                  {cape.state === 'ACTIVE' && (
-                                    <Check className="w-4 h-4 text-[#00AF5C] shrink-0" />
-                                  )}
+                                  <div className="w-full flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-semibold text-white truncate">
+                                      {cape.alias || 'Cape'}
+                                    </span>
+                                    {isActive && <Check className="w-3.5 h-3.5 text-[#00AF5C] shrink-0" />}
+                                  </div>
                                 </button>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.08] p-8 text-center text-xs text-zinc-400">
-                              No capes found on this Microsoft account yet.
-                            </div>
-                          )
+                              );
+                            })}
+                          </div>
                         ) : (
-                          <div className="rounded-xl bg-[#0A0A0A] border border-white/[0.1] p-5 space-y-3">
-                            <div className="text-xs font-semibold text-white">
-                              Microsoft account required for capes
+                          <div className="rounded-xl bg-[#070709] border border-white/[0.08] p-8 flex flex-col items-center text-center gap-3">
+                            <Cape3DCard alias="Official Cape" capeUrl={null} unit={6.8} />
+                            <div className="text-sm font-bold text-white mt-2">
+                              Sign in with Microsoft for official capes
                             </div>
-                            <p className="text-xs text-zinc-400 leading-relaxed">
-                              Connect your Microsoft account to view and equip official Minecraft capes.
+                            <p className="text-xs text-zinc-400 max-w-sm">
+                              Connect your Microsoft account to browse, preview, and equip your owned capes in 3D.
                             </p>
                             <button
                               type="button"
@@ -4037,7 +4230,7 @@ export default function App() {
                                 setAuthError(null);
                                 setAccountModalOpen(true);
                               }}
-                              className="sky-btn h-8.5 px-3.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-bold text-black inline-flex items-center gap-1.5 cursor-pointer"
+                              className="sky-btn h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer"
                             >
                               <Shield className="w-3.5 h-3.5" />
                               <span>Connect Microsoft Account</span>
@@ -4045,13 +4238,185 @@ export default function App() {
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
+
+                  {/* SECTION 3: PRESETS (Full-page 3D Skins + Capes Order) */}
+                  {skinStudioTab === 'presets' && (
+                    <div className="flex-1 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <input
+                          type="text"
+                          value={presetNameInput}
+                          onChange={(e) => setPresetNameInput(e.target.value)}
+                          placeholder="Name a new preset from your active skin & cape..."
+                          className="flex-1 min-w-[220px] h-9 px-3.5 rounded-lg bg-[#0A0A0A] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/[0.25]"
+                        />
+                        <button
+                          type="button"
+                          disabled={skinSaving}
+                          onClick={() => void handleSaveSkinPreset()}
+                          className="sky-btn h-9 px-4 rounded-lg bg-[#00AF5C] hover:bg-[#10C46B] text-xs font-bold text-[#041C0F] flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-55"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Save Current Preset</span>
+                        </button>
+                      </div>
+
+                      {skinPresets.length === 0 ? (
+                        <div className="flex-1 sky-glass-panel rounded-2xl border border-white/[0.12] p-12 flex flex-col items-center justify-center text-center gap-3">
+                          <div className="text-sm font-bold text-white">No saved presets yet</div>
+                          <p className="text-xs text-zinc-400 max-w-sm">
+                            Save your current skin and cape pairing or upload a PNG in the Skins tab to build a 3D wardrobe.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setSkinStudioTab('skins')}
+                            className="sky-btn h-8.5 px-4 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-semibold text-white cursor-pointer"
+                          >
+                            Go to Skins
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                          {skinPresets.map((preset) => {
+                            const isSelected = selectedPresetId === preset.id;
+                            const isRenaming = renamingPresetId === preset.id;
+                            const isConfirmingDelete = confirmDeletePresetId === preset.id;
+                            const linkedCapeUrl = resolveCapeUrlById(preset.capeId);
+                            const presetDataUrl = preset.pngBase64.startsWith('data:')
+                              ? preset.pngBase64
+                              : `data:image/png;base64,${preset.pngBase64}`;
+
+                            return (
+                              <div
+                                key={preset.id}
+                                className={`sky-glass-panel rounded-2xl p-4 border flex flex-col gap-3 transition-colors ${
+                                  isSelected
+                                    ? 'border-[#00AF5C]/65'
+                                    : 'border-white/[0.12] hover:border-white/[0.22]'
+                                }`}
+                              >
+                                <div className="relative h-[186px] rounded-xl bg-[#060608] border border-white/[0.08] flex items-center justify-center overflow-hidden">
+                                  <Minecraft3DSkinRig
+                                    dataUrl={presetDataUrl}
+                                    slim={preset.variant === 'slim'}
+                                    pose="namemc"
+                                    capeUrl={linkedCapeUrl}
+                                    unit={4.9}
+                                    alt={preset.name}
+                                  />
+                                  {preset.capeAlias && (
+                                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/[0.12] text-[10px] font-medium text-zinc-200 max-w-[120px] truncate">
+                                      {preset.capeAlias}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="min-w-0">
+                                  {isRenaming ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        autoFocus
+                                        value={renamingPresetName}
+                                        onChange={(e) => setRenamingPresetName(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') void handleRenameSkinPreset(preset.id);
+                                          if (e.key === 'Escape') setRenamingPresetId(null);
+                                        }}
+                                        className="w-full h-7 px-2 rounded bg-black border border-white/[0.2] text-xs text-white focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleRenameSkinPreset(preset.id)}
+                                        className="p-1 text-[#00AF5C] hover:text-emerald-300 cursor-pointer"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <div className="text-xs font-bold text-white truncate">
+                                        {preset.name}
+                                      </div>
+                                      <div className="text-[11px] text-zinc-400 capitalize mt-0.5 truncate">
+                                        {preset.variant} · {preset.capeAlias || 'No cape'}
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/[0.08]">
+                                  <button
+                                    type="button"
+                                    disabled={skinSaving}
+                                    onClick={() => void handleApplySkinPreset(preset)}
+                                    className="sky-btn h-7.5 px-3 rounded-lg bg-white hover:bg-neutral-200 text-[11px] font-bold text-black cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                                  >
+                                    {activeAccount?.accountType === 'msa' ? 'Equip' : 'Preview'}
+                                  </button>
+
+                                  {isConfirmingDelete ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleDeleteSkinPreset(preset.id)}
+                                        className="h-7 px-2.5 rounded-lg bg-[#EF4444]/20 border border-[#EF4444]/50 text-[11px] font-semibold text-[#FCA5A5] cursor-pointer"
+                                      >
+                                        Delete
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeletePresetId(null)}
+                                        className="h-7 px-2 rounded-lg text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        title="Rename preset"
+                                        onClick={() => {
+                                          setRenamingPresetId(preset.id);
+                                          setRenamingPresetName(preset.name);
+                                        }}
+                                        className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Duplicate preset"
+                                        onClick={() => void handleDuplicateSkinPreset(preset)}
+                                        className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                      >
+                                        <Copy className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Delete preset"
+                                        onClick={() => setConfirmDeletePresetId(preset.id)}
+                                        className="p-1.5 rounded-md text-zinc-400 hover:text-[#EF4444] hover:bg-white/[0.06] cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* SETTINGS VIEW */}
           {section === 'settings' && (

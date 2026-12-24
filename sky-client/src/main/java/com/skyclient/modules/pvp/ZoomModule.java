@@ -33,6 +33,10 @@ public class ZoomModule extends Module {
         return isEnabled() && zooming;
     }
 
+    public float getCurrentFactor() {
+        return currentFactor;
+    }
+
     public void handleKeyInput(MinecraftClient mc) {
         if (!isEnabled() || mc.currentScreen != null) {
             zooming = false;

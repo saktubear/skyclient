@@ -208,6 +208,7 @@ pub async fn import_mrpack_profile(
                 version_number: "mrpack".to_string(),
                 file_name,
                 sha1: file.hashes.get("sha1").cloned(),
+                modrinth_slug: None,
             },
         );
     }
@@ -250,6 +251,7 @@ pub async fn import_mrpack_profile(
                         version_number: "override".to_string(),
                         file_name: fname,
                         sha1: None,
+                        modrinth_slug: None,
                     },
                 );
             }
@@ -570,6 +572,7 @@ pub fn import_prism_profile(
                     version_number: "prism".to_string(),
                     file_name: clean_name,
                     sha1: None,
+                    modrinth_slug: None,
                 });
             }
         }
