@@ -40,26 +40,32 @@ jobs:
 
       - name: Build Universal Sky Client Mod (Linux)
         if: matrix.platform == 'ubuntu-22.04'
-        continue-on-error: true
         working-directory: sky-client
         run: |
           chmod +x gradlew || true
-          ./gradlew build --no-daemon || echo "Using pre-packaged universal sky-client.jar"
+          ./gradlew build --no-daemon
           MOD_JAR=$(find build/libs -maxdepth 1 -name "sky-client-*.jar" ! -name "*-sources*" ! -name "*-dev*" 2>/dev/null | head -n 1 || true)
           if [ -n "$MOD_JAR" ]; then
             cp "$MOD_JAR" ../sky-launcher/src-tauri/resources/sky-client.jar
+            echo "Built $MOD_JAR -> sky-client.jar"
+          else
+            echo "::error::No sky-client JAR produced."
+            exit 1
           fi
 
       - name: Build Universal Sky Client Mod (Windows)
         if: matrix.platform == 'windows-latest'
-        continue-on-error: true
         working-directory: sky-client
         shell: bash
         run: |
-          ./gradlew.bat build --no-daemon || echo "Using pre-packaged universal sky-client.jar"
+          ./gradlew.bat build --no-daemon
           MOD_JAR=$(find build/libs -maxdepth 1 -name "sky-client-*.jar" ! -name "*-sources*" ! -name "*-dev*" 2>/dev/null | head -n 1 || true)
           if [ -n "$MOD_JAR" ]; then
             cp "$MOD_JAR" ../sky-launcher/src-tauri/resources/sky-client.jar
+            echo "Built $MOD_JAR -> sky-client.jar"
+          else
+            echo "::error::No sky-client JAR produced."
+            exit 1
           fi
 
       - name: Upload Universal Sky Client Mod JAR (1.21.x)

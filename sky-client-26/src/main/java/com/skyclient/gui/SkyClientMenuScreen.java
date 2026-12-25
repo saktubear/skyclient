@@ -47,8 +47,6 @@ public class SkyClientMenuScreen extends Screen {
 
     private String searchQuery = "";
     private boolean searchFocused = false;
-    private String lastKeyTypedChar = "";
-    private long lastKeyTypedAtMs = 0L;
 
     private Module optionsModule = null;
     private HudElement optionsHudElement = null;
@@ -1148,9 +1146,13 @@ public class SkyClientMenuScreen extends Screen {
 
                 int saveY = winY + winH - 52;
                 if (UiWidgets.hit(mx, my, sx + 7, saveY, sidebarW - 14, 20)) {
-                    creatingProfile = !creatingProfile;
-                    renamingProfile = null;
-                    newProfileName = "";
+                    if (!creatingProfile) {
+                        creatingProfile = true;
+                        renamingProfile = null;
+                        shareCodeFocused = false;
+                        searchFocused = false;
+                        newProfileName = "";
+                    }
                     return true;
                 }
 
@@ -1165,6 +1167,8 @@ public class SkyClientMenuScreen extends Screen {
                             renamingProfile = p;
                             renameBuffer = p;
                             creatingProfile = false;
+                            searchFocused = false;
+                            shareCodeFocused = false;
                             return true;
                         }
                         if (UiWidgets.hit(mx, my, sx + sidebarW - 38, py + 3, 12, 15)) {
@@ -1174,6 +1178,8 @@ public class SkyClientMenuScreen extends Screen {
                         }
                     }
                     if (UiWidgets.hit(mx, my, sx + 7, py, sidebarW - 14, 21)) {
+                        creatingProfile = false;
+                        renamingProfile = null;
                         ConfigManager.getInstance().loadProfile(p);
                         markFilterDirty();
                         showFlash("Loaded profile: " + p);
@@ -1693,8 +1699,8 @@ public class SkyClientMenuScreen extends Screen {
     public boolean keyPressed(KeyEvent input) {
         int key = input.key();
         int mods = input.modifiers();
-        boolean ctrl = (mods & 2) != 0 || input.hasControlDown();
-        boolean shift = (mods & 1) != 0;
+        boolean alt = (mods & 4) != 0;
+        boolean ctrl = ((mods & 2) != 0 || input.hasControlDown()) && !alt;
 
         if (listeningKeybind != null) {
             if (key == InputConstants.KEY_ESCAPE) { listeningKeybind = null; return true; }
@@ -1727,7 +1733,7 @@ public class SkyClientMenuScreen extends Screen {
                 if (!pasted.isEmpty()) renameBuffer = clampLen(renameBuffer + pasted, 20);
                 return true;
             }
-            return handleDirectTypingKey(key, shift, ctrl);
+            return true;
         }
 
         if (creatingProfile) {
@@ -1754,7 +1760,7 @@ public class SkyClientMenuScreen extends Screen {
                 if (!pasted.isEmpty()) newProfileName = clampLen(newProfileName + pasted, 20);
                 return true;
             }
-            return handleDirectTypingKey(key, shift, ctrl);
+            return true;
         }
 
         if (shareCodeFocused) {
@@ -1782,7 +1788,7 @@ public class SkyClientMenuScreen extends Screen {
                 if (!pasted.isEmpty()) shareCodeInput = clampLen(shareCodeInput + pasted, 32768);
                 return true;
             }
-            return handleDirectTypingKey(key, shift, ctrl);
+            return true;
         }
 
         if (activeTab == TopTab.MODS && optionsModule == null && optionsHudElement == null
@@ -1814,7 +1820,7 @@ public class SkyClientMenuScreen extends Screen {
                 searchFocused = false;
                 return true;
             }
-            return handleDirectTypingKey(key, shift, ctrl);
+            return true;
         }
 
         if (key == InputConstants.KEY_ESCAPE) {
@@ -1839,13 +1845,9 @@ public class SkyClientMenuScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
-        if (input.isAllowedChatCharacter()) {
+        if (input.isAllowedChatCharacter() && hasActiveTextInput()) {
             String ch = input.codepointAsString();
-            if (ch != null && !ch.isEmpty() && hasActiveTextInput()) {
-                if (ch.equals(lastKeyTypedChar) && System.currentTimeMillis() - lastKeyTypedAtMs < 120L) {
-                    lastKeyTypedChar = "";
-                    return true;
-                }
+            if (ch != null && !ch.isEmpty()) {
                 appendToFocusedInput(ch);
                 return true;
             }
@@ -1855,16 +1857,6 @@ public class SkyClientMenuScreen extends Screen {
 
     private boolean hasActiveTextInput() {
         return renamingProfile != null || creatingProfile || shareCodeFocused || searchFocused;
-    }
-
-    private boolean handleDirectTypingKey(int key, boolean shift, boolean ctrl) {
-        if (ctrl) return false;
-        String typed = mapTypedKey(key, shift);
-        if (typed == null) return false;
-        appendToFocusedInput(typed);
-        lastKeyTypedChar = typed;
-        lastKeyTypedAtMs = System.currentTimeMillis();
-        return true;
     }
 
     private void appendToFocusedInput(String ch) {
@@ -1895,47 +1887,6 @@ public class SkyClientMenuScreen extends Screen {
 
     private static String clampLen(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max);
-    }
-
-    private static String mapTypedKey(int key, boolean shift) {
-        if (key >= 'A' && key <= 'Z') {
-            return String.valueOf((char) (shift ? key : key + 32));
-        }
-        if (key >= '0' && key <= '9') {
-            if (shift) {
-                return switch (key) {
-                    case '1' -> "!";
-                    case '2' -> "@";
-                    case '3' -> "#";
-                    case '4' -> "$";
-                    case '5' -> "%";
-                    case '6' -> "^";
-                    case '7' -> "&";
-                    case '8' -> "*";
-                    case '9' -> "(";
-                    case '0' -> ")";
-                    default -> String.valueOf((char) key);
-                };
-            }
-            return String.valueOf((char) key);
-        }
-        if (key >= InputConstants.KEY_NUMPAD0 && key <= InputConstants.KEY_NUMPAD9) {
-            return String.valueOf((char) ('0' + (key - InputConstants.KEY_NUMPAD0)));
-        }
-        return switch (key) {
-            case ' ' -> " ";
-            case '-' -> shift ? "_" : "-";
-            case '=' -> shift ? "+" : "=";
-            case '.' -> shift ? ">" : ".";
-            case ',' -> shift ? "<" : ",";
-            case '/' -> shift ? "?" : "/";
-            case ';' -> shift ? ":" : ";";
-            case '\'' -> shift ? "\"" : "'";
-            case '[' -> shift ? "{" : "[";
-            case ']' -> shift ? "}" : "]";
-            case '\\' -> shift ? "|" : "\\";
-            default -> null;
-        };
     }
 
     @Override
