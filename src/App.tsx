@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUp,
-  ArrowUpRight,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Download,
   ExternalLink,
   Maximize2,
   Menu,
   Monitor,
-  Package,
   Plus,
   Search,
   Terminal,
@@ -20,20 +17,15 @@ import {
 } from 'lucide-react';
 import { ArchitecturalFooter } from './components/ArchitecturalFooter';
 import { AmbientRainCanvas } from './components/AmbientRainCanvas';
+import { CoolFeaturesPage } from './components/CoolFeaturesPage';
 import { RevealSection } from './components/RevealSection';
 import minecraftShaderBg from './assets/images/minecraft_valley_clean_1798101446948.jpg';
 import { smoothScrollToId } from './utils/smoothScroll';
-import {
-  EMBEDDED_JAR_BASE64,
-  EMBEDDED_JAR_FILENAME,
-  EMBEDDED_JAR_SIZE,
-} from './data/embeddedModJar';
 import { INITIAL_MODULES, ModuleCategory } from './data/skyClientData';
 
 const GITHUB_REPO = 'saktubear/skyclient';
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const GITHUB_ACTIONS_URL = `https://github.com/${GITHUB_REPO}/actions/workflows/build-launcher.yml`;
-const MODRINTH_MOD_URL = 'https://modrinth.com/mod/sky-client';
 
 type DetectedOS = 'windows' | 'linux' | 'other';
 
@@ -53,77 +45,6 @@ function detectClientOS(): DetectedOS {
     return 'linux';
   }
   return 'other';
-}
-
-function ModrinthIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      fillRule="evenodd"
-      strokeLinejoin="round"
-      strokeMiterlimit="2"
-      clipRule="evenodd"
-      viewBox="0 0 591 591"
-      className={className}
-      aria-hidden="true"
-    >
-      <g fill="currentColor">
-        <path d="m29 424.4 188.2-112.95-17.15-45.48 53.75-55.21 67.93-14.64 19.67 24.21-31.32 31.72-27.3 8.6-19.52 20.05 9.56 26.6 19.4 20.6 27.36-7.28 19.47-21.38 42.51-13.47 12.67 28.5-43.87 53.78-73.5 23.27-32.97-36.7L55.06 467.94C46.1 456.41 35.67 440.08 29 424.4Zm543.03-230.25-149.5 40.32c8.24 21.92 10.95 34.8 13.23 49l149.23-40.26c-2.38-15.94-6.65-32.17-12.96-49.06Z" />
-        <path d="M51.28 316.13c10.59 125 115.54 223.3 243.27 223.3 96.51 0 180.02-56.12 219.63-137.46l48.61 16.83c-46.78 101.34-149.35 171.75-268.24 171.75C138.6 590.55 10.71 469.38 0 316.13h51.28ZM.78 265.24C15.86 116.36 141.73 0 294.56 0c162.97 0 295.28 132.31 295.28 295.28 0 26.14-3.4 51.49-9.8 75.63l-48.48-16.78a244.28 244.28 0 0 0 7.15-58.85c0-134.75-109.4-244.15-244.15-244.15-124.58 0-227.49 93.5-242.32 214.11H.8Z" />
-        <path d="M293.77 153.17c-78.49.07-142.2 63.83-142.2 142.34 0 78.56 63.79 142.34 142.35 142.34 3.98 0 7.93-.16 11.83-.49l14.22 49.76a194.65 194.65 0 0 1-26.05 1.74c-106.72 0-193.36-86.64-193.36-193.35 0-106.72 86.64-193.35 193.36-193.35 2.64 0 5.28.05 7.9.16l-8.05 50.85Zm58.2-42.13c78.39 24.67 135.3 97.98 135.3 184.47 0 80.07-48.77 148.83-118.2 178.18l-14.17-49.55c48.08-22.85 81.36-71.89 81.36-128.63 0-60.99-38.44-113.07-92.39-133.32l8.1-51.15Z" />
-      </g>
-    </svg>
-  );
-}
-
-function isValidZipBytes(bytes: Uint8Array): boolean {
-  if (bytes.length < 22) return false;
-  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
-    return false;
-  }
-  const searchStart = Math.max(0, bytes.length - 65557);
-  for (let i = bytes.length - 22; i >= searchStart; i--) {
-    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function decodeEmbeddedJar(): Uint8Array {
-  const bin = atob(EMBEDDED_JAR_BASE64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    out[i] = bin.charCodeAt(i);
-  }
-  return out;
-}
-
-async function downloadVerifiedJar() {
-  let bytes: Uint8Array | null = null;
-  try {
-    const res = await fetch('/downloads/' + EMBEDDED_JAR_FILENAME, { cache: 'no-store' });
-    if (res.ok) {
-      const buf = new Uint8Array(await res.arrayBuffer());
-      if (buf.length === EMBEDDED_JAR_SIZE && isValidZipBytes(buf)) {
-        bytes = buf;
-      }
-    }
-  } catch {
-    // Fallback to verified embedded bytes
-  }
-  if (!bytes) {
-    bytes = decodeEmbeddedJar();
-  }
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/java-archive' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = EMBEDDED_JAR_FILENAME;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 type PreviewCategory = 'launcher' | 'ingame';
@@ -159,32 +80,32 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     index: '03',
     category: 'launcher',
     src: '/assets/aistudio/a_e12fb4c4.png',
-    title: 'Discover Modrinth',
+    title: 'Discover',
     tag: 'Mods, Packs & Shaders',
   },
   {
-    id: 'ingame-menu',
+    id: 'ingame-hud',
     index: '04',
     category: 'ingame',
-    src: '/assets/aistudio/image_f30790e8_clean.png',
+    src: '/assets/aistudio/2026-12-25_12.41.33_e10508b3.png',
+    title: 'In-Game HUD',
+    tag: '278 FPS · 4GB RAM low-end device',
+  },
+  {
+    id: 'ingame-menu',
+    index: '05',
+    category: 'ingame',
+    src: '/assets/aistudio/2026-12-25_12.42.41_faaab0f7.png',
     title: 'Client Menu',
-    tag: 'Module Search',
+    tag: 'A–Z Modules & Profiles',
   },
   {
     id: 'ingame-hud-editor',
-    index: '05',
-    category: 'ingame',
-    src: '/assets/aistudio/image_f309348d.png',
-    title: 'HUD Layout',
-    tag: 'Snap-Grid Drag',
-  },
-  {
-    id: 'ingame-hitboxes',
     index: '06',
     category: 'ingame',
-    src: '/assets/aistudio/image_8884be0d.png',
-    title: 'Entity Hitboxes',
-    tag: 'Custom Outlines',
+    src: '/assets/aistudio/2026-12-25_12.43.21_6beed4be.png',
+    title: 'HUD Layout',
+    tag: 'Snap-Grid Drag & Resize',
   },
 ];
 
@@ -193,32 +114,33 @@ const COMPACT_SUMMARY: Record<string, string> = {
   cps: 'LMB & RMB CPS',
   ping: 'Server latency ms',
   coordinates: 'XYZ & Nether coords',
-  armor: 'Armor durability',
+  armor: "Uku's style durability & warnings",
   potions: 'Active buff timers',
   keystrokes: 'Live WASD & Sprint',
   compass: 'Cardinal heading tape',
   reach: 'Melee hit distance',
   combo: 'Hit streak counter',
   health: 'Numeric HP & absorption',
-  hunger: 'Saturation indicator',
+  saturation: 'Yellow drumstick saturation bar',
   clock: '12h / 24h & world time',
   memory: 'JVM heap readout',
   biome: 'Current biome tag',
+  media_player: 'Spotify & Now Playing overlay',
   freelook: '360° camera orbit',
   zoom: 'Scroll optical zoom',
   toggle_sprint: 'Auto-sprint toggle',
   toggle_sneak: 'Crouch toggle',
-  crosshair: 'Custom shapes & spread',
+  crosshair: 'Vanilla crosshair size & color',
   fullbright: 'Lightmap boost',
   hitboxes: 'Custom entity boxes',
   damage_tint: 'Screen tilt & vignette',
-  low_health: 'Low-HP edge warning',
-  potion_alert: 'Expiring buff alerts',
-  performance_mode: 'Trim shadows & FX',
+  nametags: 'Sky Client icon on vanilla tags',
+  performance_mode: 'Lowers HUD & shadow load',
   unfocused_fps: 'Background FPS cap',
   scoreboard_pos: 'Move or hide sidebar',
   chat_pos: 'Chat offset & scale',
   time_changer: 'Visual time & weather',
+  shulker_tooltips: 'Hold Shift 9×3 shulker preview',
   screenshot: 'In-chat [Copy] PNG',
   client_theme: 'Menu key & grid snap',
 };
@@ -234,7 +156,7 @@ interface ReleaseAssets {
 const FAQS = [
   {
     q: 'What does Sky Launcher include?',
-    a: 'Microsoft/offline login, isolated Fabric profiles across versions, .mrpack import, and built-in Modrinth installs.',
+    a: 'Microsoft/offline login, isolated Fabric profiles across versions, and Prism .zip / .mrpack import.',
   },
   {
     q: 'Is Sky Client server-safe?',
@@ -254,57 +176,12 @@ const NAV_LINKS = [
   { id: 'overview', label: 'Overview' },
   { id: 'gallery', label: 'Showcase' },
   { id: 'modules', label: 'Modules' },
-  { id: 'install', label: 'Install' },
-];
-
-const INSTALL_METHODS = [
-  {
-    id: 'launcher' as const,
-    step: '01',
-    label: 'Sky Launcher',
-    summary: 'Desktop app',
-    steps: [
-      'Download .exe / .msi (Windows) or .AppImage / .deb (Linux).',
-      'Sign in and pick any Minecraft version.',
-      'Click Launch — Fabric and Sky Client load automatically.',
-    ],
-  },
-  {
-    id: 'modrinth' as const,
-    step: '02',
-    label: 'Modrinth App',
-    summary: 'One-click install',
-    steps: [
-      'Open or create a Fabric profile in Modrinth App.',
-      'Install Sky Client from the Modrinth page.',
-      'Press Right Shift in-game to customize.',
-    ],
-  },
-  {
-    id: 'prism' as const,
-    step: '03',
-    label: 'Prism Launcher',
-    summary: 'Drop-in JAR',
-    steps: [
-      'Select a Fabric Loader instance in Prism.',
-      'Edit Instance > Mods > Add Sky Client JAR.',
-      'Launch and press Right Shift in-game.',
-    ],
-  },
-  {
-    id: 'vanilla' as const,
-    step: '04',
-    label: 'Manual Mods',
-    summary: 'Standard Fabric',
-    steps: [
-      'Install Fabric Loader from fabricmc.net.',
-      'Open your .minecraft/mods folder.',
-      'Drop Sky Client JAR next to fabric-api.jar.',
-    ],
-  },
 ];
 
 export default function App() {
+  const [currentPage, setCurrentPage] = useState<'home' | 'features'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#/features' ? 'features' : 'home'
+  );
   const [previewFilter, setPreviewFilter] = useState<'all' | PreviewCategory>('all');
   const [activeShotIndex, setActiveShotIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -325,9 +202,6 @@ export default function App() {
   const [tableFilter, setTableFilter] = useState<'ALL' | ModuleCategory>('ALL');
   const [defaultOnly, setDefaultOnly] = useState(false);
   const [tableQuery, setTableQuery] = useState('');
-  const [activeInstallTab, setActiveInstallTab] = useState<'launcher' | 'modrinth' | 'prism' | 'vanilla'>('launcher');
-  const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
-  const [copiedPath, setCopiedPath] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [detectedOS] = useState<DetectedOS>(() => detectClientOS());
@@ -383,6 +257,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onHashChange = () => {
+      setCurrentPage(window.location.hash === '#/features' ? 'features' : 'home');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (currentPage !== 'home') return;
     const sectionIds = NAV_LINKS.map((n) => n.id);
     const elements = sectionIds
       .map((id) => document.getElementById(id))
@@ -405,7 +288,7 @@ export default function App() {
       observer.observe(el);
     }
     return () => observer.disconnect();
-  }, []);
+  }, [currentPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -499,8 +382,32 @@ export default function App() {
     };
   }, [downloadModalOpen, mobileMenuOpen, osMenuOpen]);
 
+  const openFeaturesPage = () => {
+    setMobileMenuOpen(false);
+    setCurrentPage('features');
+    if (window.location.hash !== '#/features') {
+      window.history.pushState(null, '', '#/features');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const goHome = () => {
+    setMobileMenuOpen(false);
+    setCurrentPage('home');
+    if (window.location.hash === '#/features') {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false);
+    if (currentPage !== 'home') {
+      setCurrentPage('home');
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+      requestAnimationFrame(() => requestAnimationFrame(() => smoothScrollToId(id)));
+      return;
+    }
     smoothScrollToId(id);
   };
 
@@ -514,20 +421,11 @@ export default function App() {
         m.name.toLowerCase().includes(q) ||
         (COMPACT_SUMMARY[m.id] ?? m.description).toLowerCase().includes(q)
       );
-    });
+    }).sort((a, b) => a.name.localeCompare(b.name));
   }, [tableFilter, defaultOnly, tableQuery]);
-
-  const copyModsPath = () => {
-    const pathText = detectedOS === 'windows' ? '%appdata%\\.minecraft\\mods' : '~/.minecraft/mods';
-    navigator.clipboard?.writeText(pathText).catch(() => {});
-    setCopiedPath(true);
-    setTimeout(() => setCopiedPath(false), 1800);
-  };
 
   const activeShot = PREVIEW_ITEMS[activeShotIndex];
   const fallbackReleaseOrActions = releaseAssets?.tagName ? GITHUB_RELEASES_URL : GITHUB_ACTIONS_URL;
-  const currentInstallMethod =
-    INSTALL_METHODS.find((m) => m.id === activeInstallTab) ?? INSTALL_METHODS[0];
 
   return (
     <div className="relative min-h-screen bg-black text-white">
@@ -571,119 +469,132 @@ export default function App() {
         aria-hidden="true"
       />
 
-      {/* Centered Parenthesis Top Bar */}
-      <header
-        className={`sticky top-0 z-40 oled-topbar ${
-          isScrolled ? 'oled-topbar-scrolled' : ''
-        }`}
-      >
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand Wordmark & Crest */}
-          <a
-            href="#overview"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollTo('overview');
-            }}
-            className="inline-flex items-center gap-2.5 font-display text-[19px] font-extrabold tracking-[-0.03em] text-white whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] rounded-md"
-          >
-            <span className="p-0.5 rounded-full border border-[#FACC15]/80 bg-black shrink-0">
-              <img
-                src="/sky-crest.png?v=2"
-                alt=""
-                aria-hidden="true"
-                className="w-6 h-6 rounded-full object-cover"
-              />
-            </span>
-            <span>
-              Sky Client<span className="text-[#EF4444]">.</span>
-            </span>
-          </a>
-
-          {/* Zone 2: Centered Nav with ( Active ) Parentheses */}
-          <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
-            {NAV_LINKS.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollTo(item.id);
-                  }}
-                  className={`py-2 text-[13.5px] tracking-[-0.01em] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FACC15] ${
-                    isActive
-                      ? 'text-[#FACC15] font-semibold'
-                      : 'text-zinc-400 font-medium hover:text-white'
-                  }`}
-                >
-                  {isActive ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="text-[#EF4444] font-normal">(</span>
-                      <span>{item.label}</span>
-                      <span className="text-[#EF4444] font-normal">)</span>
-                    </span>
-                  ) : (
-                    item.label
-                  )}
-                </a>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setDownloadModalOpen(true)}
-              className="btn-red !min-h-[38px] !px-4 !text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
-              title="Download Sky Launcher for Windows & Linux"
+      {currentPage === 'features' ? (
+        <>
+          <CoolFeaturesPage
+            onBack={goHome}
+            onOpenDownload={() => setDownloadModalOpen(true)}
+          />
+          <ArchitecturalFooter
+            onNavigate={scrollTo}
+            onOpenFeatures={openFeaturesPage}
+            onOpenDownload={() => setDownloadModalOpen(true)}
+            releasesUrl={GITHUB_RELEASES_URL}
+          />
+        </>
+      ) : (
+        <>
+      {/* Floating Smoked-Glass Top Bar */}
+      <div className="sticky top-0 z-40 px-4 sm:px-6 pt-3 pointer-events-none">
+        <header
+          className={`max-w-[1140px] mx-auto rounded-2xl oled-topbar pointer-events-auto ${
+            isScrolled ? 'oled-topbar-scrolled' : ''
+          }`}
+        >
+          <div className="px-3 sm:px-4 h-14 flex items-center justify-between gap-4 sm:gap-8">
+            {/* Zone 1: Brand Wordmark & Crest */}
+            <a
+              href="#overview"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollTo('overview');
+              }}
+              className="group inline-flex items-center gap-2.5 font-display text-[17px] font-extrabold tracking-[-0.03em] text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] rounded-xl pl-0.5"
             >
-              <span>Download</span>
-            </button>
+              <span className="w-7 h-7 rounded-full ring-1 ring-[#FACC15]/80 group-hover:ring-[#FACC15] bg-black overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <img
+                  src="/sky-crest.png?v=2"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover"
+                />
+              </span>
+              <span>
+                Sky Client<span className="text-[#EF4444]">.</span>
+              </span>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              className="md:hidden w-10 h-10 rounded-lg bg-[#09090C] border border-white/15 flex items-center justify-center text-white hover:bg-[#14141A] transition-colors duration-150 cursor-pointer"
+            {/* Zone 2: Clean Borderless Navigation */}
+            <nav
+              className="hidden md:flex items-center gap-7"
+              aria-label="Primary navigation"
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
+              {NAV_LINKS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollTo(item.id);
+                    }}
+                    className={`relative py-1.5 text-[13.5px] tracking-[-0.01em] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FACC15] ${
+                      isActive
+                        ? 'text-white font-semibold after:content-[""] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[1.5px] after:rounded-full after:bg-[#FACC15]'
+                        : 'text-zinc-400 font-medium hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+
+            {/* Zone 3: Single Primary Action */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDownloadModalOpen(true)}
+                className="btn-yellow !min-h-[36px] !px-4 !text-xs !rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
+                title="Download Sky Launcher for Windows & Linux"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                className="md:hidden w-9 h-9 rounded-xl bg-white/[0.05] border border-white/12 flex items-center justify-center text-white hover:bg-white/[0.1] transition-colors duration-150 cursor-pointer"
+              >
+                {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="md:hidden border-t border-dashed border-white/12 bg-[#09090C] px-4 py-3 grid grid-cols-2 gap-2"
-          >
-            {NAV_LINKS.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollTo(item.id);
-                  }}
-                  className={`px-3 py-2.5 rounded-lg text-xs font-medium text-center border transition-colors duration-150 ${
-                    isActive
-                      ? 'bg-[#FACC15] text-black border-[#EAB308] font-bold'
-                      : 'bg-[#121217] text-zinc-300 border-white/10 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
-        )}
-      </header>
+          {/* Mobile Drawer */}
+          {mobileMenuOpen && (
+            <nav
+              aria-label="Mobile navigation"
+              className="md:hidden border-t border-white/10 px-3 py-3 grid grid-cols-2 gap-2"
+            >
+              {NAV_LINKS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollTo(item.id);
+                    }}
+                    className={`px-3 py-2 rounded-xl text-xs font-medium text-center border transition-colors duration-150 ${
+                      isActive
+                        ? 'bg-[#FACC15] text-black border-[#EAB308] font-bold'
+                        : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+          )}
+        </header>
+      </div>
 
       {/* Main Content Container */}
       <main className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-24 space-y-24">
@@ -770,7 +681,7 @@ export default function App() {
                     aria-label="Choose other OS versions and installer formats"
                     aria-expanded={osMenuOpen}
                     aria-haspopup="menu"
-                    title="Other OS versions (.exe, .msi, .AppImage, .deb, .jar)"
+                    title="Other OS versions (.exe, .msi, .AppImage, .deb)"
                     className="inline-flex items-center justify-center px-2.5 border-l border-black/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-black"
                   >
                     <ChevronDown
@@ -861,38 +772,23 @@ export default function App() {
                       <span className="font-mono text-[11px] text-zinc-400">.deb</span>
                     </a>
 
-                    <div className="pt-1 border-t border-dashed border-white/12">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setOsMenuOpen(false);
-                          void downloadVerifiedJar();
-                        }}
-                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-zinc-100 hover:bg-[#14141A] transition-colors duration-150 cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-2 font-medium">
-                          <Package className="w-3.5 h-3.5 text-[#EF4444]" />
-                          Fabric Mod Only
-                        </span>
-                        <span className="font-mono text-[11px] text-zinc-400">.jar</span>
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
 
-              <a
-                href={MODRINTH_MOD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-modrinth-crisp !px-4 !text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00AF5C]"
+              <button
+                type="button"
+                onClick={openFeaturesPage}
+                className="btn-oled !px-4 !text-[13px] group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
               >
-                <ModrinthIcon className="w-4 h-4" />
-                <span>Modrinth</span>
-                <ArrowUpRight className="w-3.5 h-3.5 opacity-80" />
-              </a>
+                <span>Cool Features</span>
+                <ArrowRight className="w-4 h-4 text-[#FACC15] transition-transform duration-150 group-hover:translate-x-0.5" />
+              </button>
             </div>
+
+            <p className="text-xs font-mono text-zinc-400 -mt-3">
+              Beta &mdash; expect bugs.
+            </p>
 
             {/* Bottom-Left Big Stat Lockup */}
             <div className="pt-4 flex items-center gap-8">
@@ -1083,7 +979,7 @@ export default function App() {
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#09090C] border border-white/12">
-                {(['ALL', 'HUD', 'PVP', 'VISUALS', 'PERF', 'GENERAL'] as const).map((cat) => {
+                {(['ALL', 'HUD', 'PVP', 'VISUALS', 'PERF', 'GENERAL', 'SETTINGS'] as const).map((cat) => {
                   const active = tableFilter === cat;
                   return (
                     <button
@@ -1184,177 +1080,11 @@ export default function App() {
           )}
         </RevealSection>
 
-        {/* SPLIT INTERACTIVE SETUP (#install) */}
-        <RevealSection id="install" className="space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-dashed border-white/15 pb-5">
-            <div className="space-y-1">
-              <p className="font-mono text-xs font-bold text-[#EF4444]">
-                ( 03 )
-              </p>
-              <h2 className="font-display text-[clamp(1.85rem,3.2vw,2.6rem)] font-extrabold tracking-[-0.03em] leading-[1.08] text-white">
-                <span className="font-script text-[1.15em] font-bold text-[#FACC15] mr-2.5">
-                  Quick
-                </span>
-                Install<span className="text-[#EF4444]">.</span>
-              </h2>
-            </div>
-            <span className="font-mono text-xs text-zinc-400">
-              Click steps to check off
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Method Selector Column */}
-            <div className="lg:col-span-4 flex flex-col gap-2.5">
-              {INSTALL_METHODS.map((method) => {
-                const active = activeInstallTab === method.id;
-                return (
-                  <button
-                    key={method.id}
-                    type="button"
-                    onClick={() => setActiveInstallTab(method.id)}
-                    className={`p-4 rounded-2xl text-left border transition-all duration-150 hover:-translate-y-0.5 cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] ${
-                      active
-                        ? 'bg-[#121217] border-white/35'
-                        : 'bg-[#09090C] border-white/12 hover:bg-[#0E0E13] hover:border-white/30'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className={`font-mono text-[11px] font-bold ${active ? 'text-[#FACC15]' : 'text-zinc-500'}`}>
-                        {active ? `( ${method.step} )` : method.step}
-                      </p>
-                      <p className="font-display text-sm font-bold tracking-[-0.015em] text-white mt-0.5">
-                        {method.label}
-                        <span className="text-[#EF4444]">.</span>
-                      </p>
-                      <p className="text-xs text-zinc-400 truncate">
-                        {method.summary}
-                      </p>
-                    </div>
-                    <ChevronRight
-                      className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                        active ? 'text-[#EF4444] translate-x-0.5' : 'text-zinc-600'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Active Instruction Checklist */}
-            <div className="lg:col-span-8 oled-card p-6 sm:p-7 flex flex-col justify-between gap-5">
-              <div className="space-y-4">
-                <div className="flex items-baseline justify-between gap-4 border-b border-dashed border-white/15 pb-3.5">
-                  <div>
-                    <p className="font-mono text-[11px] font-bold text-[#EF4444]">
-                      ( Method {currentInstallMethod.step} )
-                    </p>
-                    <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-white mt-0.5">
-                      {currentInstallMethod.label}
-                      <span className="text-[#FACC15]">.</span>
-                    </h3>
-                  </div>
-                  <span className="text-xs font-medium text-zinc-400">
-                    {currentInstallMethod.summary}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {currentInstallMethod.steps.map((stepText, idx) => {
-                    const key = `${currentInstallMethod.id}-${idx}`;
-                    const done = Boolean(checkedSteps[key]);
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() =>
-                          setCheckedSteps((prev) => ({ ...prev, [key]: !prev[key] }))
-                        }
-                        className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer ${
-                          done
-                            ? 'bg-[#14141A] border-white/30'
-                            : 'bg-black border-white/10 hover:border-white/25'
-                        }`}
-                      >
-                        <span className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-6 h-6 rounded-md font-mono text-xs font-bold flex items-center justify-center shrink-0 transition-colors duration-150 ${
-                              done
-                                ? 'bg-[#FACC15] text-black'
-                                : 'bg-[#16161C] text-zinc-200'
-                            }`}
-                          >
-                            {done ? <Check className="w-3.5 h-3.5" /> : `0${idx + 1}`}
-                          </span>
-                          <span
-                            className={`text-sm leading-snug ${
-                              done
-                                ? 'line-through text-zinc-500'
-                                : 'text-zinc-200'
-                            }`}
-                          >
-                            {stepText}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activeInstallTab === 'vanilla' && (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-black border border-dashed border-white/15 text-xs">
-                    <code className="text-zinc-400 truncate">
-                      {detectedOS === 'windows' ? '%appdata%\\.minecraft\\mods' : '~/.minecraft/mods'}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={copyModsPath}
-                      className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#FACC15] hover:underline cursor-pointer shrink-0"
-                    >
-                      {copiedPath ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedPath ? 'Copied' : 'Copy Path'}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-4 border-t border-dashed border-white/15 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDownloadModalOpen(true)}
-                  className="btn-yellow !min-h-[40px] !text-xs"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Launcher</span>
-                </button>
-                <a
-                  href={MODRINTH_MOD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-modrinth-crisp !min-h-[40px] !text-xs"
-                >
-                  <ModrinthIcon className="w-3.5 h-3.5" />
-                  <span>Sky Client Mod</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                <button
-                  type="button"
-                  onClick={downloadVerifiedJar}
-                  className="btn-oled !min-h-[40px] !text-xs"
-                >
-                  <Package className="w-3.5 h-3.5" />
-                  <span>Direct Mod JAR</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </RevealSection>
-
         {/* COMPACT INTERACTIVE FAQ (#faq) */}
         <RevealSection id="faq" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-4 space-y-1">
             <p className="font-mono text-xs font-bold text-[#FACC15]">
-              ( 04 )
+              ( 03 )
             </p>
             <h2 className="font-display text-[clamp(1.85rem,3vw,2.4rem)] font-extrabold tracking-[-0.03em] leading-[1.08] text-white">
               <span className="font-script text-[1.15em] font-bold text-[#EF4444] mr-2.5">
@@ -1396,15 +1126,27 @@ export default function App() {
             })}
           </div>
         </RevealSection>
+
+        {/* 3D Still Building Sign-Off */}
+        <section
+          aria-label="Development status"
+          className="text-3d-building-wrap pt-8 pb-4 text-center select-none overflow-visible"
+        >
+          <p className="text-3d-building text-[clamp(2.6rem,8vw,6.2rem)] uppercase">
+            Still Building
+          </p>
+        </section>
       </main>
 
       {/* OLED Footer */}
       <ArchitecturalFooter
         onNavigate={scrollTo}
+        onOpenFeatures={openFeaturesPage}
         onOpenDownload={() => setDownloadModalOpen(true)}
-        modrinthUrl={MODRINTH_MOD_URL}
         releasesUrl={GITHUB_RELEASES_URL}
       />
+        </>
+      )}
 
       {/* Download Sky Launcher Modal (Windows & Linux) */}
       {downloadModalOpen && (
@@ -1424,6 +1166,9 @@ export default function App() {
                 <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-white">
                   Download Installer<span className="text-[#FACC15]">.</span>
                 </h3>
+                <p className="text-xs font-mono text-zinc-400">
+                  Beta &mdash; expect bugs.
+                </p>
               </div>
               <button
                 type="button"
@@ -1489,7 +1234,7 @@ export default function App() {
                     target={releaseAssets?.linuxAppImage?.startsWith('/') ? undefined : '_blank'}
                     rel={releaseAssets?.linuxAppImage?.startsWith('/') ? undefined : 'noopener noreferrer'}
                     download={releaseAssets?.linuxAppImage?.startsWith('/') ? true : undefined}
-                    className="btn-modrinth-crisp w-full !min-h-[40px] !text-xs"
+                    className="btn-yellow w-full !min-h-[40px] !text-xs"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .AppImage</span>
@@ -1508,28 +1253,16 @@ export default function App() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-dashed border-white/12 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="text-zinc-400">
-                Mod file only
-              </span>
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={downloadVerifiedJar}
-                  className="font-semibold text-[#FACC15] hover:underline transition-colors duration-150 cursor-pointer"
-                >
-                  Download .jar
-                </button>
-                <a
-                  href={GITHUB_ACTIONS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-white transition-colors duration-150 font-mono"
-                >
-                  <span>GitHub Builds</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
+            <div className="pt-3 border-t border-dashed border-white/12 flex items-center justify-end text-xs">
+              <a
+                href={GITHUB_ACTIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-zinc-400 hover:text-white transition-colors duration-150 font-mono"
+              >
+                <span>GitHub Builds</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
         </div>
@@ -1596,7 +1329,11 @@ export default function App() {
       {showScrollTop && (
         <button
           type="button"
-          onClick={() => scrollTo('overview')}
+          onClick={() =>
+            currentPage === 'features'
+              ? window.scrollTo({ top: 0, behavior: 'smooth' })
+              : scrollTo('overview')
+          }
           aria-label="Back to top"
           className="fixed bottom-5 right-5 z-40 w-10 h-10 rounded-lg bg-[#09090C] border border-white/20 hover:border-white/50 flex items-center justify-center text-white hover:-translate-y-0.5 transition-all duration-150 cursor-pointer"
         >

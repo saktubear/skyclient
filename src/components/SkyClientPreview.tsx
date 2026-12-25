@@ -129,13 +129,6 @@ function getExtraOptions(mod: SkyModuleDef): ModuleOptionDef[] {
     if (!has('maxDist')) extras.push({ id: 'maxDist', label: 'Max Distance', type: 'number', value: 48, min: 12, max: 128, step: 4, suffix: 'm' });
   } else if (mod.id === 'damage_tint') {
     if (!has('edgeWidth')) extras.push({ id: 'edgeWidth', label: 'Vignette Depth', type: 'number', value: 1.0, min: 0.5, max: 2.5, step: 0.25, suffix: 'x' });
-  } else if (mod.id === 'low_health') {
-    if (!has('edgeWidth')) extras.push({ id: 'edgeWidth', label: 'Glow Depth', type: 'number', value: 1.0, min: 0.5, max: 2.5, step: 0.25, suffix: 'x' });
-    if (!has('pulseSpeed')) extras.push({ id: 'pulseSpeed', label: 'Pulse Speed', type: 'number', value: 1.0, min: 0.3, max: 2.5, step: 0.1, suffix: 'x' });
-  } else if (mod.id === 'potion_alert') {
-    if (!has('duration')) extras.push({ id: 'duration', label: 'Banner Duration', type: 'number', value: 2.5, min: 1.0, max: 6.0, step: 0.5, suffix: 's' });
-    if (!has('yOffset')) extras.push({ id: 'yOffset', label: 'Vertical Offset', type: 'number', value: 34, min: 10, max: 160, step: 2, suffix: 'px' });
-    if (!has('borderColor')) extras.push({ id: 'borderColor', label: 'Border Color', type: 'color', value: '#FACC15' });
   } else if (mod.id === 'performance_mode') {
     if (!has('skipSoftShadows')) extras.push({ id: 'skipSoftShadows', label: 'Skip Panel Drop Shadows', type: 'boolean', value: true });
     if (!has('lowDetailCards')) extras.push({ id: 'lowDetailCards', label: 'Fast Flat Card Borders', type: 'boolean', value: false });

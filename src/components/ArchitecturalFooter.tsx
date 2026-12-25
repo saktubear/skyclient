@@ -1,16 +1,16 @@
-import { Download, ExternalLink } from 'lucide-react';
+import { ArrowRight, Download } from 'lucide-react';
 
 interface ArchitecturalFooterProps {
   onNavigate: (id: string) => void;
+  onOpenFeatures: () => void;
   onOpenDownload: () => void;
-  modrinthUrl: string;
   releasesUrl: string;
 }
 
 export function ArchitecturalFooter({
   onNavigate,
+  onOpenFeatures,
   onOpenDownload,
-  modrinthUrl,
   releasesUrl,
 }: ArchitecturalFooterProps) {
   return (
@@ -32,7 +32,7 @@ export function ArchitecturalFooter({
               </span>
             </div>
             <p className="text-sm text-zinc-400 max-w-xs leading-relaxed">
-              Minimal desktop launcher &amp; lightweight Fabric client mod.
+              Minimal desktop launcher for Windows &amp; Linux built for low-end PCs.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <button
@@ -43,15 +43,14 @@ export function ArchitecturalFooter({
                 <Download className="w-3.5 h-3.5" />
                 <span>Download Launcher</span>
               </button>
-              <a
-                href={modrinthUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-modrinth-crisp !min-h-[40px] !px-4 !text-xs"
+              <button
+                type="button"
+                onClick={onOpenFeatures}
+                className="btn-oled !min-h-[40px] !px-4 !text-xs"
               >
-                <span>Modrinth</span>
-                <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-              </a>
+                <span>Cool Features</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#FACC15]" />
+              </button>
             </div>
           </div>
 
@@ -64,7 +63,6 @@ export function ArchitecturalFooter({
                 { id: 'overview', label: 'Overview' },
                 { id: 'gallery', label: 'Showcase' },
                 { id: 'modules', label: 'Modules' },
-                { id: 'install', label: 'Install' },
               ].map((link) => (
                 <li key={link.id}>
                   <a
@@ -88,14 +86,13 @@ export function ArchitecturalFooter({
             </h3>
             <ul className="space-y-2 text-sm">
               <li>
-                <a
-                  href={modrinthUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-zinc-400 hover:text-[#00AF5C] transition-colors duration-150"
+                <button
+                  type="button"
+                  onClick={onOpenFeatures}
+                  className="text-zinc-400 hover:text-[#FACC15] transition-colors duration-150 cursor-pointer"
                 >
-                  Modrinth Mod Page
-                </a>
+                  Cool Features
+                </button>
               </li>
               <li>
                 <a

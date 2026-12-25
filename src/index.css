@@ -69,18 +69,35 @@
   background: rgba(255, 255, 255, 0.36);
 }
 
-/* Translucent Smoked-Glass Top Bar */
+/* Floating Smoked-Glass Top Bar Dock */
 .oled-topbar {
-  background-color: rgba(6, 6, 9, 0.58);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 16, 22, 0.72) 0%,
+    rgba(8, 8, 12, 0.62) 100%
+  );
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  transition:
+    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .oled-topbar-scrolled {
-  background-color: rgba(6, 6, 9, 0.8);
-  border-bottom-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(
+    180deg,
+    rgba(14, 14, 20, 0.88) 0%,
+    rgba(7, 7, 10, 0.84) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 18px 40px -14px rgba(0, 0, 0, 0.85);
 }
 
 /* Smoked-Glass Surface Card (Unified Editorial Motif, Neutral Hover Border) */
@@ -287,9 +304,47 @@
   transform: translate3d(0, 0, 0);
 }
 
+/* Extruded 3D Centerpiece Typography */
+.text-3d-building-wrap {
+  perspective: 900px;
+}
+
+.text-3d-building {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 0.96;
+  color: #facc15;
+  transform: rotateX(16deg) rotateY(-4deg);
+  transform-style: preserve-3d;
+  text-shadow:
+    0 1px 0 #eab308,
+    0 2px 0 #ca8a04,
+    0 3px 0 #b47804,
+    0 4px 0 #9a6505,
+    0 5px 0 #7f5106,
+    0 6px 0 #664008,
+    0 7px 0 #4d3008,
+    0 8px 0 #362106,
+    0 9px 0 #241605,
+    0 10px 0 #170e04,
+    0 16px 28px rgba(0, 0, 0, 0.72),
+    0 28px 50px rgba(0, 0, 0, 0.55);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.text-3d-building:hover {
+  transform: rotateX(8deg) rotateY(4deg) translate3d(0, -4px, 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-block {
     opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .text-3d-building,
+  .text-3d-building:hover {
     transform: none;
     transition: none;
   }
