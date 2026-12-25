@@ -19,6 +19,7 @@
     "ScreenshotRecorderMixin",
     "ScreenMixin",
     "EntityRendererMixin",
+    "LivingEntityRendererMixin",
     "HandledScreenMixin"
   ],
   "injectors": {

@@ -104,14 +104,7 @@ public final class HudModuleBootstrap {
             addSetting(new BooleanSetting("showBar", "Progress Bar", "Render health bar underneath text", true).onChange(healthEl::setShowBar));
         }});
 
-        // 12. Hunger HUD
-        HungerHudElement hungerEl = new HungerHudElement();
-        hud.register(hungerEl);
-        mods.register(new ConfiguredHudModule("hunger", "Hunger HUD", "Displays food level and saturation bar.", false, false, hungerEl) {{
-            addSetting(new BooleanSetting("showSat", "Show Saturation", "Display saturation value next to hunger", true).onChange(hungerEl::setShowSaturation));
-        }});
-
-        // 13. Clock
+        // 12. Clock
         ClockHudElement clockEl = new ClockHudElement();
         hud.register(clockEl);
         mods.register(new ConfiguredHudModule("clock", "Clock", "Displays real-world time and optional Minecraft day clock.", false, false, clockEl) {{

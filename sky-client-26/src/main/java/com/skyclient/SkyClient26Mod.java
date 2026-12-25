@@ -58,8 +58,6 @@ public class SkyClient26Mod implements ClientModInitializer {
         mods.register(new FullbrightModule());
         mods.register(new HitboxModule());
         mods.register(new DamageTintModule());
-        mods.register(new LowHealthWarningModule());
-        mods.register(new PotionAlertModule());
         mods.register(new NametagsModule());
 
         // Performance Modules
@@ -95,7 +93,7 @@ public class SkyClient26Mod implements ClientModInitializer {
                 vanilla -> (context, tickCounter) -> {
                     CrosshairModule crosshair = mods.get(CrosshairModule.class);
                     if (crosshair != null && crosshair.isEnabled()) {
-                        crosshair.renderCustomCrosshair(context);
+                        crosshair.renderCrosshair(context, () -> vanilla.extractRenderState(context, tickCounter));
                     } else {
                         vanilla.extractRenderState(context, tickCounter);
                     }
@@ -168,10 +166,6 @@ public class SkyClient26Mod implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         DamageTintModule dmg = mods.get(DamageTintModule.class);
         if (dmg != null) dmg.renderOverlay(context, mc);
-        LowHealthWarningModule lowHp = mods.get(LowHealthWarningModule.class);
-        if (lowHp != null) lowHp.renderOverlay(context, mc);
-        PotionAlertModule potAlert = mods.get(PotionAlertModule.class);
-        if (potAlert != null) potAlert.renderOverlay(context, mc);
 
         HudManager.getInstance().renderHud(context);
     }

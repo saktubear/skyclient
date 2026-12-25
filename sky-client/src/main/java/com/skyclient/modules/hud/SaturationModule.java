@@ -23,26 +23,40 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * AppleSkin-style saturation overlay, held-food restoration preview, exhaustion strip,
- * and food nutrition/saturation tooltip module for Fabric 1.21.11.
+ * AppleSkin-style saturation overlay using the exact 9x9 vanilla drumstick (shank) icon shape
+ * drawn in yellow directly over the hunger bar, plus held-food preview, exhaustion strip, and tooltips.
  */
 public class SaturationModule extends Module {
-    public final BooleanSetting showOverlay = addSetting(new BooleanSetting("showOverlay", "Saturation Overlay", "Draw golden saturation borders on top of the vanilla hunger bar", true));
+    // Exact 9x9 vanilla hunger drumstick silhouette:
+    // 'O' = outer border/rim, 'F' = interior meat/highlight, '.' = transparent
+    private static final String[] SHANK_MASK = {
+            ".....OO..",
+            "....OFFO.",
+            "...OFFFO.",
+            "..OFFFFO.",
+            "..OFFFFO.",
+            ".OFFFFO..",
+            ".OFFOO...",
+            "OFOO.....",
+            ".OO......"
+    };
+
+    public final BooleanSetting showOverlay = addSetting(new BooleanSetting("showOverlay", "Saturation Overlay", "Overlay yellow drumstick-shaped saturation icons on the hunger bar", true));
     public final BooleanSetting showFoodPreview = addSetting(new BooleanSetting("showFoodPreview", "Food Restore Preview", "Pulse the hunger and saturation a held food item would restore", true));
-    public final BooleanSetting showExhaustion = addSetting(new BooleanSetting("showExhaustion", "Exhaustion Strip", "Draw a subtle exhaustion bar directly beneath the hunger bar", true));
+    public final BooleanSetting showExhaustion = addSetting(new BooleanSetting("showExhaustion", "Exhaustion Strip", "Draw a subtle exhaustion bar directly beneath the hunger bar", false));
     public final BooleanSetting showTooltip = addSetting(new BooleanSetting("showTooltip", "Food Tooltip", "Show hunger and saturation values on edible item tooltips", true));
     public final BooleanSetting showNumeric = addSetting(new BooleanSetting("showNumeric", "Numeric Readout", "Display compact saturation value above the hunger bar", false));
-    public final ColorSetting saturationColor = addSetting(new ColorSetting("saturationColor", "Saturation Color", "Outline color for active saturation", 0xFFFACC15));
+    public final ColorSetting saturationColor = addSetting(new ColorSetting("saturationColor", "Saturation Color", "Color for saturation drumstick overlays", 0xFFFACC15));
     public final ColorSetting previewColor = addSetting(new ColorSetting("previewColor", "Preview Color", "Pulse color for held-food hunger restoration", 0xFF22C55E));
     public final ColorSetting exhaustionColor = addSetting(new ColorSetting("exhaustionColor", "Exhaustion Color", "Fill color for the exhaustion progress strip", 0xFFCBD5E1));
-    public final NumberSetting overlayOpacity = addSetting(new NumberSetting("overlayOpacity", "Overlay Opacity", "Opacity of the hunger bar overlays", 0.92, 0.25, 1.0, 0.05));
+    public final NumberSetting overlayOpacity = addSetting(new NumberSetting("overlayOpacity", "Overlay Opacity", "Opacity of the saturation drumstick overlays", 0.85, 0.25, 1.0, 0.05));
 
     private static boolean exhaustionLookupDone = false;
     private static Method exhaustionMethod = null;
     private static Field exhaustionField = null;
 
     public SaturationModule() {
-        super("saturation", "Saturation Overlay", "AppleSkin-style saturation borders, held-food preview, exhaustion bar, and food tooltips.", ModuleCategory.HUD, true, true);
+        super("saturation", "Saturation Overlay", "Yellow drumstick-shaped saturation overlay over the hunger bar.", ModuleCategory.HUD, true, true);
     }
 
     public void renderOverlay(DrawContext ctx, MinecraftClient mc) {
@@ -61,7 +75,6 @@ public class SaturationModule extends Module {
         int rightX = screenW / 2 + 91;
         int baseY = screenH - 39;
 
-        // Subtle exhaustion strip beneath the food bar (vanilla exhausts at 4.0f)
         if (showExhaustion.getValue()) {
             float exhaustion = readExhaustionSafe(hm);
             if (exhaustion >= 0f) {
@@ -76,7 +89,6 @@ public class SaturationModule extends Module {
             }
         }
 
-        // Check held food item for pulsing preview
         FoodComponent heldFood = null;
         if (showFoodPreview.getValue()) {
             heldFood = getHeldFood(mc.player.getMainHandStack());
@@ -99,9 +111,10 @@ public class SaturationModule extends Module {
             showPreview = previewFoodTotal > food || previewSatTotal > sat + 0.05f;
         }
 
+        // Held-food hunger restoration preview using drumstick mask
         if (showPreview && previewFoodTotal > food) {
-            int pCol = RenderUtils.withAlpha(prevColor, (0.35f + 0.50f * pulse) * maxOp);
-            int pBorder = RenderUtils.withAlpha(prevColor, (0.60f + 0.35f * pulse) * maxOp);
+            int pOutline = RenderUtils.withAlpha(prevColor, (0.55f + 0.35f * pulse) * maxOp);
+            int pFill = RenderUtils.withAlpha(prevColor, (0.28f + 0.32f * pulse) * maxOp);
             for (int i = 0; i < 10; i++) {
                 int halfStart = i * 2;
                 int x = rightX - i * 8 - 9;
@@ -110,37 +123,40 @@ public class SaturationModule extends Module {
                     boolean leftHalf = food == halfStart + 1 && previewFoodTotal >= halfStart + 2;
                     boolean rightHalf = food <= halfStart && previewFoodTotal == halfStart + 1;
                     if (fullFill) {
-                        ctx.fill(x + 1, baseY + 1, x + 8, baseY + 8, pCol);
-                        drawBoxOutline(ctx, x, baseY, 9, 9, pBorder);
+                        drawShankOverlay(ctx, x, baseY, pOutline, pFill, true, true);
                     } else if (leftHalf) {
-                        ctx.fill(x + 1, baseY + 1, x + 5, baseY + 8, pCol);
+                        drawShankOverlay(ctx, x, baseY, pOutline, pFill, true, false);
                     } else if (rightHalf) {
-                        ctx.fill(x + 5, baseY + 1, x + 8, baseY + 8, pCol);
+                        drawShankOverlay(ctx, x, baseY, pOutline, pFill, false, true);
                     }
                 }
             }
         }
 
+        // Yellow drumstick-shaped saturation overlay directly on top of vanilla hunger icons
         if (showOverlay.getValue() && sat > 0.01f) {
-            int satMain = RenderUtils.withAlpha(satColor, maxOp);
-            int satGlow = RenderUtils.withAlpha(satColor, 0.24f * maxOp);
+            int satRim = RenderUtils.withAlpha(satColor, maxOp);
+            int satTint = RenderUtils.withAlpha(satColor, 0.32f * maxOp);
             for (int i = 0; i < 10; i++) {
                 float rem = sat - i * 2f;
                 if (rem <= 0.05f) break;
                 int x = rightX - i * 8 - 9;
                 if (rem >= 1.95f) {
-                    drawShankBorder(ctx, x, baseY, satMain, satGlow, true, true);
+                    drawShankOverlay(ctx, x, baseY, satRim, satTint, true, true);
                 } else if (rem >= 0.95f) {
-                    drawShankBorder(ctx, x, baseY, satMain, satGlow, false, true);
+                    // Vanilla fills food icons right-to-left
+                    drawShankOverlay(ctx, x, baseY, satRim, satTint, false, true);
                 } else {
-                    ctx.fill(x + 5, baseY + 7, x + 8, baseY + 8, satMain);
+                    drawShankOverlay(ctx, x, baseY, RenderUtils.withAlpha(satColor, 0.55f * maxOp),
+                            RenderUtils.withAlpha(satColor, 0.18f * maxOp), false, true);
                 }
             }
         }
 
+        // Pulsing saturation preview beyond current saturation using drumstick mask
         if (showPreview && showOverlay.getValue() && previewSatTotal > sat + 0.05f) {
-            int prevSatCol = RenderUtils.withAlpha(satColor, (0.30f + 0.60f * pulse) * maxOp);
-            int prevSatGlow = RenderUtils.withAlpha(satColor, (0.10f + 0.20f * pulse) * maxOp);
+            int prevRim = RenderUtils.withAlpha(satColor, (0.35f + 0.55f * pulse) * maxOp);
+            int prevTint = RenderUtils.withAlpha(satColor, (0.12f + 0.22f * pulse) * maxOp);
             for (int i = 0; i < 10; i++) {
                 float curRem = sat - i * 2f;
                 float futRem = previewSatTotal - i * 2f;
@@ -149,19 +165,16 @@ public class SaturationModule extends Module {
                 boolean wantRight = futRem >= 0.95f && curRem < 0.95f;
                 boolean wantLeft = futRem >= 1.95f && curRem < 1.95f;
                 if (wantLeft || wantRight) {
-                    drawShankBorder(ctx, x, baseY, prevSatCol, prevSatGlow, wantLeft, wantRight);
+                    drawShankOverlay(ctx, x, baseY, prevRim, prevTint, wantLeft, wantRight);
                 }
             }
         }
 
         if (showNumeric.getValue()) {
             TextRenderer tr = mc.textRenderer;
-            String text;
-            if (showPreview) {
-                text = String.format(Locale.ROOT, "Sat %.1f \u2192 %.1f", sat, previewSatTotal);
-            } else {
-                text = String.format(Locale.ROOT, "Sat %.1f", sat);
-            }
+            String text = showPreview
+                    ? String.format(Locale.ROOT, "Sat %.1f \u2192 %.1f", sat, previewSatTotal)
+                    : String.format(Locale.ROOT, "Sat %.1f", sat);
             int ny = baseY - (mc.player.getAir() < mc.player.getMaxAir() ? 20 : 10);
             int tw = tr.getWidth(text);
             int tx = rightX - tw;
@@ -198,31 +211,20 @@ public class SaturationModule extends Module {
         return String.format(Locale.ROOT, "%.1f", halfUnits / 2.0f);
     }
 
-    private static void drawShankBorder(DrawContext ctx, int x, int y, int border, int fill, boolean left, boolean right) {
-        if (left && right) {
-            ctx.fill(x + 1, y + 1, x + 8, y + 8, fill);
-            ctx.fill(x + 1, y, x + 8, y + 1, border);
-            ctx.fill(x + 1, y + 8, x + 8, y + 9, border);
-            ctx.fill(x, y + 1, x + 1, y + 8, border);
-            ctx.fill(x + 8, y + 1, x + 9, y + 8, border);
-        } else if (right) {
-            ctx.fill(x + 4, y + 1, x + 8, y + 8, fill);
-            ctx.fill(x + 4, y, x + 8, y + 1, border);
-            ctx.fill(x + 4, y + 8, x + 8, y + 9, border);
-            ctx.fill(x + 8, y + 1, x + 9, y + 8, border);
-        } else if (left) {
-            ctx.fill(x + 1, y + 1, x + 5, y + 8, fill);
-            ctx.fill(x + 1, y, x + 5, y + 1, border);
-            ctx.fill(x + 1, y + 8, x + 5, y + 9, border);
-            ctx.fill(x, y + 1, x + 1, y + 8, border);
+    private static void drawShankOverlay(DrawContext ctx, int x, int y, int rimColor, int fillColor, boolean left, boolean right) {
+        int startCol = left ? 0 : 4;
+        int endCol = right ? 9 : 5;
+        for (int row = 0; row < SHANK_MASK.length; row++) {
+            String line = SHANK_MASK[row];
+            for (int col = startCol; col < endCol; col++) {
+                char c = line.charAt(col);
+                if (c == 'O') {
+                    ctx.fill(x + col, y + row, x + col + 1, y + row + 1, rimColor);
+                } else if (c == 'F') {
+                    ctx.fill(x + col, y + row, x + col + 1, y + row + 1, fillColor);
+                }
+            }
         }
-    }
-
-    private static void drawBoxOutline(DrawContext ctx, int x, int y, int w, int h, int color) {
-        ctx.fill(x, y, x + w, y + 1, color);
-        ctx.fill(x, y + h - 1, x + w, y + h, color);
-        ctx.fill(x, y + 1, x + 1, y + h - 1, color);
-        ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
     private static float readExhaustionSafe(HungerManager hm) {

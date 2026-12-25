@@ -4,117 +4,90 @@ import com.skyclient.core.Module;
 import com.skyclient.core.ModuleCategory;
 import com.skyclient.core.setting.BooleanSetting;
 import com.skyclient.core.setting.ColorSetting;
-import com.skyclient.core.setting.EnumSetting;
 import com.skyclient.core.setting.NumberSetting;
-import com.skyclient.gui.RenderUtils;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.Perspective;
 
+/**
+ * Simplified Crosshair Studio: keeps the classic vanilla crosshair shape
+ * and lets you adjust only its size, color, or keep the original vanilla color.
+ */
 public class CrosshairModule extends Module {
-    public enum Style {
-        CROSS("Cross"),
-        DOT("Dot"),
-        T_SHAPE("T-Shape"),
-        CIRCLE("Circle"),
-        ARROW("Chevron");
-
-        private final String label;
-        Style(String label) { this.label = label; }
-        public String getLabel() { return label; }
-    }
-
-    public final EnumSetting<Style> style = addSetting(new EnumSetting<>("style", "Style", "Crosshair shape preset", Style.CROSS));
-    public final NumberSetting size = addSetting(new NumberSetting("size", "Arm Length", "Length of crosshair arms in pixels", 5.0, 2.0, 16.0, 1.0, true, "px"));
-    public final NumberSetting thickness = addSetting(new NumberSetting("thickness", "Thickness", "Line thickness in pixels", 1.0, 1.0, 4.0, 1.0, true, "px"));
-    public final NumberSetting gap = addSetting(new NumberSetting("gap", "Center Gap", "Gap from screen center in pixels", 3.0, 0.0, 12.0, 1.0, true, "px"));
-    public final BooleanSetting centerDot = addSetting(new BooleanSetting("centerDot", "Center Dot", "Draw a crisp center pixel dot", true));
-    public final BooleanSetting outline = addSetting(new BooleanSetting("outline", "Outline", "Draw 1px dark outline around crosshair", true));
-    public final BooleanSetting dynamicSpread = addSetting(new BooleanSetting("dynamicSpread", "Dynamic Spread", "Expand gap slightly while sprinting or on attack cooldown", true));
-    public final BooleanSetting showInThirdPerson = addSetting(new BooleanSetting("thirdPerson", "Show in 3rd Person", "Keep crosshair visible in third person", false));
-    public final ColorSetting color = addSetting(new ColorSetting("color", "Color", "Primary crosshair color", 0xFF38BDF8));
-    public final ColorSetting outlineColor = addSetting(new ColorSetting("outlineColor", "Outline Color", "Outline stroke color", 0xD0090D16));
+    public final NumberSetting size = addSetting(new NumberSetting(
+            "size",
+            "Crosshair Size",
+            "Scale multiplier for the vanilla crosshair",
+            1.0, 0.5, 2.5, 0.1, false, "x"
+    ));
+    public final BooleanSetting keepVanillaColor = addSetting(new BooleanSetting(
+            "keepVanillaColor",
+            "Keep Vanilla Color",
+            "Preserve vanilla crosshair color and screen inversion",
+            true
+    ));
+    public final ColorSetting color = addSetting(new ColorSetting(
+            "color",
+            "Color",
+            "Custom crosshair color (used when Keep Vanilla Color is off)",
+            0xFFFFFFFF
+    ));
+    public final BooleanSetting showInThirdPerson = addSetting(new BooleanSetting(
+            "thirdPerson",
+            "Show in 3rd Person",
+            "Keep crosshair visible in third person",
+            false
+    ));
 
     public CrosshairModule() {
-        super("crosshair", "Crosshair Studio", "Custom crosshair shapes, outlines, gaps, colors, and dynamic spread.", ModuleCategory.PVP, false, true);
+        super("crosshair", "Crosshair Studio", "Adjust the vanilla crosshair size and color, or keep vanilla color.", ModuleCategory.PVP, false, true);
+    }
+
+    public void renderCrosshair(DrawContext ctx, Runnable renderVanilla) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.options == null || mc.options.hudHidden) return;
+        if (!showInThirdPerson.getValue() && mc.options.getPerspective() != Perspective.FIRST_PERSON) return;
+
+        float scale = size.getFloatValue();
+        int cx = ctx.getScaledWindowWidth() / 2;
+        int cy = ctx.getScaledWindowHeight() / 2;
+
+        if (keepVanillaColor.getValue()) {
+            if (Math.abs(scale - 1.0f) < 0.02f) {
+                renderVanilla.run();
+                return;
+            }
+            ctx.getMatrices().pushMatrix();
+            try {
+                ctx.getMatrices().translate(cx, cy);
+                ctx.getMatrices().scale(scale, scale);
+                ctx.getMatrices().translate(-cx, -cy);
+                renderVanilla.run();
+            } finally {
+                ctx.getMatrices().popMatrix();
+            }
+            return;
+        }
+
+        // Classic vanilla 9x9 '+' crosshair silhouette tinted to the chosen custom color
+        int col = color.getValue();
+        ctx.getMatrices().pushMatrix();
+        try {
+            ctx.getMatrices().translate(cx, cy);
+            if (Math.abs(scale - 1.0f) >= 0.02f) {
+                ctx.getMatrices().scale(scale, scale);
+            }
+            // Horizontal bar (9px wide, 1px tall, centered at 0)
+            ctx.fill(-4, 0, 5, 1, col);
+            // Vertical bar (1px wide, 9px tall, centered at 0; skip center pixel to avoid double alpha)
+            ctx.fill(0, -4, 1, 0, col);
+            ctx.fill(0, 1, 1, 5, col);
+        } finally {
+            ctx.getMatrices().popMatrix();
+        }
     }
 
     public void renderCustomCrosshair(DrawContext ctx) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.options.hudHidden) return;
-        if (!showInThirdPerson.getValue() && mc.options.getPerspective() != Perspective.FIRST_PERSON) return;
-
-        int cx = ctx.getScaledWindowWidth() / 2;
-        int cy = ctx.getScaledWindowHeight() / 2;
-        int len = size.getIntValue();
-        int thick = thickness.getIntValue();
-        int g = gap.getIntValue();
-
-        if (dynamicSpread.getValue() && mc.player != null) {
-            if (mc.player.isSprinting()) g += 2;
-            float cooldown = mc.player.getAttackCooldownProgress(0.5f);
-            if (cooldown < 0.95f) {
-                g += Math.round((1.0f - cooldown) * 4.0f);
-            }
-        }
-
-        int col = color.getValue();
-        int outCol = outlineColor.getValue();
-        boolean hasOut = outline.getValue();
-        int halfT = thick / 2;
-
-        switch (style.getValue()) {
-            case DOT -> drawOutlinedRect(ctx, cx - halfT, cy - halfT, thick, thick, col, outCol, hasOut);
-            case CROSS -> {
-                // Top
-                drawOutlinedRect(ctx, cx - halfT, cy - g - len, thick, len, col, outCol, hasOut);
-                // Bottom
-                drawOutlinedRect(ctx, cx - halfT, cy + g + (thick % 2 == 0 ? 0 : 1), thick, len, col, outCol, hasOut);
-                // Left
-                drawOutlinedRect(ctx, cx - g - len, cy - halfT, len, thick, col, outCol, hasOut);
-                // Right
-                drawOutlinedRect(ctx, cx + g + (thick % 2 == 0 ? 0 : 1), cy - halfT, len, thick, col, outCol, hasOut);
-                if (centerDot.getValue()) {
-                    drawOutlinedRect(ctx, cx - halfT, cy - halfT, thick, thick, col, outCol, hasOut);
-                }
-            }
-            case T_SHAPE -> {
-                drawOutlinedRect(ctx, cx - halfT, cy + g + 1, thick, len, col, outCol, hasOut);
-                drawOutlinedRect(ctx, cx - g - len, cy - halfT, len, thick, col, outCol, hasOut);
-                drawOutlinedRect(ctx, cx + g + 1, cy - halfT, len, thick, col, outCol, hasOut);
-                if (centerDot.getValue()) {
-                    drawOutlinedRect(ctx, cx - halfT, cy - halfT, thick, thick, col, outCol, hasOut);
-                }
-            }
-            case CIRCLE -> {
-                int r = Math.max(3, g + len / 2);
-                int segments = 24;
-                for (int i = 0; i < segments; i++) {
-                    double a = (2.0 * Math.PI * i) / segments;
-                    int px = cx + (int) Math.round(Math.cos(a) * r);
-                    int py = cy + (int) Math.round(Math.sin(a) * r);
-                    drawOutlinedRect(ctx, px - halfT, py - halfT, Math.max(1, thick), Math.max(1, thick), col, outCol, hasOut);
-                }
-                if (centerDot.getValue()) {
-                    drawOutlinedRect(ctx, cx - halfT, cy - halfT, thick, thick, col, outCol, hasOut);
-                }
-            }
-            case ARROW -> {
-                for (int i = 0; i < len; i++) {
-                    drawOutlinedRect(ctx, cx - i - 1, cy + g + i, thick, thick, col, outCol, hasOut);
-                    drawOutlinedRect(ctx, cx + i + 1, cy + g + i, thick, thick, col, outCol, hasOut);
-                }
-                if (centerDot.getValue()) {
-                    drawOutlinedRect(ctx, cx - halfT, cy - halfT, thick, thick, col, outCol, hasOut);
-                }
-            }
-        }
-    }
-
-    private void drawOutlinedRect(DrawContext ctx, int x, int y, int w, int h, int col, int outCol, boolean hasOut) {
-        if (hasOut) {
-            RenderUtils.drawRectOutline(ctx, x - 1, y - 1, w + 2, h + 2, outCol);
-        }
-        ctx.fill(x, y, x + w, y + h, col);
+        renderCrosshair(ctx, () -> {});
     }
 }

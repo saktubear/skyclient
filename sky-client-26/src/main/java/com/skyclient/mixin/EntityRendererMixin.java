@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -62,12 +63,16 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
         NametagsModule nametags = ModuleManager.getInstance().get(NametagsModule.class);
         if (nametags == null || !nametags.isEnabled()) return;
 
+        boolean showSelfNow = skyclient$shouldShowSelf(player);
         Component current = state.nameTag;
-        if (current == null && skyclient$shouldShowSelf(player)) {
+        if (current == null && showSelfNow) {
             current = player.getDisplayName();
             if (current != null) {
                 state.nameTag = current;
             }
+        }
+        if (current != null && state.nameTagAttachment == null && showSelfNow) {
+            state.nameTagAttachment = new Vec3(0.0, player.getBbHeight() + 0.5, 0.0);
         }
         if (current != null && nametags.showLogo.getValue()) {
             Component decorated = nametags.decorateNametag(player, current);

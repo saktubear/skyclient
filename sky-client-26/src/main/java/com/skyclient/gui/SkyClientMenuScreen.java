@@ -42,7 +42,7 @@ public class SkyClientMenuScreen extends Screen {
     private final boolean openedDirectToElement;
     private TopTab activeTab = TopTab.MODS;
     private FilterTab activeFilter = FilterTab.ALL;
-    private SortMode sortMode = SortMode.DEFAULT;
+    private SortMode sortMode = SortMode.AZ;
     private boolean compactView = false;
 
     private String searchQuery = "";
@@ -233,13 +233,11 @@ public class SkyClientMenuScreen extends Screen {
         ctx.fill(winX + 1, winY + 1, winX + winW - 1, winY + headerH, UiWidgets.BG_HEADER);
         ctx.fill(winX + 1, winY + headerH, winX + winW - 1, winY + headerH + 1, UiWidgets.BORDER_SUBTLE);
 
-        // Brand mark + SKY CLIENT.
+        // Brand mark + SKY CLIENT
         UiWidgets.drawSkyCrest(ctx, winX + 11, winY + 9, 20, accent);
-        UiWidgets.drawSmoothBold(ctx, this.font, "SKY", winX + 36, winY + 15, UiWidgets.TEXT_PRIMARY, false);
+        UiWidgets.drawSmooth(ctx, this.font, "SKY", winX + 37, winY + 15, UiWidgets.TEXT_PRIMARY, false);
         int skyW = UiWidgets.smoothWidth(this.font, "SKY");
-        UiWidgets.drawSmooth(ctx, this.font, "CLIENT", winX + 36 + skyW + 4, winY + 15, UiWidgets.TEXT_MUTED, false);
-        int cliW = UiWidgets.smoothWidth(this.font, "CLIENT");
-        UiWidgets.drawSmoothBold(ctx, this.font, ".", winX + 36 + skyW + 4 + cliW + 1, winY + 15, 0xFFEF4444, false);
+        UiWidgets.drawSmooth(ctx, this.font, "CLIENT", winX + 37 + skyW + 3, winY + 15, UiWidgets.TEXT_MUTED, false);
 
         // Centered nav tabs: MODS | SETTINGS | WAYPOINTS
         int totalTabsW = 0;
@@ -331,29 +329,31 @@ public class SkyClientMenuScreen extends Screen {
 
         // Bottom profile action buttons
         int saveY = winY + winH - 52;
+        boolean blinkCaret = ((System.currentTimeMillis() / 500L) & 1L) == 0L;
         if (creatingProfile) {
-            RenderUtils.drawCardBox(ctx, sx + 7, saveY, sidebarW - 14, 20, 3, UiWidgets.BG_INPUT, accent, lowDetail);
-            String txt = newProfileName.isEmpty() ? "Name + Enter" : newProfileName + "_";
-            UiWidgets.drawSmooth(ctx, this.font,
-                    UiWidgets.cachedTrimSmooth(this.font, txt, sidebarW - 22),
-                    sx + 12, saveY + 6, newProfileName.isEmpty() ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY, false);
+            RenderUtils.drawCardBox(ctx, sx + 7, saveY, sidebarW - 14, 20, 4, UiWidgets.BG_INPUT, accent, lowDetail);
+            if (newProfileName.isEmpty()) {
+                UiWidgets.drawSmooth(ctx, this.font, blinkCaret ? "|" : "", sx + 11, saveY + 6, accent, false);
+                UiWidgets.drawSmooth(ctx, this.font, "Profile name...", sx + 16, saveY + 6, UiWidgets.TEXT_MUTED, false);
+            } else {
+                String txt = UiWidgets.cachedTrimSmooth(this.font, newProfileName, sidebarW - 28);
+                UiWidgets.drawSmooth(ctx, this.font, txt + (blinkCaret ? "|" : ""),
+                        sx + 12, saveY + 6, UiWidgets.TEXT_PRIMARY, false);
+            }
         } else {
             boolean saveHov = UiWidgets.hit(mouseX, mouseY, sx + 7, saveY, sidebarW - 14, 20);
-            RenderUtils.drawCardBox(ctx, sx + 7, saveY, sidebarW - 14, 20, 3,
-                    saveHov ? 0xE6252830 : 0xCC191B20, UiWidgets.BORDER_SUBTLE, lowDetail);
-            String sLbl = "SAVE AS NEW PROFILE";
-            ctx.pose().pushMatrix();
-            ctx.pose().translate(sx + 7 + (sidebarW - 14) / 2f, saveY + 7);
-            ctx.pose().scale(0.80f, 0.80f);
+            RenderUtils.drawCardBox(ctx, sx + 7, saveY, sidebarW - 14, 20, 4,
+                    saveHov ? 0xE6222938 : 0xCC151A24, saveHov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, lowDetail);
+            String sLbl = "+ NEW PROFILE";
             int sw = UiWidgets.smoothWidth(this.font, sLbl);
-            UiWidgets.drawSmooth(ctx, this.font, sLbl, -sw / 2, 0, UiWidgets.TEXT_MUTED, false);
-            ctx.pose().popMatrix();
+            UiWidgets.drawSmooth(ctx, this.font, sLbl,
+                    sx + 7 + (sidebarW - 14 - sw) / 2, saveY + 6,
+                    saveHov ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_SECONDARY, false);
         }
 
         int editHudY = winY + winH - 27;
-        UiWidgets.drawRedDashedArrow(ctx, sx + sidebarW - 38, editHudY - 12, 26, 9, 0xFFE11D48);
         boolean editHov = UiWidgets.hit(mouseX, mouseY, sx + 7, editHudY, sidebarW - 14, 21);
-        int hudBtnBg = editHov ? RenderUtils.lerpColor(accent, 0xFFFFFFFF, 0.16f) : accent;
+        int hudBtnBg = editHov ? RenderUtils.lerpColor(accent, 0xFFFFFFFF, 0.14f) : accent;
         UiWidgets.drawButton(ctx, this.font, sx + 7, editHudY, sidebarW - 14, 21,
                 "EDIT HUD LAYOUT", hudBtnBg, hudBtnBg, UiWidgets.contrastInk(hudBtnBg));
     }
@@ -407,21 +407,26 @@ public class SkyClientMenuScreen extends Screen {
         boolean hasQuery = !searchQuery.isEmpty();
         int textMaxW = hasQuery ? Math.max(18, searchW - 32) : Math.max(18, searchW - 22);
         boolean blinkOn = searchFocused && ((System.currentTimeMillis() / 500L) & 1L) == 0L;
-        String sLabel = hasQuery ? searchQuery : "search...";
-        if (hasQuery && UiWidgets.smoothWidth(this.font, sLabel) > textMaxW) {
-            int start = 0;
-            while (start < sLabel.length() - 1 && UiWidgets.smoothWidth(this.font, sLabel.substring(start)) > textMaxW - 4) {
-                start++;
-            }
-            sLabel = sLabel.substring(start);
-        }
-        String displayLabel = hasQuery ? (sLabel + (blinkOn ? "|" : "")) : (blinkOn ? "|" : "search...");
-        UiWidgets.drawSmooth(ctx, this.font, displayLabel,
-                searchX + 16, fy + 4, hasQuery ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
         if (hasQuery) {
+            String sLabel = searchQuery;
+            if (UiWidgets.smoothWidth(this.font, sLabel) > textMaxW) {
+                int start = 0;
+                while (start < sLabel.length() - 1 && UiWidgets.smoothWidth(this.font, sLabel.substring(start)) > textMaxW - 4) {
+                    start++;
+                }
+                sLabel = sLabel.substring(start);
+            }
+            UiWidgets.drawSmooth(ctx, this.font, sLabel + (blinkOn ? "|" : ""),
+                    searchX + 16, fy + 4, UiWidgets.TEXT_PRIMARY, false);
             boolean clearHov = UiWidgets.hit(mouseX, mouseY, searchX + searchW - 14, fy, 14, 16);
-            UiWidgets.drawSmooth(ctx, this.font, "×", searchX + searchW - 10, fy + 4,
+            UiWidgets.drawSmooth(ctx, this.font, "x", searchX + searchW - 10, fy + 4,
                     clearHov ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
+        } else {
+            if (blinkOn) {
+                ctx.fill(searchX + 16, fy + 3, searchX + 17, fy + 13, accent);
+            }
+            UiWidgets.drawSmooth(ctx, this.font, "Search...",
+                    searchX + (searchFocused ? 19 : 16), fy + 4, UiWidgets.TEXT_MUTED, false);
         }
 
         List<Module> list = getFilteredModules();
@@ -474,38 +479,35 @@ public class SkyClientMenuScreen extends Screen {
     private void renderTallCard(GuiGraphicsExtractor ctx, Module m, int mx, int my, int cardW, int cardH,
                                 int mouseX, int mouseY, boolean showBorders, boolean lowDetail) {
         boolean cardHov = UiWidgets.hit(mouseX, mouseY, mx, my, cardW, cardH);
-        int bg = cardHov ? 0xF0171B24 : 0xEA11141B;
-        int border = showBorders ? (cardHov ? 0x34FFFFFF : 0x18FFFFFF) : 0;
-        RenderUtils.drawCardBox(ctx, mx, my, cardW, cardH, 6, bg, border, lowDetail);
+        int cardBg = cardHov ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD;
+        int cardBorder = showBorders ? (m.isEnabled() ? 0x3A10B981 : (cardHov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE)) : 0;
+        RenderUtils.drawCardBox(ctx, mx, my, cardW, cardH, 6, cardBg, cardBorder, lowDetail);
         if (cardHov && !lowDetail) {
-            ctx.fill(mx + 6, my + 1, mx + cardW - 6, my + 2, 0x1EFFFFFF);
+            ctx.fill(mx + 6, my + 1, mx + cardW - 6, my + 2, 0x1AFFFFFF);
         }
 
-        // Crisp monochrome icon badge well + clean readable title
-        int iconBoxX = mx + 8;
-        int iconBoxY = my + 8;
+        // Crisp monochrome icon badge well + centered readable module name (no category subtitle)
+        int iconBoxX = mx + 9;
+        int iconBoxY = my + 9;
         RenderUtils.drawRoundedRect(ctx, iconBoxX, iconBoxY, 18, 18, 4,
-                m.isEnabled() ? 0x2200AF5C : 0x12FFFFFF);
+                m.isEnabled() ? 0x2410B981 : 0x14FFFFFF);
         UiWidgets.drawModuleGlyph(ctx, m.getId(), iconBoxX + 9, iconBoxY + 9,
-                m.isEnabled() ? 0xFF4ADE80 : UiWidgets.TEXT_MUTED);
+                m.isEnabled() ? 0xFF34D399 : UiWidgets.TEXT_MUTED);
 
-        int nameX = mx + 31;
-        int nameMaxW = m.isNew() ? (cardW - 60) : (cardW - 38);
+        int nameX = mx + 33;
+        int nameMaxW = m.isNew() ? (cardW - 68) : (cardW - 41);
         String name = UiWidgets.cachedTrimSmooth(this.font, m.getName(), nameMaxW);
-        UiWidgets.drawSmoothBold(ctx, this.font, name, nameX, my + 9,
+        int nameY = iconBoxY + (18 - this.font.lineHeight) / 2 + 1;
+        UiWidgets.drawSmooth(ctx, this.font, name, nameX, nameY,
                 m.isEnabled() ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_SECONDARY, false);
-
-        String catSub = m.getCategory().name();
-        UiWidgets.drawSmooth(ctx, this.font, UiWidgets.cachedTrimSmooth(this.font, catSub, nameMaxW),
-                nameX, my + 19, UiWidgets.TEXT_MUTED, false);
 
         if (m.isNew()) {
             int nw = UiWidgets.smoothWidth(this.font, "NEW");
             int tagW = nw + 8;
-            int tagX = mx + cardW - tagW - 7;
-            RenderUtils.drawRoundedRect(ctx, tagX, my + 8, tagW, 11, 3, 0x2400AF5C);
-            RenderUtils.drawRoundedOutline(ctx, tagX, my + 8, tagW, 11, 3, 0x5500AF5C);
-            UiWidgets.drawSmooth(ctx, this.font, "NEW", tagX + 4, my + 10, 0xFF4ADE80, false);
+            int tagX = mx + cardW - tagW - 8;
+            RenderUtils.drawRoundedRect(ctx, tagX, my + 12, tagW, 12, 3, 0x2410B981);
+            RenderUtils.drawRoundedOutline(ctx, tagX, my + 12, tagW, 12, 3, 0x5510B981);
+            UiWidgets.drawSmooth(ctx, this.font, "NEW", tagX + 4, my + 14, 0xFF34D399, false);
         }
 
         // Clean inset controls: [status button] + [gear button]
@@ -1690,6 +1692,10 @@ public class SkyClientMenuScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent input) {
         int key = input.key();
+        int mods = input.modifiers();
+        boolean ctrl = (mods & 2) != 0 || input.hasControlDown();
+        boolean shift = (mods & 1) != 0;
+
         if (listeningKeybind != null) {
             if (key == InputConstants.KEY_ESCAPE) { listeningKeybind = null; return true; }
             if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) { commitKeybind(listeningKeybind, InputConstants.UNKNOWN.getValue()); return true; }
@@ -1707,16 +1713,21 @@ public class SkyClientMenuScreen extends Screen {
                 renameBuffer = "";
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE && !renameBuffer.isEmpty()) {
-                renameBuffer = renameBuffer.substring(0, renameBuffer.length() - 1);
-                return true;
-            }
             if (key == InputConstants.KEY_ESCAPE) {
                 renamingProfile = null;
                 renameBuffer = "";
                 return true;
             }
-            return false;
+            if (key == InputConstants.KEY_BACKSPACE) {
+                renameBuffer = ctrl ? "" : (renameBuffer.isEmpty() ? "" : renameBuffer.substring(0, renameBuffer.length() - 1));
+                return true;
+            }
+            if (key == InputConstants.KEY_V && ctrl) {
+                String pasted = readClipboardClean();
+                if (!pasted.isEmpty()) renameBuffer = clampLen(renameBuffer + pasted, 20);
+                return true;
+            }
+            return handleDirectTypingKey(key, shift, ctrl);
         }
 
         if (creatingProfile) {
@@ -1729,16 +1740,21 @@ public class SkyClientMenuScreen extends Screen {
                 newProfileName = "";
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE && !newProfileName.isEmpty()) {
-                newProfileName = newProfileName.substring(0, newProfileName.length() - 1);
-                return true;
-            }
             if (key == InputConstants.KEY_ESCAPE) {
                 creatingProfile = false;
                 newProfileName = "";
                 return true;
             }
-            return false;
+            if (key == InputConstants.KEY_BACKSPACE) {
+                newProfileName = ctrl ? "" : (newProfileName.isEmpty() ? "" : newProfileName.substring(0, newProfileName.length() - 1));
+                return true;
+            }
+            if (key == InputConstants.KEY_V && ctrl) {
+                String pasted = readClipboardClean();
+                if (!pasted.isEmpty()) newProfileName = clampLen(newProfileName + pasted, 20);
+                return true;
+            }
+            return handleDirectTypingKey(key, shift, ctrl);
         }
 
         if (shareCodeFocused) {
@@ -1753,19 +1769,24 @@ public class SkyClientMenuScreen extends Screen {
                 shareCodeFocused = false;
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE && !shareCodeInput.isEmpty()) {
-                shareCodeInput = shareCodeInput.substring(0, shareCodeInput.length() - 1);
-                return true;
-            }
             if (key == InputConstants.KEY_ESCAPE) {
                 shareCodeFocused = false;
                 return true;
             }
-            return false;
+            if (key == InputConstants.KEY_BACKSPACE) {
+                shareCodeInput = ctrl ? "" : (shareCodeInput.isEmpty() ? "" : shareCodeInput.substring(0, shareCodeInput.length() - 1));
+                return true;
+            }
+            if (key == InputConstants.KEY_V && ctrl) {
+                String pasted = readClipboardClean().replace(" ", "");
+                if (!pasted.isEmpty()) shareCodeInput = clampLen(shareCodeInput + pasted, 32768);
+                return true;
+            }
+            return handleDirectTypingKey(key, shift, ctrl);
         }
 
         if (activeTab == TopTab.MODS && optionsModule == null && optionsHudElement == null
-                && key == InputConstants.KEY_F && input.hasControlDown()) {
+                && key == InputConstants.KEY_F && ctrl) {
             searchFocused = true;
             shareCodeFocused = false;
             creatingProfile = false;
@@ -1774,22 +1795,17 @@ public class SkyClientMenuScreen extends Screen {
         }
 
         if (searchFocused) {
-            if (key == InputConstants.KEY_V && input.hasControlDown() && this.minecraft != null && this.minecraft.keyboardHandler != null) {
-                String clip = this.minecraft.keyboardHandler.getClipboard();
-                if (clip != null && !clip.isEmpty()) {
-                    String cleaned = clip.replaceAll("[\\r\\n]+", " ").trim();
-                    searchQuery = (searchQuery + cleaned).substring(0, Math.min(24, searchQuery.length() + cleaned.length()));
+            if (key == InputConstants.KEY_V && ctrl) {
+                String pasted = readClipboardClean();
+                if (!pasted.isEmpty()) {
+                    searchQuery = clampLen(searchQuery + pasted, 24);
                     scrollOffset = 0;
                     markFilterDirty();
                 }
                 return true;
             }
             if (key == InputConstants.KEY_BACKSPACE) {
-                if (input.hasControlDown()) {
-                    searchQuery = "";
-                } else if (!searchQuery.isEmpty()) {
-                    searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
-                }
+                searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
                 scrollOffset = 0;
                 markFilterDirty();
                 return true;
@@ -1798,18 +1814,7 @@ public class SkyClientMenuScreen extends Screen {
                 searchFocused = false;
                 return true;
             }
-            if (!input.hasControlDown() && searchQuery.length() < 24) {
-                String typed = mapSearchKey(key);
-                if (typed != null) {
-                    searchQuery += typed;
-                    lastKeyTypedChar = typed;
-                    lastKeyTypedAtMs = System.currentTimeMillis();
-                    scrollOffset = 0;
-                    markFilterDirty();
-                    return true;
-                }
-            }
-            return false;
+            return handleDirectTypingKey(key, shift, ctrl);
         }
 
         if (key == InputConstants.KEY_ESCAPE) {
@@ -1835,50 +1840,102 @@ public class SkyClientMenuScreen extends Screen {
     @Override
     public boolean charTyped(CharacterEvent input) {
         if (input.isAllowedChatCharacter()) {
-            if (renamingProfile != null && renameBuffer.length() < 20) {
-                renameBuffer += input.codepointAsString();
-                return true;
-            }
-            if (creatingProfile && newProfileName.length() < 20) {
-                newProfileName += input.codepointAsString();
-                return true;
-            }
-            if (shareCodeFocused && shareCodeInput.length() < 32768) {
-                String ch = input.codepointAsString();
-                if (!ch.equals(" ")) shareCodeInput += ch;
-                return true;
-            }
-            if (searchFocused && searchQuery.length() < 24) {
-                String ch = input.codepointAsString();
-                if (ch != null && !ch.isEmpty()) {
-                    if (ch.equalsIgnoreCase(lastKeyTypedChar) && System.currentTimeMillis() - lastKeyTypedAtMs < 120L) {
-                        lastKeyTypedChar = "";
-                        return true;
-                    }
-                    searchQuery += ch;
-                    scrollOffset = 0;
-                    markFilterDirty();
+            String ch = input.codepointAsString();
+            if (ch != null && !ch.isEmpty() && hasActiveTextInput()) {
+                if (ch.equals(lastKeyTypedChar) && System.currentTimeMillis() - lastKeyTypedAtMs < 120L) {
+                    lastKeyTypedChar = "";
+                    return true;
                 }
+                appendToFocusedInput(ch);
                 return true;
             }
         }
         return super.charTyped(input);
     }
 
-    private static String mapSearchKey(int key) {
+    private boolean hasActiveTextInput() {
+        return renamingProfile != null || creatingProfile || shareCodeFocused || searchFocused;
+    }
+
+    private boolean handleDirectTypingKey(int key, boolean shift, boolean ctrl) {
+        if (ctrl) return false;
+        String typed = mapTypedKey(key, shift);
+        if (typed == null) return false;
+        appendToFocusedInput(typed);
+        lastKeyTypedChar = typed;
+        lastKeyTypedAtMs = System.currentTimeMillis();
+        return true;
+    }
+
+    private void appendToFocusedInput(String ch) {
+        if (ch == null || ch.isEmpty()) return;
+        if (renamingProfile != null) {
+            if (renameBuffer.length() < 20) renameBuffer = clampLen(renameBuffer + ch, 20);
+        } else if (creatingProfile) {
+            if (newProfileName.length() < 20) newProfileName = clampLen(newProfileName + ch, 20);
+        } else if (shareCodeFocused) {
+            if (!ch.equals(" ") && shareCodeInput.length() < 32768) {
+                shareCodeInput = clampLen(shareCodeInput + ch, 32768);
+            }
+        } else if (searchFocused) {
+            if (searchQuery.length() < 24) {
+                searchQuery = clampLen(searchQuery + ch, 24);
+                scrollOffset = 0;
+                markFilterDirty();
+            }
+        }
+    }
+
+    private String readClipboardClean() {
+        if (this.minecraft == null || this.minecraft.keyboardHandler == null) return "";
+        String clip = this.minecraft.keyboardHandler.getClipboard();
+        if (clip == null || clip.isEmpty()) return "";
+        return clip.replaceAll("[\\r\\n]+", " ").trim();
+    }
+
+    private static String clampLen(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static String mapTypedKey(int key, boolean shift) {
         if (key >= 'A' && key <= 'Z') {
-            return String.valueOf((char) (key + 32));
+            return String.valueOf((char) (shift ? key : key + 32));
         }
         if (key >= '0' && key <= '9') {
+            if (shift) {
+                return switch (key) {
+                    case '1' -> "!";
+                    case '2' -> "@";
+                    case '3' -> "#";
+                    case '4' -> "$";
+                    case '5' -> "%";
+                    case '6' -> "^";
+                    case '7' -> "&";
+                    case '8' -> "*";
+                    case '9' -> "(";
+                    case '0' -> ")";
+                    default -> String.valueOf((char) key);
+                };
+            }
             return String.valueOf((char) key);
         }
         if (key >= InputConstants.KEY_NUMPAD0 && key <= InputConstants.KEY_NUMPAD9) {
             return String.valueOf((char) ('0' + (key - InputConstants.KEY_NUMPAD0)));
         }
-        if (key == ' ' || key == '-' || key == '.' || key == '_') {
-            return String.valueOf((char) key);
-        }
-        return null;
+        return switch (key) {
+            case ' ' -> " ";
+            case '-' -> shift ? "_" : "-";
+            case '=' -> shift ? "+" : "=";
+            case '.' -> shift ? ">" : ".";
+            case ',' -> shift ? "<" : ",";
+            case '/' -> shift ? "?" : "/";
+            case ';' -> shift ? ":" : ";";
+            case '\'' -> shift ? "\"" : "'";
+            case '[' -> shift ? "{" : "[";
+            case ']' -> shift ? "}" : "]";
+            case '\\' -> shift ? "|" : "\\";
+            default -> null;
+        };
     }
 
     @Override

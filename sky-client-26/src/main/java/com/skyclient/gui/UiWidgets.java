@@ -17,33 +17,34 @@ import java.util.Map;
  * cached text measurements, and minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xE80A0C10;
-    public static final int BG_HEADER = 0xF0080A0E;
-    public static final int BG_SIDEBAR = 0xEC090B0F;
-    public static final int BG_CARD = 0xE611141B;
-    public static final int BG_CARD_HOVER = 0xF0171B24;
-    public static final int BG_CARD_ACTION = 0xE80D1016;
-    public static final int BG_INPUT = 0xEE07090D;
-    public static final int BORDER_SUBTLE = 0x1AFFFFFF;
-    public static final int BORDER_STRONG = 0x34FFFFFF;
+    public static final int BG_WINDOW = 0xF00B0E14;
+    public static final int BG_HEADER = 0xF5090C11;
+    public static final int BG_SIDEBAR = 0xF20A0D13;
+    public static final int BG_CARD = 0xEB131822;
+    public static final int BG_CARD_HOVER = 0xF51A2130;
+    public static final int BG_CARD_ACTION = 0xEE0F131B;
+    public static final int BG_INPUT = 0xF2090C12;
+    public static final int BORDER_SUBTLE = 0x1EFFFFFF;
+    public static final int BORDER_STRONG = 0x38FFFFFF;
     public static final int BORDER_ACCENT = 0xCCFACC15;
-    public static final int ACCENT_ICE = 0xFFFACC15;
-    public static final int ACCENT_ICE_SOFT = 0xFFFDE047;
-    public static final int BTN_ENABLED = 0xFF00AF5C;
-    public static final int BTN_ENABLED_HOVER = 0xFF10C46B;
-    public static final int BTN_DISABLED = 0xFFE11D48;
-    public static final int BTN_DISABLED_HOVER = 0xFFF43F5E;
-    public static final int CAT_ALL = 0xFFFACC15;
-    public static final int CAT_NEW = 0xFF00AF5C;
-    public static final int CAT_TAG = 0xFF171B23;
-    public static final int TEXT_PRIMARY = 0xFFF8FAFC;
+    public static final int ACCENT_ICE = 0xFF38BDF8;
+    public static final int ACCENT_ICE_SOFT = 0xFF7DD3FC;
+    public static final int BTN_ENABLED = 0xFF10B981;
+    public static final int BTN_ENABLED_HOVER = 0xFF34D399;
+    public static final int BTN_DISABLED = 0xFFEF4444;
+    public static final int BTN_DISABLED_HOVER = 0xFFF87171;
+    public static final int CAT_ALL = 0xFF38BDF8;
+    public static final int CAT_NEW = 0xFF10B981;
+    public static final int CAT_TAG = 0xFF171D29;
+    public static final int TEXT_PRIMARY = 0xFFF1F5F9;
     public static final int TEXT_SECONDARY = 0xFFCBD5E1;
-    public static final int TEXT_MUTED = 0xFF8B94A5;
+    public static final int TEXT_MUTED = 0xFF7F8DA3;
 
     public static final Identifier SKY_CREST_TEX = Identifier.fromNamespaceAndPath("skyclient", "icon.png");
     public static final FontDescription SMOOTH_FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyclient", "smooth"));
-    public static final Style SMOOTH_STYLE = Style.EMPTY.withFont(SMOOTH_FONT);
-    public static final Style SMOOTH_BOLD_STYLE = Style.EMPTY.withFont(SMOOTH_FONT).withBold(true);
+    // Use crisp, normal Minecraft text instead of oversampled TTF / smeared bold for sharp readability
+    public static final Style SMOOTH_STYLE = Style.EMPTY;
+    public static final Style SMOOTH_BOLD_STYLE = Style.EMPTY;
 
     private static final int TEXT_CACHE_LIMIT = 320;
     private static final Map<String, Component> SMOOTH_TEXT_CACHE = new LinkedHashMap<>(128, 0.75f, true) {
