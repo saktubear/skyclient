@@ -5,6 +5,7 @@ import com.skyclient.core.ModuleCategory;
 import com.skyclient.core.setting.BooleanSetting;
 import com.skyclient.core.setting.EnumSetting;
 import com.skyclient.core.setting.KeybindSetting;
+import com.skyclient.core.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.Perspective;
 import org.lwjgl.glfw.GLFW;
