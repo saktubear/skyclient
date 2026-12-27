@@ -94,10 +94,19 @@ public class SkyClientMenuScreen extends Screen {
     private String statusFlash = "";
     private long statusFlashUntil = 0L;
 
-    // Dual-path key fallback state so textboxes work reliably even if charTyped is skipped
+    // Triple-path typing fallback (charTyped + keyPressed + physical tick polling for Linux X11/Wayland)
     private String lastFallbackChar = null;
     private long lastFallbackMs = 0L;
     private int lastFallbackTarget = 0;
+    private long lastCharEventMs = 0L;
+    private long lastKeyEventMs = 0L;
+    private final boolean[] pollPrevDown = new boolean[UiWidgets.POLL_PRINTABLE_KEYS.length];
+    private final long[] lastEventForKeyMs = new long[UiWidgets.POLL_PRINTABLE_KEYS.length];
+    private boolean pollInitialized = false;
+    private int lastPolledTarget = 0;
+    private boolean prevBackspaceDown = false;
+    private long nextBackspaceRepeatMs = 0L;
+    private long lastBackspaceEventMs = 0L;
 
     // Window layout geometry (recomputed only when dimensions change)
     private int lastW = -1, lastH = -1;
@@ -1994,9 +2003,10 @@ public class SkyClientMenuScreen extends Screen {
     public boolean keyPressed(KeyEvent input) {
         int key = input.key();
         int mods = input.modifiers();
-        boolean shift = (mods & 1) != 0;
-        boolean alt = (mods & 4) != 0;
-        boolean ctrl = ((mods & 2) != 0 || input.hasControlDown()) && !alt;
+        boolean shift = ((mods & 1) != 0) || isPhysicalShiftDown();
+        boolean caps = (mods & 16) != 0;
+        boolean alt = isPhysicalAltDown();
+        boolean ctrl = isPhysicalCtrlDown() && !alt;
 
         if (colorPickerOpen) {
             if (key == InputConstants.KEY_ESCAPE) {
@@ -2013,12 +2023,15 @@ public class SkyClientMenuScreen extends Screen {
             if (colorPickerHexFocused) {
                 if (key == InputConstants.KEY_BACKSPACE) {
                     lastFallbackChar = null;
+                    lastBackspaceEventMs = System.currentTimeMillis();
+                    prevBackspaceDown = true;
                     colorPickerHexInput = ctrl ? "#" : (colorPickerHexInput.length() <= 1 ? "#" : colorPickerHexInput.substring(0, colorPickerHexInput.length() - 1));
                     applyHexInputToPicker(colorPickerHexInput);
                     return true;
                 }
                 if (key == InputConstants.KEY_V && ctrl) {
                     lastFallbackChar = null;
+                    lastKeyEventMs = System.currentTimeMillis();
                     String pasted = readClipboardClean().replace(" ", "");
                     if (!pasted.isEmpty()) {
                         String filtered = sanitizeHex(pasted);
@@ -2030,7 +2043,7 @@ public class SkyClientMenuScreen extends Screen {
                     return true;
                 }
                 if (!ctrl && !alt) {
-                    tryAppendFallbackChar(key, shift);
+                    tryAppendFallbackChar(key, shift, caps);
                 }
             }
             return true;
@@ -2062,17 +2075,20 @@ public class SkyClientMenuScreen extends Screen {
             }
             if (key == InputConstants.KEY_BACKSPACE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 renameBuffer = ctrl ? "" : (renameBuffer.isEmpty() ? "" : renameBuffer.substring(0, renameBuffer.length() - 1));
                 return true;
             }
             if (key == InputConstants.KEY_V && ctrl) {
                 lastFallbackChar = null;
+                lastKeyEventMs = System.currentTimeMillis();
                 String pasted = readClipboardClean();
                 if (!pasted.isEmpty()) renameBuffer = clampLen(renameBuffer + pasted, 20);
                 return true;
             }
             if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, shift, caps);
             }
             return true;
         }
@@ -2096,17 +2112,20 @@ public class SkyClientMenuScreen extends Screen {
             }
             if (key == InputConstants.KEY_BACKSPACE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 newProfileName = ctrl ? "" : (newProfileName.isEmpty() ? "" : newProfileName.substring(0, newProfileName.length() - 1));
                 return true;
             }
             if (key == InputConstants.KEY_V && ctrl) {
                 lastFallbackChar = null;
+                lastKeyEventMs = System.currentTimeMillis();
                 String pasted = readClipboardClean();
                 if (!pasted.isEmpty()) newProfileName = clampLen(newProfileName + pasted, 20);
                 return true;
             }
             if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, shift, caps);
             }
             return true;
         }
@@ -2131,17 +2150,20 @@ public class SkyClientMenuScreen extends Screen {
             }
             if (key == InputConstants.KEY_BACKSPACE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 shareCodeInput = ctrl ? "" : (shareCodeInput.isEmpty() ? "" : shareCodeInput.substring(0, shareCodeInput.length() - 1));
                 return true;
             }
             if (key == InputConstants.KEY_V && ctrl) {
                 lastFallbackChar = null;
+                lastKeyEventMs = System.currentTimeMillis();
                 String pasted = readClipboardClean().replace(" ", "");
                 if (!pasted.isEmpty()) shareCodeInput = clampLen(shareCodeInput + pasted, 32768);
                 return true;
             }
             if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, shift, caps);
             }
             return true;
         }
@@ -2159,6 +2181,7 @@ public class SkyClientMenuScreen extends Screen {
         if (searchFocused) {
             if (key == InputConstants.KEY_V && ctrl) {
                 lastFallbackChar = null;
+                lastKeyEventMs = System.currentTimeMillis();
                 String pasted = readClipboardClean();
                 if (!pasted.isEmpty()) {
                     searchQuery = clampLen(searchQuery + pasted, 24);
@@ -2169,6 +2192,8 @@ public class SkyClientMenuScreen extends Screen {
             }
             if (key == InputConstants.KEY_BACKSPACE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
                 scrollOffset = 0;
                 markFilterDirty();
@@ -2180,7 +2205,7 @@ public class SkyClientMenuScreen extends Screen {
                 return true;
             }
             if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, shift, caps);
             }
             return true;
         }
@@ -2206,15 +2231,24 @@ public class SkyClientMenuScreen extends Screen {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        pollTextInputFallback();
+    }
+
+    @Override
     public boolean charTyped(CharacterEvent input) {
         if (hasActiveTextInput()) {
             String ch = input.codepointAsString();
             if (ch != null && !ch.isEmpty()) {
                 int cp = ch.codePointAt(0);
                 if (cp >= 32 && cp != 127) {
+                    long now = System.currentTimeMillis();
+                    lastCharEventMs = now;
+                    lastKeyEventMs = now;
                     int target = currentInputTarget();
                     if (lastFallbackChar != null && lastFallbackTarget == target
-                            && (System.currentTimeMillis() - lastFallbackMs) <= 65L) {
+                            && (now - lastFallbackMs) <= 85L) {
                         String prev = lastFallbackChar;
                         lastFallbackChar = null;
                         if (!ch.equals(prev)) {
@@ -2231,6 +2265,113 @@ public class SkyClientMenuScreen extends Screen {
         return super.charTyped(input);
     }
 
+    private boolean isPhysicalKeyDown(int key) {
+        if (this.minecraft == null || this.minecraft.getWindow() == null) return false;
+        try {
+            return key >= 0 && key < 512 && InputConstants.isKeyDown(key);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean isPhysicalShiftDown() {
+        return isPhysicalKeyDown(InputConstants.KEY_LSHIFT) || isPhysicalKeyDown(InputConstants.KEY_RSHIFT);
+    }
+
+    private boolean isPhysicalCtrlDown() {
+        return isPhysicalKeyDown(InputConstants.KEY_LCONTROL) || isPhysicalKeyDown(InputConstants.KEY_RCONTROL);
+    }
+
+    private boolean isPhysicalAltDown() {
+        return isPhysicalKeyDown(InputConstants.KEY_LALT) || isPhysicalKeyDown(InputConstants.KEY_RALT);
+    }
+
+    private void markKeyEventHandled(int key) {
+        long now = System.currentTimeMillis();
+        lastKeyEventMs = now;
+        int idx = UiWidgets.pollKeyIndex(key);
+        if (idx >= 0) {
+            pollPrevDown[idx] = true;
+            lastEventForKeyMs[idx] = now;
+        }
+    }
+
+    private void pollTextInputFallback() {
+        int target = currentInputTarget();
+        if (target == 0) {
+            pollInitialized = false;
+            lastPolledTarget = 0;
+            prevBackspaceDown = false;
+            return;
+        }
+        if (this.minecraft == null || this.minecraft.getWindow() == null) return;
+        int[] keys = UiWidgets.POLL_PRINTABLE_KEYS;
+        if (!pollInitialized || lastPolledTarget != target) {
+            for (int i = 0; i < keys.length; i++) {
+                pollPrevDown[i] = isPhysicalKeyDown(keys[i]);
+            }
+            prevBackspaceDown = isPhysicalKeyDown(InputConstants.KEY_BACKSPACE);
+            nextBackspaceRepeatMs = 0L;
+            lastPolledTarget = target;
+            pollInitialized = true;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean ctrl = isPhysicalCtrlDown();
+        boolean alt = isPhysicalAltDown();
+        boolean shift = isPhysicalShiftDown();
+
+        boolean bsDown = isPhysicalKeyDown(InputConstants.KEY_BACKSPACE);
+        if (bsDown && (now - lastBackspaceEventMs) > 140L) {
+            if (!prevBackspaceDown) {
+                applyFocusedBackspace(ctrl);
+                nextBackspaceRepeatMs = now + 380L;
+            } else if (now >= nextBackspaceRepeatMs) {
+                applyFocusedBackspace(ctrl);
+                nextBackspaceRepeatMs = now + 60L;
+            }
+        }
+        prevBackspaceDown = bsDown;
+
+        for (int i = 0; i < keys.length; i++) {
+            int k = keys[i];
+            boolean down = isPhysicalKeyDown(k);
+            if (down && !pollPrevDown[i]) {
+                pollPrevDown[i] = true;
+                if (!ctrl && !alt && (now - lastEventForKeyMs[i]) > 220L && (now - lastCharEventMs) > 120L) {
+                    String mapped = UiWidgets.mapKeyToFallbackChar(k, shift, false);
+                    if (mapped != null && !mapped.isEmpty()) {
+                        if (target == 1 && sanitizeHex(mapped).isEmpty()) continue;
+                        if (target == 4 && mapped.equals(" ")) continue;
+                        appendToFocusedInput(mapped);
+                        lastFallbackChar = mapped;
+                        lastFallbackTarget = target;
+                        lastFallbackMs = now;
+                    }
+                }
+            } else if (!down) {
+                pollPrevDown[i] = false;
+            }
+        }
+    }
+
+    private void applyFocusedBackspace(boolean ctrl) {
+        if (colorPickerOpen && colorPickerHexFocused) {
+            colorPickerHexInput = ctrl ? "#" : (colorPickerHexInput.length() <= 1 ? "#" : colorPickerHexInput.substring(0, colorPickerHexInput.length() - 1));
+            applyHexInputToPicker(colorPickerHexInput);
+        } else if (renamingProfile != null) {
+            renameBuffer = ctrl ? "" : (renameBuffer.isEmpty() ? "" : renameBuffer.substring(0, renameBuffer.length() - 1));
+        } else if (creatingProfile) {
+            newProfileName = ctrl ? "" : (newProfileName.isEmpty() ? "" : newProfileName.substring(0, newProfileName.length() - 1));
+        } else if (shareCodeFocused) {
+            shareCodeInput = ctrl ? "" : (shareCodeInput.isEmpty() ? "" : shareCodeInput.substring(0, shareCodeInput.length() - 1));
+        } else if (searchFocused) {
+            searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
+            scrollOffset = 0;
+            markFilterDirty();
+        }
+    }
+
     private int currentInputTarget() {
         if (colorPickerOpen && colorPickerHexFocused) return 1;
         if (renamingProfile != null) return 2;
@@ -2240,8 +2381,9 @@ public class SkyClientMenuScreen extends Screen {
         return 0;
     }
 
-    private void tryAppendFallbackChar(int key, boolean shift) {
-        String mapped = UiWidgets.mapKeyToFallbackChar(key, shift);
+    private void tryAppendFallbackChar(int key, boolean shift, boolean caps) {
+        markKeyEventHandled(key);
+        String mapped = UiWidgets.mapKeyToFallbackChar(key, shift, caps);
         if (mapped == null || mapped.isEmpty()) return;
         int target = currentInputTarget();
         if (target == 0) return;

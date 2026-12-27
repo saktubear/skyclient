@@ -287,13 +287,35 @@ public final class UiWidgets {
         ctx.fill(cx + 2, cy - 1, cx + 3, cy, color);
     }
 
+    /** Printable GLFW key codes shared by GLFW (1.21.11) and InputConstants (26.3) for tick edge-polling fallback. */
+    public static final int[] POLL_PRINTABLE_KEYS = {
+            65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77,
+            78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90,
+            48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
+            320, 321, 322, 323, 324, 325, 326, 327, 328, 329,
+            32, 45, 61, 91, 93, 92, 59, 39, 44, 46, 47, 96,
+            330, 331, 332, 333, 334
+    };
+
+    public static int pollKeyIndex(int key) {
+        for (int i = 0; i < POLL_PRINTABLE_KEYS.length; i++) {
+            if (POLL_PRINTABLE_KEYS[i] == key) return i;
+        }
+        return -1;
+    }
+
     /**
      * Maps physical GLFW key codes (shared by GLFW and Mojmap InputConstants) to a printable fallback
      * character so textboxes keep working even when charTyped is skipped or filtered by an OS/launcher.
      */
     public static String mapKeyToFallbackChar(int key, boolean shift) {
+        return mapKeyToFallbackChar(key, shift, false);
+    }
+
+    public static String mapKeyToFallbackChar(int key, boolean shift, boolean capsLock) {
         if (key >= 65 && key <= 90) { // A-Z
-            char c = (char) (shift ? key : (key + 32));
+            boolean upper = shift ^ capsLock;
+            char c = (char) (upper ? key : (key + 32));
             return String.valueOf(c);
         }
         if (key >= 48 && key <= 57) { // 0-9

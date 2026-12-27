@@ -11,6 +11,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -62,11 +63,19 @@ public class WaypointsScreen extends Screen {
     private String statusFlash = "";
     private long statusFlashUntil = 0L;
 
-    // Dual-path typing fallback + suppress opening key ('B') char leak
+    // Triple-path typing fallback (charTyped + keyPressed + physical tick polling for Linux X11/Wayland)
     private String lastFallbackChar = null;
     private long lastFallbackMs = 0L;
     private FocusField lastFallbackField = FocusField.NONE;
     private long suppressInitialCharUntilMs = 0L;
+    private long lastCharEventMs = 0L;
+    private final boolean[] pollPrevDown = new boolean[UiWidgets.POLL_PRINTABLE_KEYS.length];
+    private final long[] lastEventForKeyMs = new long[UiWidgets.POLL_PRINTABLE_KEYS.length];
+    private boolean pollInitialized = false;
+    private FocusField lastPolledField = FocusField.NONE;
+    private boolean prevBackspaceDown = false;
+    private long nextBackspaceRepeatMs = 0L;
+    private long lastBackspaceEventMs = 0L;
 
     private int winX, winY, winW, winH;
     private int modalX, modalY, modalW, modalH;
@@ -104,6 +113,13 @@ public class WaypointsScreen extends Screen {
             needsPlayerFill = false;
         }
         computeLayout();
+        pollInitialized = false;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        pollTextInputFallback();
     }
 
     @Override
@@ -620,10 +636,12 @@ public class WaypointsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
+        int scancode = input.scancode();
         int mods = input.modifiers();
-        boolean shift = (mods & GLFW.GLFW_MOD_SHIFT) != 0;
-        boolean alt = (mods & GLFW.GLFW_MOD_ALT) != 0;
-        boolean ctrl = ((mods & GLFW.GLFW_MOD_CONTROL) != 0 || input.hasCtrl()) && !alt;
+        boolean shift = ((mods & GLFW.GLFW_MOD_SHIFT) != 0) || isPhysicalShiftDown();
+        boolean caps = (mods & GLFW.GLFW_MOD_CAPS_LOCK) != 0;
+        boolean alt = isPhysicalAltDown();
+        boolean ctrl = isPhysicalCtrlDown() && !alt;
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             lastFallbackChar = null;
@@ -656,6 +674,8 @@ public class WaypointsScreen extends Screen {
             }
             if (key == GLFW.GLFW_KEY_BACKSPACE && focused != FocusField.NONE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 applyBackspace(ctrl);
                 return true;
             }
@@ -665,7 +685,7 @@ public class WaypointsScreen extends Screen {
                 return true;
             }
             if (!ctrl && !alt && focused != FocusField.NONE && System.currentTimeMillis() >= suppressInitialCharUntilMs) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, scancode, shift, caps);
             }
             return true;
         }
@@ -673,6 +693,8 @@ public class WaypointsScreen extends Screen {
         if (focused == FocusField.SEARCH) {
             if (key == GLFW.GLFW_KEY_BACKSPACE) {
                 lastFallbackChar = null;
+                lastBackspaceEventMs = System.currentTimeMillis();
+                prevBackspaceDown = true;
                 searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
                 scrollOffset = 0;
                 return true;
@@ -688,7 +710,7 @@ public class WaypointsScreen extends Screen {
                 return true;
             }
             if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift);
+                tryAppendFallbackChar(key, scancode, shift, caps);
             }
             return true;
         }
@@ -712,8 +734,10 @@ public class WaypointsScreen extends Screen {
             if (ch != null && !ch.isEmpty()) {
                 int cp = ch.codePointAt(0);
                 if (cp >= 32 && cp != 127) {
+                    long now = System.currentTimeMillis();
+                    lastCharEventMs = now;
                     if (lastFallbackChar != null && lastFallbackField == focused
-                            && (System.currentTimeMillis() - lastFallbackMs) <= 65L) {
+                            && (now - lastFallbackMs) <= 85L) {
                         String prev = lastFallbackChar;
                         lastFallbackChar = null;
                         if (!ch.equals(prev)) {
@@ -730,8 +754,121 @@ public class WaypointsScreen extends Screen {
         return super.charTyped(input);
     }
 
-    private void tryAppendFallbackChar(int key, boolean shift) {
-        String mapped = UiWidgets.mapKeyToFallbackChar(key, shift);
+    private boolean isPhysicalKeyDown(int key) {
+        if (this.client == null || this.client.getWindow() == null) return false;
+        try {
+            return InputUtil.isKeyPressed(this.client.getWindow(), key);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean isPhysicalShiftDown() {
+        return isPhysicalKeyDown(GLFW.GLFW_KEY_LEFT_SHIFT) || isPhysicalKeyDown(GLFW.GLFW_KEY_RIGHT_SHIFT);
+    }
+
+    private boolean isPhysicalCtrlDown() {
+        return isPhysicalKeyDown(GLFW.GLFW_KEY_LEFT_CONTROL) || isPhysicalKeyDown(GLFW.GLFW_KEY_RIGHT_CONTROL);
+    }
+
+    private boolean isPhysicalAltDown() {
+        return isPhysicalKeyDown(GLFW.GLFW_KEY_LEFT_ALT) || isPhysicalKeyDown(GLFW.GLFW_KEY_RIGHT_ALT);
+    }
+
+    private void markKeyEventHandled(int key) {
+        long now = System.currentTimeMillis();
+        int idx = UiWidgets.pollKeyIndex(key);
+        if (idx >= 0) {
+            pollPrevDown[idx] = true;
+            lastEventForKeyMs[idx] = now;
+        }
+    }
+
+    private void pollTextInputFallback() {
+        if (focused == FocusField.NONE) {
+            pollInitialized = false;
+            lastPolledField = FocusField.NONE;
+            prevBackspaceDown = false;
+            return;
+        }
+        if (this.client == null || this.client.getWindow() == null) return;
+        int[] keys = UiWidgets.POLL_PRINTABLE_KEYS;
+        if (!pollInitialized || lastPolledField != focused) {
+            for (int i = 0; i < keys.length; i++) {
+                pollPrevDown[i] = isPhysicalKeyDown(keys[i]);
+            }
+            prevBackspaceDown = isPhysicalKeyDown(GLFW.GLFW_KEY_BACKSPACE);
+            nextBackspaceRepeatMs = 0L;
+            lastPolledField = focused;
+            pollInitialized = true;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean ctrl = isPhysicalCtrlDown();
+        boolean alt = isPhysicalAltDown();
+        boolean shift = isPhysicalShiftDown();
+
+        boolean bsDown = isPhysicalKeyDown(GLFW.GLFW_KEY_BACKSPACE);
+        if (bsDown && (now - lastBackspaceEventMs) > 140L) {
+            if (!prevBackspaceDown) {
+                applyPolledBackspace(ctrl);
+                nextBackspaceRepeatMs = now + 380L;
+            } else if (now >= nextBackspaceRepeatMs) {
+                applyPolledBackspace(ctrl);
+                nextBackspaceRepeatMs = now + 60L;
+            }
+        }
+        prevBackspaceDown = bsDown;
+
+        if (now < suppressInitialCharUntilMs) return;
+
+        for (int i = 0; i < keys.length; i++) {
+            int k = keys[i];
+            boolean down = isPhysicalKeyDown(k);
+            if (down && !pollPrevDown[i]) {
+                pollPrevDown[i] = true;
+                if (!ctrl && !alt && (now - lastEventForKeyMs[i]) > 220L && (now - lastCharEventMs) > 120L) {
+                    String mapped = UiWidgets.mapKeyToFallbackChar(k, shift, false);
+                    if (mapped != null && !mapped.isEmpty()) {
+                        if (focused == FocusField.X || focused == FocusField.Y || focused == FocusField.Z) {
+                            char c = mapped.charAt(0);
+                            String cur = focused == FocusField.X ? xBuf : (focused == FocusField.Y ? yBuf : zBuf);
+                            if (!((c >= '0' && c <= '9') || (c == '-' && cur.isEmpty()))) continue;
+                        } else if (focused == FocusField.HEX && sanitizeHex(mapped).isEmpty()) {
+                            continue;
+                        }
+                        appendChars(mapped);
+                        lastFallbackChar = mapped;
+                        lastFallbackField = focused;
+                        lastFallbackMs = now;
+                    }
+                }
+            } else if (!down) {
+                pollPrevDown[i] = false;
+            }
+        }
+    }
+
+    private void applyPolledBackspace(boolean ctrl) {
+        if (focused == FocusField.SEARCH) {
+            searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
+            scrollOffset = 0;
+        } else {
+            applyBackspace(ctrl);
+        }
+    }
+
+    private void tryAppendFallbackChar(int key, int scancode, boolean shift, boolean caps) {
+        markKeyEventHandled(key);
+        String mapped = UiWidgets.mapKeyToFallbackChar(key, shift, caps);
+        if ((mapped == null || mapped.isEmpty()) && (key != GLFW.GLFW_KEY_UNKNOWN || scancode > 0)) {
+            try {
+                String kn = GLFW.glfwGetKeyName(key, scancode);
+                if (kn != null && !kn.isEmpty()) {
+                    mapped = (shift ^ caps) ? kn.toUpperCase(Locale.ROOT) : kn;
+                }
+            } catch (Throwable ignored) {}
+        }
         if (mapped == null || mapped.isEmpty()) return;
         if (focused == FocusField.X || focused == FocusField.Y || focused == FocusField.Z) {
             char c = mapped.charAt(0);
