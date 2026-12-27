@@ -522,13 +522,13 @@ public class MediaPlayerHudElement extends HudElement {
         int titleCol = resolveTextColor();
         int mutedCol = RenderUtils.withAlpha(0xFF94A3B8, op);
         if (compact) {
-            UiWidgets.drawSmoothBold(ctx, mc.textRenderer, cachedTitle, tx, 7, titleCol, isTextShadow());
+            UiWidgets.drawSmoothBold(ctx, mc.textRenderer, cachedTitle, tx, 7, titleCol, useDropShadow());
             return;
         }
 
         boolean hasBar = showProgressBar && cur.durSec > 0;
-        UiWidgets.drawSmoothBold(ctx, mc.textRenderer, cachedTitle, tx, hasBar ? 6 : 8, titleCol, isTextShadow());
-        UiWidgets.drawSmooth(ctx, mc.textRenderer, cachedArtist, tx, hasBar ? 16 : 18, mutedCol, isTextShadow());
+        UiWidgets.drawSmoothBold(ctx, mc.textRenderer, cachedTitle, tx, hasBar ? 6 : 8, titleCol, useDropShadow());
+        UiWidgets.drawSmooth(ctx, mc.textRenderer, cachedArtist, tx, hasBar ? 16 : 18, mutedCol, useDropShadow());
 
         if (hasBar) {
             int barX = tx;
@@ -543,7 +543,7 @@ public class MediaPlayerHudElement extends HudElement {
             if (!cachedTime.isEmpty()) {
                 int tw = UiWidgets.smoothWidth(mc.textRenderer, cachedTime);
                 if (tx + UiWidgets.smoothWidth(mc.textRenderer, cachedArtist) + 8 < cachedWidth - tw - 6) {
-                    UiWidgets.drawSmooth(ctx, mc.textRenderer, cachedTime, cachedWidth - tw - 6, 16, mutedCol, isTextShadow());
+                    UiWidgets.drawSmooth(ctx, mc.textRenderer, cachedTime, cachedWidth - tw - 6, 16, mutedCol, useDropShadow());
                 }
             }
         }

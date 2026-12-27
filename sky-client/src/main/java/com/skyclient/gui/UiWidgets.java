@@ -277,137 +277,304 @@ public final class UiWidgets {
     public static void drawModuleGlyphLarge(DrawContext ctx, String moduleId, int cx, int cy, int color) {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(cx, cy);
-        ctx.getMatrices().scale(1.85f, 1.85f);
+        ctx.getMatrices().scale(2.05f, 2.05f);
         drawModuleGlyph(ctx, moduleId, 0, 0, color);
         ctx.getMatrices().popMatrix();
     }
 
+    /** Crisp unique geometric symbol for every single Sky Client module (16x16 centered box). */
     public static void drawModuleGlyph(DrawContext ctx, String moduleId, int cx, int cy, int color) {
+        int soft = RenderUtils.withAlpha(color, 0.35f);
+        int bgHole = 0xFF131822;
         switch (moduleId) {
             case "fps" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 4, 12, 8, 4, color);
-                ctx.fill(cx - 1, cy - 1, cx + 4, cy + 1, color);
-                ctx.fill(cx - 1, cy, cx + 1, cy + 2, color);
+                // Bold speedometer arc (3 segments) + dial needle matching reference style
+                ctx.fill(cx - 7, cy, cx - 5, cy + 3, color);
+                ctx.fill(cx - 6, cy - 3, cx - 4, cy, color);
+                ctx.fill(cx - 4, cy - 5, cx - 1, cy - 3, color);
+                ctx.fill(cx - 1, cy - 6, cx + 2, cy - 4, color);
+                ctx.fill(cx + 2, cy - 5, cx + 4, cy - 3, color);
+                ctx.fill(cx + 4, cy - 3, cx + 6, cy, color);
+                ctx.fill(cx + 5, cy, cx + 7, cy + 3, color);
+                // Segment notches
+                ctx.fill(cx - 3, cy - 4, cx - 2, cy - 2, bgHole);
+                ctx.fill(cx + 2, cy - 4, cx + 3, cy - 2, bgHole);
+                // Needle pointing upper-right + center hub
+                ctx.fill(cx - 1, cy + 1, cx + 1, cy + 3, color);
+                ctx.fill(cx, cy, cx + 2, cy + 2, color);
+                ctx.fill(cx + 1, cy - 1, cx + 3, cy + 1, color);
+                ctx.fill(cx + 2, cy - 2, cx + 4, cy, color);
             }
-            case "cps", "keystrokes" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 4, cy - 5, 8, 10, 3, color);
+            case "cps" -> {
+                // Computer mouse with split click buttons + highlight on left click
+                RenderUtils.drawRoundedOutline(ctx, cx - 4, cy - 6, 8, 12, 4, color);
                 ctx.fill(cx - 3, cy - 1, cx + 3, cy, color);
-                ctx.fill(cx, cy - 4, cx + 1, cy - 1, color);
-            }
-            case "zoom" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 8, 8, 4, color);
-                for (int i = 0; i < 4; i++) {
-                    ctx.fill(cx + 1 + i, cy + 1 + i, cx + 3 + i, cy + 3 + i, color);
-                }
-            }
-            case "armor" -> {
-                ctx.fill(cx - 5, cy - 5, cx + 5, cy - 3, color);
-                ctx.fill(cx - 5, cy - 3, cx - 3, cy + 1, color);
-                ctx.fill(cx + 3, cy - 3, cx + 5, cy + 1, color);
-                ctx.fill(cx - 4, cy + 1, cx - 2, cy + 3, color);
-                ctx.fill(cx + 2, cy + 1, cx + 4, cy + 3, color);
-                ctx.fill(cx - 2, cy + 3, cx + 2, cy + 5, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 1, RenderUtils.withAlpha(color, 0.35f));
-            }
-            case "crosshair" -> {
-                ctx.fill(cx - 1, cy - 5, cx + 1, cy - 2, color);
-                ctx.fill(cx - 1, cy + 2, cx + 1, cy + 5, color);
-                ctx.fill(cx - 5, cy - 1, cx - 2, cy + 1, color);
-                ctx.fill(cx + 2, cy - 1, cx + 5, cy + 1, color);
-            }
-            case "freelook" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 3, 12, 6, 3, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 2, color);
-            }
-            case "potions", "potion_alert" -> {
-                ctx.fill(cx - 2, cy - 5, cx + 2, cy - 3, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 2, 8, 7, 3, RenderUtils.withAlpha(color, 0.35f));
-                RenderUtils.drawRoundedOutline(ctx, cx - 4, cy - 2, 8, 7, 3, color);
-            }
-            case "hitboxes" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 2, color);
-                ctx.fill(cx - 2, cy - 2, cx + 2, cy + 2, RenderUtils.withAlpha(color, 0.4f));
-            }
-            case "screenshot" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 4, 12, 9, 2, color);
-                RenderUtils.drawRoundedOutline(ctx, cx - 2, cy - 2, 4, 4, 2, color);
-                ctx.fill(cx - 3, cy - 5, cx + 3, cy - 4, color);
-            }
-            case "coordinates", "compass" -> {
-                ctx.fill(cx, cy - 5, cx + 1, cy + 1, color);
-                ctx.fill(cx - 4, cy + 3, cx, cy + 4, color);
-                ctx.fill(cx + 1, cy + 3, cx + 5, cy + 4, color);
-                ctx.fill(cx - 2, cy + 1, cx + 3, cy + 3, color);
-            }
-            case "toggle_sprint", "toggle_sneak" -> {
-                ctx.fill(cx + 1, cy - 5, cx + 3, cy - 3, color);
-                ctx.fill(cx - 2, cy - 2, cx + 3, cy, color);
-                ctx.fill(cx - 4, cy + 1, cx - 1, cy + 4, color);
-                ctx.fill(cx + 2, cy + 1, cx + 5, cy + 4, color);
-            }
-            case "clock", "time_changer" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 5, color);
-                ctx.fill(cx, cy - 3, cx + 1, cy + 1, color);
-                ctx.fill(cx, cy, cx + 3, cy + 1, color);
+                ctx.fill(cx - 3, cy - 5, cx, cy - 1, color);
+                ctx.fill(cx, cy - 5, cx + 1, cy - 1, bgHole);
             }
             case "ping" -> {
-                ctx.fill(cx - 5, cy + 2, cx - 3, cy + 5, color);
-                ctx.fill(cx - 1, cy - 1, cx + 1, cy + 5, color);
-                ctx.fill(cx + 3, cy - 4, cx + 5, cy + 5, color);
+                // 3 crisp ascending signal bars
+                ctx.fill(cx - 5, cy + 1, cx - 3, cy + 5, color);
+                ctx.fill(cx - 1, cy - 2, cx + 1, cy + 5, color);
+                ctx.fill(cx + 3, cy - 5, cx + 5, cy + 5, color);
             }
-            case "health", "low_health", "damage_tint" -> {
-                ctx.fill(cx - 4, cy - 3, cx - 1, cy, color);
-                ctx.fill(cx + 1, cy - 3, cx + 4, cy, color);
-                ctx.fill(cx - 5, cy - 1, cx + 5, cy + 2, color);
-                ctx.fill(cx - 3, cy + 2, cx + 3, cy + 4, color);
-                ctx.fill(cx - 1, cy + 4, cx + 1, cy + 5, color);
+            case "coordinates" -> {
+                // Location map pin with inner cutout
+                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 6, 8, 7, 4, color);
+                ctx.fill(cx - 3, cy, cx + 3, cy + 2, color);
+                ctx.fill(cx - 2, cy + 2, cx + 2, cy + 4, color);
+                ctx.fill(cx - 1, cy + 4, cx + 1, cy + 6, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 4, 4, 4, 2, bgHole);
             }
-            case "performance_mode", "unfocused_fps" -> {
-                ctx.fill(cx + 1, cy - 5, cx + 3, cy - 2, color);
-                ctx.fill(cx - 2, cy - 2, cx + 3, cy, color);
-                ctx.fill(cx - 3, cy, cx + 1, cy + 2, color);
-                ctx.fill(cx - 2, cy + 2, cx, cy + 5, color);
+            case "armor" -> {
+                // Sculpted chestplate silhouette
+                ctx.fill(cx - 6, cy - 5, cx - 2, cy - 3, color);
+                ctx.fill(cx + 2, cy - 5, cx + 6, cy - 3, color);
+                ctx.fill(cx - 6, cy - 3, cx + 6, cy, color);
+                ctx.fill(cx - 4, cy, cx + 4, cy + 4, color);
+                ctx.fill(cx - 3, cy + 4, cx + 3, cy + 5, color);
+                ctx.fill(cx - 1, cy - 3, cx + 1, cy - 1, bgHole);
             }
-            case "fullbright" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-                ctx.fill(cx, cy - 6, cx + 1, cy - 4, color);
-                ctx.fill(cx, cy + 4, cx + 1, cy + 6, color);
+            case "potions" -> {
+                // Round-bottom alchemy flask with cork & liquid fill
+                ctx.fill(cx - 2, cy - 6, cx + 2, cy - 5, color);
+                ctx.fill(cx - 1, cy - 5, cx + 1, cy - 2, color);
+                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 2, 10, 8, 4, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 3, cy + 1, 6, 4, 2, color);
+                ctx.fill(cx - 2, cy, cx + 2, cy + 1, soft);
+            }
+            case "keystrokes" -> {
+                // Mini WASD 4-key cluster
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 5, 4, 4, 1, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 7, cy, 4, 4, 1, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy, 4, 4, 1, color);
+                RenderUtils.drawRoundedRect(ctx, cx + 3, cy, 4, 4, 1, color);
+            }
+            case "compass" -> {
+                // Compass ring with tilted diamond needle
+                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 6, 12, 12, 6, color);
+                ctx.fill(cx, cy - 4, cx + 1, cy - 1, color);
+                ctx.fill(cx - 1, cy - 2, cx + 2, cy + 1, color);
+                ctx.fill(cx - 2, cy, cx + 1, cy + 2, soft);
+                ctx.fill(cx - 1, cy + 1, cx, cy + 4, soft);
+            }
+            case "reach" -> {
+                // Horizontal double-ended distance ruler arrow
+                ctx.fill(cx - 4, cy - 1, cx + 4, cy + 1, color);
                 ctx.fill(cx - 6, cy, cx - 4, cy + 1, color);
+                ctx.fill(cx - 5, cy - 2, cx - 4, cy + 2, color);
+                ctx.fill(cx - 4, cy - 3, cx - 3, cy + 3, color);
                 ctx.fill(cx + 4, cy, cx + 6, cy + 1, color);
+                ctx.fill(cx + 4, cy - 2, cx + 5, cy + 2, color);
+                ctx.fill(cx + 3, cy - 3, cx + 4, cy + 3, color);
             }
-            case "reach", "combo" -> {
-                ctx.fill(cx - 5, cy - 1, cx + 5, cy + 1, color);
-                ctx.fill(cx + 3, cy - 3, cx + 5, cy + 3, color);
-                ctx.fill(cx - 5, cy - 3, cx - 3, cy + 3, color);
+            case "combo" -> {
+                // Diagonal sword blade with crossguard & hilt
+                for (int i = -4; i <= 2; i++) {
+                    ctx.fill(cx - i, cy + i - 1, cx - i + 2, cy + i + 1, color);
+                }
+                ctx.fill(cx + 3, cy - 6, cx + 6, cy - 3, color);
+                ctx.fill(cx - 5, cy + 1, cx - 1, cy + 2, color);
+                ctx.fill(cx - 2, cy + 1, cx - 1, cy + 5, color);
+                ctx.fill(cx - 6, cy + 4, cx - 4, cy + 6, color);
             }
-            case "hunger" -> {
-                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 3, 8, 6, 3, color);
-                ctx.fill(cx - 1, cy + 2, cx + 1, cy + 5, color);
+            case "health" -> {
+                // Classic crisp filled heart
+                ctx.fill(cx - 5, cy - 4, cx - 1, cy - 2, color);
+                ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
+                ctx.fill(cx - 6, cy - 2, cx + 6, cy + 1, color);
+                ctx.fill(cx - 4, cy + 1, cx + 4, cy + 3, color);
+                ctx.fill(cx - 2, cy + 3, cx + 2, cy + 5, color);
+                ctx.fill(cx - 1, cy + 5, cx + 1, cy + 6, color);
             }
-            case "saturation" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 4, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 5, 4, 2, color);
+            case "clock" -> {
+                // Round clock face with hour & minute hands
+                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 6, 12, 12, 6, color);
+                ctx.fill(cx - 1, cy - 4, cx + 1, cy + 1, color);
+                ctx.fill(cx, cy, cx + 4, cy + 2, color);
             }
             case "memory" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
-                ctx.fill(cx - 3, cy - 2, cx - 1, cy + 2, color);
-                ctx.fill(cx + 1, cy - 2, cx + 3, cy + 2, color);
+                // Microchip / RAM IC with legs on left & right
+                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 5, 8, 10, 1, color);
+                ctx.fill(cx - 2, cy - 3, cx + 2, cy + 3, bgHole);
+                ctx.fill(cx - 1, cy - 2, cx + 1, cy + 2, color);
+                ctx.fill(cx - 6, cy - 3, cx - 4, cy - 2, color);
+                ctx.fill(cx - 6, cy, cx - 4, cy + 1, color);
+                ctx.fill(cx - 6, cy + 2, cx - 4, cy + 3, color);
+                ctx.fill(cx + 4, cy - 3, cx + 6, cy - 2, color);
+                ctx.fill(cx + 4, cy, cx + 6, cy + 1, color);
+                ctx.fill(cx + 4, cy + 2, cx + 6, cy + 3, color);
             }
             case "biome" -> {
-                ctx.fill(cx - 1, cy + 1, cx + 1, cy + 5, color);
-                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 6, 3, color);
-            }
-            case "scoreboard_pos", "chat_pos" -> {
-                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 4, 10, 8, 2, color);
-                ctx.fill(cx - 3, cy - 2, cx + 3, cy - 1, color);
-                ctx.fill(cx - 3, cy + 1, cx + 1, cy + 2, color);
+                // Stylized evergreen pine tree
+                ctx.fill(cx - 1, cy - 6, cx + 1, cy - 4, color);
+                ctx.fill(cx - 3, cy - 4, cx + 3, cy - 2, color);
+                ctx.fill(cx - 2, cy - 2, cx + 2, cy - 1, color);
+                ctx.fill(cx - 5, cy - 1, cx + 5, cy + 1, color);
+                ctx.fill(cx - 6, cy + 1, cx + 6, cy + 2, color);
+                ctx.fill(cx - 1, cy + 2, cx + 1, cy + 6, color);
             }
             case "media_player" -> {
-                ctx.fill(cx - 4, cy + 2, cx - 2, cy + 5, color);
-                ctx.fill(cx + 2, cy + 1, cx + 4, cy + 4, color);
-                ctx.fill(cx - 2, cy - 4, cx - 1, cy + 4, color);
-                ctx.fill(cx + 3, cy - 5, cx + 4, cy + 3, color);
-                ctx.fill(cx - 2, cy - 5, cx + 4, cy - 3, color);
+                // Beamed double eighth-note
+                RenderUtils.drawRoundedRect(ctx, cx - 6, cy + 2, 4, 3, 2, color);
+                RenderUtils.drawRoundedRect(ctx, cx + 2, cy + 1, 4, 3, 2, color);
+                ctx.fill(cx - 3, cy - 4, cx - 2, cy + 4, color);
+                ctx.fill(cx + 5, cy - 5, cx + 6, cy + 3, color);
+                ctx.fill(cx - 3, cy - 5, cx + 6, cy - 3, color);
+                ctx.fill(cx - 3, cy - 4, cx + 6, cy - 2, color);
+            }
+            case "saturation" -> {
+                // Crisp filled golden drumstick
+                RenderUtils.drawRoundedRect(ctx, cx - 5, cy - 5, 8, 7, 4, color);
+                ctx.fill(cx + 1, cy + 1, cx + 4, cy + 3, color);
+                ctx.fill(cx + 3, cy + 2, cx + 5, cy + 5, color);
+                ctx.fill(cx + 4, cy + 4, cx + 6, cy + 6, color);
+                ctx.fill(cx - 3, cy - 3, cx - 1, cy - 1, soft);
+            }
+            case "freelook" -> {
+                // Wide eye outline with bright pupil
+                ctx.fill(cx - 4, cy - 3, cx + 4, cy - 2, color);
+                ctx.fill(cx - 6, cy - 1, cx - 4, cy + 1, color);
+                ctx.fill(cx + 4, cy - 1, cx + 6, cy + 1, color);
+                ctx.fill(cx - 4, cy + 2, cx + 4, cy + 3, color);
+                ctx.fill(cx - 5, cy - 2, cx - 3, cy - 1, color);
+                ctx.fill(cx + 3, cy - 2, cx + 5, cy - 1, color);
+                ctx.fill(cx - 5, cy + 1, cx - 3, cy + 2, color);
+                ctx.fill(cx + 3, cy + 1, cx + 5, cy + 2, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 2, cy - 2, 4, 4, 2, color);
+            }
+            case "zoom" -> {
+                // Magnifying glass with diagonal handle
+                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 6, 9, 9, 4, color);
+                ctx.fill(cx + 1, cy + 1, cx + 3, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
+                ctx.fill(cx + 3, cy + 3, cx + 5, cy + 5, color);
+                ctx.fill(cx + 4, cy + 4, cx + 6, cy + 6, color);
+            }
+            case "toggle_sprint" -> {
+                // Double fast-forward chevrons >>
+                for (int i = -3; i <= 0; i++) {
+                    ctx.fill(cx - 5 + (i + 3), cy + i - 1, cx - 3 + (i + 3), cy + i + 1, color);
+                    ctx.fill(cx - 5 + (i + 3), cy - i - 1, cx - 3 + (i + 3), cy - i + 1, color);
+                    ctx.fill(cx + 1 + (i + 3), cy + i - 1, cx + 3 + (i + 3), cy + i + 1, color);
+                    ctx.fill(cx + 1 + (i + 3), cy - i - 1, cx + 3 + (i + 3), cy - i + 1, color);
+                }
+            }
+            case "toggle_sneak" -> {
+                // Downward crouch chevron + floor line
+                for (int i = 0; i <= 4; i++) {
+                    ctx.fill(cx - 4 + i, cy - 4 + i, cx - 2 + i, cy - 2 + i, color);
+                    ctx.fill(cx + 2 - i, cy - 4 + i, cx + 4 - i, cy - 2 + i, color);
+                }
+                ctx.fill(cx - 5, cy + 4, cx + 5, cy + 6, color);
+            }
+            case "crosshair" -> {
+                // Sharp 4-prong reticle + center dot
+                ctx.fill(cx - 1, cy - 6, cx + 1, cy - 2, color);
+                ctx.fill(cx - 1, cy + 2, cx + 1, cy + 6, color);
+                ctx.fill(cx - 6, cy - 1, cx - 2, cy + 1, color);
+                ctx.fill(cx + 2, cy - 1, cx + 6, cy + 1, color);
+                ctx.fill(cx - 1, cy - 1, cx + 1, cy + 1, soft);
+            }
+            case "fullbright" -> {
+                // Radiant sun with 8 rays
+                RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
+                ctx.fill(cx - 1, cy - 6, cx + 1, cy - 4, color);
+                ctx.fill(cx - 1, cy + 4, cx + 1, cy + 6, color);
+                ctx.fill(cx - 6, cy - 1, cx - 4, cy + 1, color);
+                ctx.fill(cx + 4, cy - 1, cx + 6, cy + 1, color);
+                ctx.fill(cx - 5, cy - 5, cx - 3, cy - 3, color);
+                ctx.fill(cx + 3, cy - 5, cx + 5, cy - 3, color);
+                ctx.fill(cx - 5, cy + 3, cx - 3, cy + 5, color);
+                ctx.fill(cx + 3, cy + 3, cx + 5, cy + 5, color);
+            }
+            case "hitboxes" -> {
+                // Wireframe bounding cube with eye-height line
+                RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 10, 10, 1, color);
+                ctx.fill(cx - 5, cy - 1, cx + 5, cy, color);
+                ctx.fill(cx, cy - 1, cx + 6, cy + 1, soft);
+            }
+            case "damage_tint" -> {
+                // Four screen-edge vignette corner brackets + center hit dot
+                ctx.fill(cx - 6, cy - 5, cx - 2, cy - 4, color);
+                ctx.fill(cx - 6, cy - 5, cx - 5, cy - 1, color);
+                ctx.fill(cx + 2, cy - 5, cx + 6, cy - 4, color);
+                ctx.fill(cx + 5, cy - 5, cx + 6, cy - 1, color);
+                ctx.fill(cx - 6, cy + 4, cx - 2, cy + 5, color);
+                ctx.fill(cx - 6, cy + 1, cx - 5, cy + 5, color);
+                ctx.fill(cx + 2, cy + 4, cx + 6, cy + 5, color);
+                ctx.fill(cx + 5, cy + 1, cx + 6, cy + 5, color);
+                ctx.fill(cx - 2, cy - 2, cx + 2, cy + 2, soft);
+            }
+            case "nametags" -> {
+                // Classic nameplate tag with hole & text line
+                RenderUtils.drawRoundedRect(ctx, cx - 6, cy - 3, 10, 6, 1, color);
+                ctx.fill(cx + 3, cy - 2, cx + 5, cy + 2, color);
+                ctx.fill(cx + 4, cy - 1, cx + 6, cy + 1, color);
+                ctx.fill(cx - 4, cy - 1, cx + 1, cy + 1, bgHole);
+                ctx.fill(cx + 3, cy - 1, cx + 4, cy, bgHole);
+            }
+            case "performance_mode" -> {
+                // Sharp lightning bolt
+                ctx.fill(cx, cy - 6, cx + 4, cy - 4, color);
+                ctx.fill(cx - 1, cy - 4, cx + 3, cy - 2, color);
+                ctx.fill(cx - 3, cy - 2, cx + 2, cy, color);
+                ctx.fill(cx - 4, cy, cx + 4, cy + 1, color);
+                ctx.fill(cx - 1, cy + 1, cx + 3, cy + 3, color);
+                ctx.fill(cx - 2, cy + 3, cx + 1, cy + 5, color);
+                ctx.fill(cx - 3, cy + 5, cx - 1, cy + 6, color);
+            }
+            case "unfocused_fps" -> {
+                // Crescent moon + pause bars
+                RenderUtils.drawRoundedRect(ctx, cx - 5, cy - 5, 9, 10, 5, color);
+                RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 5, 8, 9, 4, bgHole);
+                ctx.fill(cx + 2, cy - 2, cx + 3, cy + 3, color);
+                ctx.fill(cx + 5, cy - 2, cx + 6, cy + 3, color);
+            }
+            case "scoreboard_pos" -> {
+                // Tall right-aligned sidebar leaderboard panel
+                RenderUtils.drawRoundedOutline(ctx, cx - 4, cy - 6, 9, 12, 2, color);
+                ctx.fill(cx - 2, cy - 4, cx + 3, cy - 2, color);
+                ctx.fill(cx - 2, cy, cx + 2, cy + 1, color);
+                ctx.fill(cx - 2, cy + 3, cx + 3, cy + 4, color);
+            }
+            case "chat_pos" -> {
+                // Crisp speech bubble with corner tail
+                RenderUtils.drawRoundedRect(ctx, cx - 6, cy - 5, 12, 8, 2, color);
+                ctx.fill(cx - 3, cy + 3, cx - 1, cy + 5, color);
+                ctx.fill(cx - 4, cy - 2, cx + 4, cy - 1, bgHole);
+                ctx.fill(cx - 4, cy + 1, cx + 1, cy + 2, bgHole);
+            }
+            case "time_changer" -> {
+                // Sunrise over crisp horizon line
+                RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 2, 8, 4, 4, color);
+                ctx.fill(cx - 6, cy + 2, cx + 6, cy + 4, color);
+                ctx.fill(cx - 1, cy - 6, cx + 1, cy - 4, color);
+                ctx.fill(cx - 5, cy - 4, cx - 3, cy - 2, color);
+                ctx.fill(cx + 3, cy - 4, cx + 5, cy - 2, color);
+            }
+            case "shulker_tooltips" -> {
+                // Shulker storage box with lid seam & 3x2 slot grid
+                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 5, 12, 10, 2, color);
+                ctx.fill(cx - 5, cy - 2, cx + 5, cy - 1, color);
+                ctx.fill(cx - 4, cy + 1, cx - 2, cy + 3, color);
+                ctx.fill(cx - 1, cy + 1, cx + 1, cy + 3, color);
+                ctx.fill(cx + 2, cy + 1, cx + 4, cy + 3, color);
+            }
+            case "screenshot" -> {
+                // Camera body with lens & shutter bump
+                ctx.fill(cx - 3, cy - 5, cx + 2, cy - 3, color);
+                RenderUtils.drawRoundedOutline(ctx, cx - 6, cy - 3, 12, 8, 2, color);
+                RenderUtils.drawRoundedOutline(ctx, cx - 2, cy - 1, 4, 4, 2, color);
+                ctx.fill(cx + 3, cy - 2, cx + 4, cy - 1, color);
+            }
+            case "client_theme" -> {
+                // Artist palette with paint dots
+                RenderUtils.drawRoundedRect(ctx, cx - 6, cy - 5, 12, 10, 5, color);
+                ctx.fill(cx - 3, cy - 3, cx - 1, cy - 1, bgHole);
+                ctx.fill(cx + 1, cy - 3, cx + 3, cy - 1, bgHole);
+                ctx.fill(cx - 3, cy + 1, cx - 1, cy + 3, bgHole);
+                ctx.fill(cx + 1, cy + 1, cx + 4, cy + 4, bgHole);
             }
             default -> RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 4, 8, 8, 3, color);
         }

@@ -536,11 +536,7 @@ public abstract class HudElement {
     }
 
     protected boolean useDropShadow() {
-        PerformanceModeModule perf = getPerfModule();
-        if (perf != null && perf.isEnabled() && perf.shouldDisableTextShadows()) {
-            return false;
-        }
-        return textShadow && fontStyle != HudFontStyle.CLEAN;
+        return textShadow;
     }
 
     /**
@@ -569,7 +565,7 @@ public abstract class HudElement {
         };
         if (Math.abs(textSize - 1.0f) < 0.02f) {
             if (useSmooth) {
-                com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, boxX + offsetX, boxY, color, false);
+                com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, boxX + offsetX, boxY, color, useDropShadow());
             } else {
                 ctx.drawText(tr, text, boxX + offsetX, boxY, color, useDropShadow());
             }
@@ -579,7 +575,7 @@ public abstract class HudElement {
                 ctx.getMatrices().translate(boxX + offsetX, boxY);
                 ctx.getMatrices().scale(textSize, textSize);
                 if (useSmooth) {
-                    com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, 0, 0, color, false);
+                    com.skyclient.gui.UiWidgets.drawSmooth(ctx, tr, text, 0, 0, color, useDropShadow());
                 } else {
                     ctx.drawText(tr, text, 0, 0, color, useDropShadow());
                 }

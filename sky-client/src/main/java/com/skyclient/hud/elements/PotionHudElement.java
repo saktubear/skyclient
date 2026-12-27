@@ -237,7 +237,7 @@ public class PotionHudElement extends HudElement {
                     try {
                         ctx.getMatrices().translate(bx, by);
                         ctx.getMatrices().scale(bs, bs);
-                        ctx.drawText(tr, e.ampBadge, 0, 0, RenderUtils.withAlpha(0xFFFFFFFF, op), true);
+                        ctx.drawText(tr, e.ampBadge, 0, 0, RenderUtils.withAlpha(0xFFFFFFFF, op), useDropShadow());
                     } finally {
                         ctx.getMatrices().popMatrix();
                     }

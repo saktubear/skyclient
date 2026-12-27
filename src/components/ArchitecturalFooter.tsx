@@ -21,7 +21,7 @@ export function ArchitecturalFooter({
             <div className="inline-flex items-center gap-3">
               <div className="p-0.5 rounded-full border-2 border-[#FACC15] bg-black">
                 <img
-                  src="/sky-crest.png?v=2"
+                  src="/sky-crest.png?v=3"
                   alt="Sky Client crest"
                   decoding="async"
                   className="w-8 h-8 rounded-full object-cover"

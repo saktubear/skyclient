@@ -396,7 +396,7 @@ export default function SkyClientPreview() {
             className="pointer-events-auto h-10 px-6 rounded-md bg-[#0A0C10]/90 border hover:border-white flex items-center gap-3 cursor-pointer"
             style={{ borderColor: accent }}
           >
-            <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded" />
+            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded" />
             <span className="text-sm font-bold tracking-wider text-white">MODS</span>
           </button>
           <span className="absolute bottom-3 text-[11px] text-[#B8C0CC] font-mono">
@@ -417,7 +417,7 @@ export default function SkyClientPreview() {
             {/* Header */}
             <header className="h-11 shrink-0 px-3.5 border-b border-dashed border-white/[0.14] bg-[#07080B]/95 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-[148px]">
-                <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded" />
+                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded" />
                 <span className="font-display text-[13.5px] font-extrabold tracking-[-0.02em] text-white">
                   SKY<span className="text-[#8E95A2] font-semibold ml-1">CLIENT</span>
                   <span className="text-[#EF4444]">.</span>

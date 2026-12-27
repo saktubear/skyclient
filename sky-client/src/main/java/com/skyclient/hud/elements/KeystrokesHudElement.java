@@ -114,7 +114,7 @@ public class KeystrokesHudElement extends HudElement {
             ctx.getMatrices().translate(x + w / 2f, y + 13);
             ctx.getMatrices().scale(0.75f, 0.75f);
             int sw = tr.getWidth(sub);
-            ctx.drawText(tr, sub, -sw / 2, 0, subCol, false);
+            ctx.drawText(tr, sub, -sw / 2, 0, subCol, !pressed && useDropShadow());
         } finally {
             ctx.getMatrices().popMatrix();
         }

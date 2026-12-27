@@ -107,7 +107,7 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
           >
             <span className="w-6 h-6 rounded-full ring-1 ring-[#FACC15]/80 overflow-hidden bg-black shrink-0">
               <img
-                src="/sky-crest.png?v=2"
+                src="/sky-crest.png?v=3"
                 alt=""
                 aria-hidden="true"
                 className="w-full h-full object-cover"

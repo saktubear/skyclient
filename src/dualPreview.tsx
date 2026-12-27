@@ -13,7 +13,7 @@ function DualPreviewApp() {
       {/* Compact Top Switcher */}
       <header className="h-12 shrink-0 px-4 bg-[#080808] border-b border-white/[0.14] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded" />
+          <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded" />
           <span className="text-xs sm:text-sm font-bold tracking-tight whitespace-nowrap">
             Sky Preview
           </span>

@@ -244,7 +244,7 @@ public class ArmorHudElement extends HudElement {
                     try {
                         ctx.getMatrices().translate(drawX, drawY);
                         ctx.getMatrices().scale(scale, scale);
-                        ctx.drawText(tr, UiWidgets.smoothText(label), 0, 0, col, false);
+                        ctx.drawText(tr, UiWidgets.smoothText(label), 0, 0, col, useDropShadow());
                     } finally {
                         ctx.getMatrices().popMatrix();
                     }

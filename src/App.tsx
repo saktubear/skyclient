@@ -503,7 +503,7 @@ export default function App() {
             >
               <span className="w-7 h-7 rounded-full ring-1 ring-[#FACC15]/80 group-hover:ring-[#FACC15] bg-black overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105">
                 <img
-                  src="/sky-crest.png?v=2"
+                  src="/sky-crest.png?v=3"
                   alt=""
                   aria-hidden="true"
                   className="w-full h-full object-cover"
@@ -833,7 +833,7 @@ export default function App() {
                 className="relative w-64 h-64 sm:w-76 sm:h-76 rounded-full border-[3px] border-[#FACC15] bg-black overflow-hidden flex items-center justify-center group cursor-pointer transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FACC15]"
               >
                 <img
-                  src="/sky-crest.png?v=2"
+                  src="/sky-crest.png?v=3"
                   alt="Sky Client emblem"
                   decoding="async"
                   className="w-full h-full rounded-full object-contain p-3.5 sm:p-4 group-hover:scale-105 transition-transform duration-300"
