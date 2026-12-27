@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /scenery
+Disallow: /scenery.html
+
+Sitemap: https://skyclient.cyou/sitemap.xml

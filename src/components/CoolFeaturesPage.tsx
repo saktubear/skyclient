@@ -16,6 +16,8 @@ interface CoolFeatureItem {
   highlights: string;
   src: string;
   alt: string;
+  width: number;
+  height: number;
   imageClassName: string;
   frameClassName: string;
 }
@@ -30,8 +32,10 @@ const COOL_FEATURES: CoolFeatureItem[] = [
     description:
       'Prepends the crisp Sky Client crest directly onto vanilla Minecraft player nametags without replacing server ranks, prefixes, colors, fonts, or distance fading. Turn on Show Own Nametag to see yours in F5 and Freelook.',
     highlights: 'Vanilla ranks preserved · F5 & Freelook self-tag · Zero bulky custom plates',
-    src: '/assets/aistudio/feature_nametags_hd.png',
-    alt: 'Sky Client Nametags mod showing the Sky Client crest beside LT4 | SkyInSilence in vanilla style',
+    src: '/images/sky-client-nametags.png',
+    alt: 'Sky Client Nametags mod showing the Sky Client crest beside a vanilla Minecraft player nametag',
+    width: 2732,
+    height: 1536,
     imageClassName: 'w-full h-full object-cover object-center',
     frameClassName: 'aspect-[16/9]',
   },
@@ -44,8 +48,10 @@ const COOL_FEATURES: CoolFeatureItem[] = [
     description:
       'Hold Left Shift — or any keybind you choose — while hovering over a Shulker Box to open a dye-tinted 9×3 visual slot grid right inside your inventory, complete with a live slot count header.',
     highlights: 'Dye-tinted 9×3 grid · Live 27/27 count · Rebindable hold keybind',
-    src: '/assets/aistudio/feature_shulker_hd.png',
-    alt: 'Shulker Box Tooltips showing a purple dye-tinted 9x3 inventory preview filled with cakes',
+    src: '/images/sky-client-shulker-tooltips.png',
+    alt: 'Sky Client Shulker Box Tooltips showing a purple dye-tinted 9x3 inventory preview',
+    width: 1491,
+    height: 900,
     imageClassName: 'w-full h-full object-cover object-center',
     frameClassName: 'aspect-[497/300]',
   },
@@ -58,8 +64,10 @@ const COOL_FEATURES: CoolFeatureItem[] = [
     description:
       'Shows your active track, album art, artist name, elapsed time, and live progress bar right in-game using native playerctl, GSMTC, or osascript. Cover art decodes off the render thread so your FPS stays flat.',
     highlights: 'Real album artwork · Off-thread decoding · Cross-platform MPRIS & GSMTC',
-    src: '/assets/aistudio/feature_spotify_hd.png',
-    alt: 'Spotify Overlay in-game displaying 24K Magic by Bruno Mars with album cover and progress bar',
+    src: '/images/sky-client-spotify-overlay.png',
+    alt: 'Sky Client Spotify Overlay in Minecraft displaying track title, album cover, and live progress bar',
+    width: 1616,
+    height: 508,
     imageClassName: 'w-full h-auto object-contain',
     frameClassName: 'aspect-[1616/508]',
   },
@@ -189,6 +197,9 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
                     <img
                       src={feature.src}
                       alt={feature.alt}
+                      width={feature.width}
+                      height={feature.height}
+                      loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
                       className={`${feature.imageClassName} transition-transform duration-300 group-hover:scale-[1.015]`}
@@ -246,6 +257,9 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
                     <img
                       src={feature.src}
                       alt={feature.alt}
+                      width={feature.width}
+                      height={feature.height}
+                      loading={idx === 0 ? 'eager' : 'lazy'}
                       decoding="async"
                       referrerPolicy="no-referrer"
                       className={`${feature.imageClassName} transition-transform duration-300 group-hover:scale-[1.02]`}

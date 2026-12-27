@@ -21,6 +21,7 @@ import { CoolFeaturesPage } from './components/CoolFeaturesPage';
 import { RevealSection } from './components/RevealSection';
 import minecraftShaderBg from './assets/images/minecraft_valley_clean_1798101446948.jpg';
 import { smoothScrollToId } from './utils/smoothScroll';
+import { trackPageView } from './utils/analytics';
 import { INITIAL_MODULES, ModuleCategory } from './data/skyClientData';
 
 const GITHUB_REPO = 'saktubear/skyclient';
@@ -56,6 +57,9 @@ interface PreviewItem {
   title: string;
   tag: string;
   src: string;
+  alt: string;
+  width: number;
+  height: number;
 }
 
 const PREVIEW_ITEMS: PreviewItem[] = [
@@ -63,51 +67,76 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'launcher-home',
     index: '01',
     category: 'launcher',
-    src: '/assets/aistudio/main_691351d9.png',
+    src: '/images/sky-client-launcher-home.png',
     title: 'Launcher Home',
     tag: 'Active Profile & Launch',
+    alt: 'Sky Client Launcher home screen showing active Minecraft Fabric profile and launch controls',
+    width: 1031,
+    height: 669,
   },
   {
     id: 'launcher-profiles',
     index: '02',
     category: 'launcher',
-    src: '/assets/aistudio/ah_24001c81.png',
+    src: '/images/sky-client-launcher-profiles.png',
     title: 'Profiles',
     tag: 'Prism .zip & .mrpack',
+    alt: 'Sky Client Launcher profiles view with isolated Minecraft instances and Prism .zip and .mrpack import',
+    width: 1036,
+    height: 667,
   },
   {
     id: 'launcher-discover',
     index: '03',
     category: 'launcher',
-    src: '/assets/aistudio/a_e12fb4c4.png',
+    src: '/images/sky-client-launcher-discover.png',
     title: 'Discover',
     tag: 'Mods, Packs & Shaders',
+    alt: 'Sky Client Launcher discover browser for Fabric Minecraft mods, resource packs, and shaders',
+    width: 1033,
+    height: 670,
   },
   {
     id: 'ingame-hud',
     index: '04',
     category: 'ingame',
-    src: '/assets/aistudio/2026-12-25_12.41.33_e10508b3.png',
+    src: '/images/sky-client-ingame-hud.png',
     title: 'In-Game HUD',
     tag: '278 FPS · 4GB RAM low-end device',
+    alt: 'Sky Client lightweight Minecraft PvP HUD running in-game on a 4GB RAM device',
+    width: 1366,
+    height: 768,
   },
   {
     id: 'ingame-menu',
     index: '05',
     category: 'ingame',
-    src: '/assets/aistudio/2026-12-25_12.42.41_faaab0f7.png',
+    src: '/images/sky-client-module-menu.png',
     title: 'Client Menu',
     tag: 'A–Z Modules & Profiles',
+    alt: 'Sky Client in-game module menu listing A to Z Fabric Minecraft modules and profile toggles',
+    width: 1366,
+    height: 768,
   },
   {
     id: 'ingame-hud-editor',
     index: '06',
     category: 'ingame',
-    src: '/assets/aistudio/2026-12-25_12.43.21_6beed4be.png',
+    src: '/images/sky-client-hud-editor.png',
     title: 'HUD Layout',
     tag: 'Snap-Grid Drag & Resize',
+    alt: 'Sky Client snap-grid HUD layout editor for positioning and resizing Minecraft overlays',
+    width: 1366,
+    height: 768,
   },
 ];
+
+const HOME_TITLE = 'Sky Client — Minecraft Launcher & Fabric Client';
+const HOME_DESCRIPTION =
+  'Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules.';
+const FEATURES_TITLE = 'Cool Features — Sky Client Minecraft';
+const FEATURES_DESCRIPTION =
+  'Explore Sky Client standout Minecraft Fabric features including vanilla-style nametags, dye-tinted Shulker Box tooltips, and live Spotify overlay.';
 
 const COMPACT_SUMMARY: Record<string, string> = {
   fps: '250ms cached FPS',
@@ -263,6 +292,17 @@ export default function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    const nextTitle = currentPage === 'features' ? FEATURES_TITLE : HOME_TITLE;
+    const nextDesc = currentPage === 'features' ? FEATURES_DESCRIPTION : HOME_DESCRIPTION;
+    document.title = nextTitle;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', nextDesc);
+    }
+    trackPageView(currentPage === 'features' ? '/#/features' : '/', nextTitle);
+  }, [currentPage]);
 
   useEffect(() => {
     if (currentPage !== 'home') return;
@@ -834,7 +874,11 @@ export default function App() {
               >
                 <img
                   src="/sky-crest.png?v=3"
-                  alt="Sky Client emblem"
+                  alt="Sky Client 3D logo for Minecraft launcher and Fabric client"
+                  width={512}
+                  height={512}
+                  loading="eager"
+                  fetchPriority="high"
                   decoding="async"
                   className="w-full h-full rounded-full object-contain p-3.5 sm:p-4 group-hover:scale-105 transition-transform duration-300"
                 />
@@ -921,7 +965,9 @@ export default function App() {
                     <div className="relative aspect-[16/10] bg-black rounded-xl overflow-hidden border border-white/10">
                       <img
                         src={shot.src}
-                        alt={shot.title}
+                        alt={shot.alt}
+                        width={shot.width}
+                        height={shot.height}
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
@@ -1297,7 +1343,9 @@ export default function App() {
             <div className="relative rounded-2xl overflow-hidden border border-white/18 bg-black">
               <img
                 src={activeShot.src}
-                alt={activeShot.title}
+                alt={activeShot.alt}
+                width={activeShot.width}
+                height={activeShot.height}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-auto object-contain max-h-[80vh]"

@@ -3,54 +3,120 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sky Client — Launcher &amp; Fabric Client</title>
+    <title>Sky Client — Minecraft Launcher &amp; Fabric Client</title>
     <meta
       name="description"
-      content="One lightweight Minecraft ecosystem: a fast Windows &amp; Linux launcher paired with a modular Fabric client built for low-RAM performance."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
     />
-    <link rel="canonical" href="https://skyclient.ai.studio/" />
+    <meta
+      name="keywords"
+      content="Sky Client, Sky Client Minecraft, Sky Client Launcher, Sky Client Download, Minecraft PvP Client, Lightweight Minecraft Client, Fabric Minecraft Client"
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="author" content="Sky Client" />
+    <link rel="canonical" href="https://skyclient.cyou/" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#FACC15" />
+
+    <!-- Open Graph -->
     <meta property="og:site_name" content="Sky Client" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://skyclient.ai.studio/" />
-    <meta property="og:title" content="Sky Client — Launcher &amp; Fabric Client" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://skyclient.cyou/" />
+    <meta property="og:title" content="Sky Client — Minecraft Launcher &amp; Fabric Client" />
     <meta
       property="og:description"
-      content="One lightweight Minecraft ecosystem: a fast Windows &amp; Linux launcher paired with a modular Fabric client built for low-RAM performance."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
     />
-    <meta property="og:image" content="https://skyclient.ai.studio/sky-embed.png?v=2" />
-    <meta property="og:image:secure_url" content="https://skyclient.ai.studio/sky-embed.png?v=2" />
+    <meta property="og:image" content="https://skyclient.cyou/sky-embed.png?v=2" />
+    <meta property="og:image:secure_url" content="https://skyclient.cyou/sky-embed.png?v=2" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Sky Client — Launcher &amp; Fabric Client" />
+    <meta property="og:image:alt" content="Sky Client — Minecraft Launcher and Fabric Client preview" />
+
+    <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Sky Client — Launcher &amp; Fabric Client" />
+    <meta name="twitter:url" content="https://skyclient.cyou/" />
+    <meta name="twitter:title" content="Sky Client — Minecraft Launcher &amp; Fabric Client" />
     <meta
       name="twitter:description"
-      content="One lightweight Minecraft ecosystem: a fast Windows &amp; Linux launcher paired with a modular Fabric client built for low-RAM performance."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
     />
-    <meta name="twitter:image" content="https://skyclient.ai.studio/sky-embed.png?v=2" />
-    <meta name="twitter:image:alt" content="Sky Client — Launcher &amp; Fabric Client" />
-    <link rel="icon" type="image/png" sizes="256x256" href="/sky-crest.png?v=3" />
+    <meta name="twitter:image" content="https://skyclient.cyou/sky-embed.png?v=2" />
+    <meta name="twitter:image:alt" content="Sky Client — Minecraft Launcher and Fabric Client preview" />
+
+    <!-- Icons -->
+    <link rel="icon" type="image/png" sizes="256x256" href="/icon.png?v=3" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/sky-crest.png?v=3" />
     <link rel="shortcut icon" type="image/x-icon" href="/sky-favicon.ico?v=3" />
-    <link rel="apple-touch-icon" href="/sky-crest.png?v=3" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/sky-crest.png?v=3" />
+
+    <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Sky Client",
-        "url": "https://skyclient.ai.studio/",
-        "applicationCategory": "GameApplication",
-        "operatingSystem": "Windows, Linux",
-        "description": "One lightweight Minecraft ecosystem: a fast Windows & Linux launcher paired with a modular Fabric client built for low-RAM performance.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://skyclient.cyou/#organization",
+            "name": "Sky Client",
+            "url": "https://skyclient.cyou/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://skyclient.cyou/sky-crest.png?v=3",
+              "width": 512,
+              "height": 512
+            },
+            "sameAs": [
+              "https://github.com/saktubear/skyclient"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://skyclient.cyou/#website",
+            "url": "https://skyclient.cyou/",
+            "name": "Sky Client",
+            "description": "Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules.",
+            "inLanguage": "en",
+            "publisher": {
+              "@id": "https://skyclient.cyou/#organization"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://skyclient.cyou/#software",
+            "name": "Sky Client",
+            "alternateName": [
+              "Sky Client Minecraft",
+              "Sky Client Launcher",
+              "Sky Launcher"
+            ],
+            "url": "https://skyclient.cyou/",
+            "downloadUrl": "https://github.com/saktubear/skyclient/releases/latest",
+            "applicationCategory": "GameApplication",
+            "applicationSubCategory": "Minecraft Launcher & Fabric Client",
+            "operatingSystem": "Windows, Linux",
+            "softwareVersion": "1.0.15",
+            "description": "One lightweight Minecraft ecosystem: a fast Windows and Linux launcher paired with a modular Fabric client featuring 33 HUD, PvP, visual, and performance modules built for low-RAM devices.",
+            "image": "https://skyclient.cyou/sky-embed.png?v=2",
+            "author": {
+              "@id": "https://skyclient.cyou/#organization"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
       }
     </script>
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -60,6 +126,29 @@
   </head>
   <body class="bg-black text-white antialiased selection:bg-[#FACC15]/30 selection:text-[#FACC15]">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 760px; margin: 0 auto; padding: 48px 24px; font-family: sans-serif; line-height: 1.6; color: #ffffff; background: #000000;">
+        <h1>Sky Client — Minecraft Launcher &amp; Fabric Client</h1>
+        <p>
+          Sky Client is a lightweight Minecraft ecosystem combining a fast desktop launcher for
+          Windows and Linux with a modular Fabric Minecraft client built for low-RAM devices.
+        </p>
+        <h2>Key Features</h2>
+        <ul>
+          <li>Sky Client Launcher with Microsoft/offline login, isolated Fabric profiles, and Prism .zip / .mrpack import.</li>
+          <li>33 client-side HUD, PvP, visual, performance, and quality-of-life modules with snap-grid HUD layout editing.</li>
+          <li>Runs alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders.</li>
+          <li>Vanilla-friendly nametags, Shulker Box tooltips, and live Spotify / Now Playing overlay.</li>
+        </ul>
+        <h2>Download &amp; Previews</h2>
+        <ul>
+          <li><a href="https://github.com/saktubear/skyclient/releases/latest" style="color: #FACC15;">Download Sky Client Launcher (Windows .exe &amp; Linux .AppImage / .deb)</a></li>
+          <li><a href="/launcher" style="color: #FACC15;">Interactive Sky Client Launcher Preview</a></li>
+          <li><a href="/client" style="color: #FACC15;">Interactive Sky Client HUD &amp; Modules Preview</a></li>
+          <li><a href="/preview" style="color: #FACC15;">Combined Launcher &amp; Client Preview</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

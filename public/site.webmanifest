@@ -1,0 +1,22 @@
+{
+  "name": "Sky Client — Minecraft Launcher & Fabric Client",
+  "short_name": "Sky Client",
+  "description": "A lightweight Minecraft Fabric client and desktop launcher for Windows and Linux built for low-RAM performance.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "theme_color": "#FACC15",
+  "background_color": "#000000",
+  "icons": [
+    {
+      "src": "/icon.png?v=3",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/sky-crest.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
