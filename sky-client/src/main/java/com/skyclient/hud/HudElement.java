@@ -38,12 +38,12 @@ public abstract class HudElement {
     private float textSize = 1.0f;
     private float opacity = 1.0f;
     private boolean showBackground = true;
-    private int backgroundColor = 0xFF09090C;
+    private int backgroundColor = 0xFF0A161E;
     private boolean useThemeBackground = false;
-    private float backgroundOpacity = 0.55f;
-    private boolean showBorder = false;
-    private int borderColor = 0xFF5B8DEF;
-    private float borderOpacity = 0.85f;
+    private float backgroundOpacity = 0.56f;
+    private boolean showBorder = true;
+    private int borderColor = 0xFFB2DCE4;
+    private float borderOpacity = 0.22f;
     private int cornerRadius = 4;
     private int paddingX = 5;
     private int paddingY = 3;
@@ -497,8 +497,7 @@ public abstract class HudElement {
     protected int resolveTextColor() {
         int base;
         if (useThemeColor) {
-            ClientThemeModule theme = getThemeModule();
-            base = theme != null ? theme.getActiveTheme().getTextColor() : 0xFFFFFFFF;
+            base = 0xFFF4FBFD;
         } else {
             base = textColor;
         }
@@ -507,7 +506,7 @@ public abstract class HudElement {
 
     protected int resolveAccentColor() {
         ClientThemeModule theme = getThemeModule();
-        int base = theme != null ? theme.getAccentColor() : 0xFF5B8DEF;
+        int base = theme != null ? theme.getAccentColor() : 0xFF2DD4BF;
         return RenderUtils.withAlpha(base, opacity);
     }
 
@@ -515,8 +514,7 @@ public abstract class HudElement {
         if (!showBackground || backgroundOpacity <= 0.01f) return 0;
         int baseBg;
         if (useThemeBackground) {
-            ClientThemeModule theme = getThemeModule();
-            baseBg = theme != null ? theme.getActiveTheme().getHudBackground() : 0xB8111317;
+            baseBg = 0x9E0B171F;
         } else {
             baseBg = backgroundColor;
         }
@@ -528,6 +526,10 @@ public abstract class HudElement {
         int bg = resolveBackgroundColor();
         if ((bg >>> 24) > 0) {
             RenderUtils.drawRoundedRect(ctx, 0, 0, cachedWidth, cachedHeight, cornerRadius, bg);
+            int sheenW = cachedWidth - cornerRadius * 2;
+            if (sheenW > 6 && cachedHeight >= 10) {
+                ctx.fill(cornerRadius, 1, cachedWidth - cornerRadius, 2, RenderUtils.withAlpha(0xFFE6FFFF, 0.12f * opacity));
+            }
         }
         if (showBorder) {
             RenderUtils.drawRoundedOutline(ctx, 0, 0, cachedWidth, cachedHeight, cornerRadius,

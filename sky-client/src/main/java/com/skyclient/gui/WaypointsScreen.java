@@ -62,6 +62,12 @@ public class WaypointsScreen extends Screen {
     private String statusFlash = "";
     private long statusFlashUntil = 0L;
 
+    // Dual-path typing fallback + suppress opening key ('B') char leak
+    private String lastFallbackChar = null;
+    private long lastFallbackMs = 0L;
+    private FocusField lastFallbackField = FocusField.NONE;
+    private long suppressInitialCharUntilMs = 0L;
+
     private int winX, winY, winW, winH;
     private int modalX, modalY, modalW, modalH;
 
@@ -77,6 +83,7 @@ public class WaypointsScreen extends Screen {
         this.directModal = openCreateAtPlayer;
         if (openCreateAtPlayer) {
             beginCreateAtPlayer();
+            suppressInitialCharUntilMs = System.currentTimeMillis() + 140L;
         }
     }
 
@@ -193,10 +200,23 @@ public class WaypointsScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        ClientThemeModule theme = ModuleManager.getInstance().get(ClientThemeModule.class);
+        if (theme == null || theme.blurBackground.getValue()) {
+            try {
+                ctx.applyBlur();
+            } catch (Throwable ignored) {
+                // Guard against single-blur-per-frame restrictions
+            }
+        }
+    }
+
+    @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         computeLayout();
         int accent = getAccent();
-        ctx.fill(0, 0, this.width, this.height, 0x88000000);
+        renderBackground(ctx, mouseX, mouseY, delta);
+        ctx.fill(0, 0, this.width, this.height, 0x52040B10);
 
         if (!directModal) {
             renderListWindow(ctx, mouseX, mouseY, accent);
@@ -204,18 +224,18 @@ public class WaypointsScreen extends Screen {
 
         if (editorOpen) {
             if (!directModal) {
-                ctx.fill(0, 0, this.width, this.height, 0x70000000);
+                ctx.fill(0, 0, this.width, this.height, 0x4803080C);
             }
             renderEditorModal(ctx, mouseX, mouseY, accent);
         }
     }
 
     private void renderListWindow(DrawContext ctx, int mouseX, int mouseY, int accent) {
-        RenderUtils.drawSoftShadow(ctx, winX, winY, winW, winH, 6);
-        RenderUtils.drawCardBox(ctx, winX, winY, winW, winH, 6, UiWidgets.BG_WINDOW, UiWidgets.BORDER_SUBTLE, false);
+        RenderUtils.drawSoftShadow(ctx, winX, winY, winW, winH, 7);
+        RenderUtils.drawGlassCard(ctx, winX, winY, winW, winH, 7, 0xCC0D1B24, 0xDA081118, 0x26E0FFFF, UiWidgets.BORDER_SUBTLE, false);
 
         // Header bar
-        RenderUtils.drawRoundedRect(ctx, winX + 1, winY + 1, winW - 2, 34, 5, UiWidgets.BG_HEADER);
+        ctx.fill(winX + 2, winY + 2, winX + winW - 2, winY + 35, UiWidgets.BG_HEADER);
         ctx.fill(winX + 1, winY + 35, winX + winW - 1, winY + 36, UiWidgets.BORDER_SUBTLE);
         UiWidgets.drawSmoothBold(ctx, this.textRenderer, "Waypoints", winX + 14, winY + 13, UiWidgets.TEXT_PRIMARY, false);
 
@@ -223,12 +243,12 @@ public class WaypointsScreen extends Screen {
         int closeX = winX + winW - 28;
         boolean closeHover = UiWidgets.hit(mouseX, mouseY, closeX, winY + 8, 20, 20);
         UiWidgets.drawButton(ctx, this.textRenderer, closeX, winY + 8, 20, 20, "×",
-                closeHover ? 0xD83A1C24 : UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                closeHover ? UiWidgets.BTN_DISABLED_HOVER : UiWidgets.BTN_DISABLED, 0xAAFB7185, 0xFFFFFFFF);
 
         int newBtnX = closeX - 108;
         boolean newHover = UiWidgets.hit(mouseX, mouseY, newBtnX, winY + 8, 102, 20);
         UiWidgets.drawButton(ctx, this.textRenderer, newBtnX, winY + 8, 102, 20, "+ NEW WAYPOINT",
-                newHover ? UiWidgets.BTN_ENABLED_HOVER : UiWidgets.BTN_ENABLED, 0, UiWidgets.contrastInk(UiWidgets.BTN_ENABLED));
+                newHover ? UiWidgets.BTN_ENABLED_HOVER : UiWidgets.BTN_ENABLED, 0xCC34D399, 0xFFFFFFFF);
 
         // Search box
         int searchX = winX + 14;
@@ -333,8 +353,8 @@ public class WaypointsScreen extends Screen {
     }
 
     private void renderEditorModal(DrawContext ctx, int mouseX, int mouseY, int accent) {
-        RenderUtils.drawSoftShadow(ctx, modalX, modalY, modalW, modalH, 6);
-        RenderUtils.drawCardBox(ctx, modalX, modalY, modalW, modalH, 6, UiWidgets.BG_WINDOW, UiWidgets.BORDER_STRONG, false);
+        RenderUtils.drawSoftShadow(ctx, modalX, modalY, modalW, modalH, 7);
+        RenderUtils.drawGlassCard(ctx, modalX, modalY, modalW, modalH, 7, 0xCC0D1D26, 0xDC08131A, 0x28E0FFFF, UiWidgets.BORDER_STRONG, false);
 
         // Header + live preview badge
         String title = editIndex >= 0 ? "Edit Waypoint" : "New Waypoint";
@@ -405,18 +425,18 @@ public class WaypointsScreen extends Screen {
         boolean cancelHover = UiWidgets.hit(mouseX, mouseY, lx, y, btnW, 22);
         boolean saveHover = UiWidgets.hit(mouseX, mouseY, lx + btnW + 8, y, iw - btnW - 8, 22);
         UiWidgets.drawButton(ctx, this.textRenderer, lx, y, btnW, 22, "Cancel",
-                cancelHover ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
+                cancelHover ? UiWidgets.BTN_DISABLED_HOVER : UiWidgets.BTN_DISABLED, 0xCCFB7185, 0xFFFFFFFF);
         UiWidgets.drawButton(ctx, this.textRenderer, lx + btnW + 8, y, iw - btnW - 8, 22, "Save Waypoint",
-                saveHover ? UiWidgets.BTN_ENABLED_HOVER : UiWidgets.BTN_ENABLED, 0, UiWidgets.contrastInk(UiWidgets.BTN_ENABLED));
+                saveHover ? UiWidgets.BTN_ENABLED_HOVER : UiWidgets.BTN_ENABLED, 0xCC34D399, 0xFFFFFFFF);
     }
 
     private void drawInputBox(DrawContext ctx, int x, int y, int w, int h, String value, String placeholder, boolean isFocused, int accent) {
-        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 3, UiWidgets.BG_INPUT);
-        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 3, isFocused ? accent : UiWidgets.BORDER_SUBTLE);
+        RenderUtils.drawGlassCard(ctx, x, y, w, h, 4, 0xA40A161E, 0xB4071118, 0x14E0FFFF,
+                isFocused ? accent : UiWidgets.BORDER_SUBTLE, false);
         boolean empty = value == null || value.isEmpty();
         String shown = empty ? placeholder : value;
         if (isFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L)) {
-            shown = (empty ? "" : value) + "_";
+            shown = (empty ? "" : value) + "|";
         }
         int col = empty && !isFocused ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY;
         String trimmed = this.textRenderer.trimToWidth(shown, Math.max(8, w - 10));
@@ -601,9 +621,12 @@ public class WaypointsScreen extends Screen {
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
         int mods = input.modifiers();
-        boolean ctrl = ((mods & GLFW.GLFW_MOD_CONTROL) != 0 || input.hasCtrl()) && (mods & GLFW.GLFW_MOD_ALT) == 0;
+        boolean shift = (mods & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean alt = (mods & GLFW.GLFW_MOD_ALT) != 0;
+        boolean ctrl = ((mods & GLFW.GLFW_MOD_CONTROL) != 0 || input.hasCtrl()) && !alt;
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {
+            lastFallbackChar = null;
             if (editorOpen && !directModal) {
                 editorOpen = false;
                 focused = FocusField.NONE;
@@ -615,10 +638,12 @@ public class WaypointsScreen extends Screen {
 
         if (editorOpen) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                lastFallbackChar = null;
                 commitEditor();
                 return true;
             }
             if (key == GLFW.GLFW_KEY_TAB) {
+                lastFallbackChar = null;
                 focused = switch (focused) {
                     case NAME -> FocusField.INITIAL;
                     case INITIAL -> FocusField.X;
@@ -630,25 +655,40 @@ public class WaypointsScreen extends Screen {
                 return true;
             }
             if (key == GLFW.GLFW_KEY_BACKSPACE && focused != FocusField.NONE) {
+                lastFallbackChar = null;
                 applyBackspace(ctrl);
                 return true;
             }
             if (key == GLFW.GLFW_KEY_V && ctrl && focused != FocusField.NONE) {
+                lastFallbackChar = null;
                 appendChars(readClipboardClean());
                 return true;
+            }
+            if (!ctrl && !alt && focused != FocusField.NONE && System.currentTimeMillis() >= suppressInitialCharUntilMs) {
+                tryAppendFallbackChar(key, shift);
             }
             return true;
         }
 
         if (focused == FocusField.SEARCH) {
             if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                lastFallbackChar = null;
                 searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
                 scrollOffset = 0;
                 return true;
             }
+            if (key == GLFW.GLFW_KEY_V && ctrl) {
+                lastFallbackChar = null;
+                appendChars(readClipboardClean());
+                return true;
+            }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                lastFallbackChar = null;
                 focused = FocusField.NONE;
                 return true;
+            }
+            if (!ctrl && !alt) {
+                tryAppendFallbackChar(key, shift);
             }
             return true;
         }
@@ -664,14 +704,84 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public boolean charTyped(CharInput input) {
-        if (input.isValidChar() && focused != FocusField.NONE) {
+        if (focused != FocusField.NONE) {
+            if (System.currentTimeMillis() < suppressInitialCharUntilMs) {
+                return true;
+            }
             String ch = input.asString();
             if (ch != null && !ch.isEmpty()) {
-                appendChars(ch);
-                return true;
+                int cp = ch.codePointAt(0);
+                if (cp >= 32 && cp != 127) {
+                    if (lastFallbackChar != null && lastFallbackField == focused
+                            && (System.currentTimeMillis() - lastFallbackMs) <= 65L) {
+                        String prev = lastFallbackChar;
+                        lastFallbackChar = null;
+                        if (!ch.equals(prev)) {
+                            replaceLastChar(ch);
+                        }
+                    } else {
+                        lastFallbackChar = null;
+                        appendChars(ch);
+                    }
+                    return true;
+                }
             }
         }
         return super.charTyped(input);
+    }
+
+    private void tryAppendFallbackChar(int key, boolean shift) {
+        String mapped = UiWidgets.mapKeyToFallbackChar(key, shift);
+        if (mapped == null || mapped.isEmpty()) return;
+        if (focused == FocusField.X || focused == FocusField.Y || focused == FocusField.Z) {
+            char c = mapped.charAt(0);
+            String cur = focused == FocusField.X ? xBuf : (focused == FocusField.Y ? yBuf : zBuf);
+            if (!((c >= '0' && c <= '9') || (c == '-' && cur.isEmpty()))) return;
+        } else if (focused == FocusField.HEX) {
+            if (sanitizeHex(mapped).isEmpty()) return;
+        }
+        appendChars(mapped);
+        lastFallbackChar = mapped;
+        lastFallbackField = focused;
+        lastFallbackMs = System.currentTimeMillis();
+    }
+
+    private void replaceLastChar(String ch) {
+        if (ch == null || ch.isEmpty()) return;
+        switch (focused) {
+            case SEARCH -> {
+                if (!searchQuery.isEmpty()) {
+                    searchQuery = clampLen(dropLast(searchQuery) + ch, 24);
+                    scrollOffset = 0;
+                }
+            }
+            case NAME -> {
+                if (!nameBuf.isEmpty()) nameBuf = clampLen(dropLast(nameBuf) + ch, 28);
+            }
+            case INITIAL -> {
+                if (!initialBuf.isEmpty()) {
+                    String trimmed = ch.trim().toUpperCase(Locale.ROOT);
+                    if (!trimmed.isEmpty()) initialBuf = clampLen(dropLast(initialBuf) + trimmed, 2);
+                }
+            }
+            case X -> {
+                if (!xBuf.isEmpty()) xBuf = appendInt(dropLast(xBuf), ch);
+            }
+            case Y -> {
+                if (!yBuf.isEmpty()) yBuf = appendInt(dropLast(yBuf), ch);
+            }
+            case Z -> {
+                if (!zBuf.isEmpty()) zBuf = appendInt(dropLast(zBuf), ch);
+            }
+            case HEX -> {
+                String clean = sanitizeHex(ch);
+                if (!clean.isEmpty() && hexBuf.length() > 1) {
+                    hexBuf = "#" + clampLen(hexBuf.substring(1, hexBuf.length() - 1) + clean, 6);
+                    tryApplyHex();
+                }
+            }
+            default -> {}
+        }
     }
 
     private void applyBackspace(boolean clearAll) {

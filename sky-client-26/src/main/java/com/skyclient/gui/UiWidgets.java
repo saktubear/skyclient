@@ -17,28 +17,31 @@ import java.util.Map;
  * cached text measurements, and minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xF00B0E14;
-    public static final int BG_HEADER = 0xF5090C11;
-    public static final int BG_SIDEBAR = 0xF20A0D13;
-    public static final int BG_CARD = 0xEB131822;
-    public static final int BG_CARD_HOVER = 0xF51A2130;
-    public static final int BG_CARD_ACTION = 0xEE0F131B;
-    public static final int BG_INPUT = 0xF2090C12;
-    public static final int BORDER_SUBTLE = 0x1EFFFFFF;
-    public static final int BORDER_STRONG = 0x38FFFFFF;
-    public static final int BORDER_ACCENT = 0xCCFACC15;
-    public static final int ACCENT_ICE = 0xFF38BDF8;
-    public static final int ACCENT_ICE_SOFT = 0xFF7DD3FC;
-    public static final int BTN_ENABLED = 0xFF10B981;
-    public static final int BTN_ENABLED_HOVER = 0xFF34D399;
-    public static final int BTN_DISABLED = 0xFFEF4444;
-    public static final int BTN_DISABLED_HOVER = 0xFFF87171;
-    public static final int CAT_ALL = 0xFF38BDF8;
+    public static final int BG_WINDOW = 0x9C0A151D;
+    public static final int BG_HEADER = 0xB809141C;
+    public static final int BG_SIDEBAR = 0xA4081219;
+    public static final int BG_CARD = 0x8E101D26;
+    public static final int BG_CARD_ON = 0xA812363E;
+    public static final int BG_CARD_HOVER = 0xAC162733;
+    public static final int BG_CARD_ON_HOVER = 0xBC18424B;
+    public static final int BG_CARD_ACTION = 0x9A0D1821;
+    public static final int BG_INPUT = 0xA2071118;
+    public static final int BORDER_SUBTLE = 0x2AB2DCE4;
+    public static final int BORDER_STRONG = 0x52D8F6FA;
+    public static final int BORDER_ON = 0xB834D399;
+    public static final int BORDER_ACCENT = 0xCC2DD4BF;
+    public static final int ACCENT_ICE = 0xFF2DD4BF;
+    public static final int ACCENT_ICE_SOFT = 0xFF7CEEE0;
+    public static final int BTN_ENABLED = 0xCC10B981;
+    public static final int BTN_ENABLED_HOVER = 0xE634D399;
+    public static final int BTN_DISABLED = 0xCCE11D48;
+    public static final int BTN_DISABLED_HOVER = 0xE6F43F5E;
+    public static final int CAT_ALL = 0xFF2DD4BF;
     public static final int CAT_NEW = 0xFF10B981;
-    public static final int CAT_TAG = 0xFF171D29;
-    public static final int TEXT_PRIMARY = 0xFFF1F5F9;
-    public static final int TEXT_SECONDARY = 0xFFCBD5E1;
-    public static final int TEXT_MUTED = 0xFF7F8DA3;
+    public static final int CAT_TAG = 0x9C101E28;
+    public static final int TEXT_PRIMARY = 0xFFF4FBFD;
+    public static final int TEXT_SECONDARY = 0xFFC7DAE0;
+    public static final int TEXT_MUTED = 0xFF7D959E;
 
     public static final Identifier SKY_CREST_TEX = Identifier.fromNamespaceAndPath("skyclient", "icon.png");
     public static final Identifier MODULE_ICONS_TEX = Identifier.fromNamespaceAndPath("skyclient", "textures/gui/module_icons.png");
@@ -142,14 +145,14 @@ public final class UiWidgets {
         ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
         ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
         RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF1F2227);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xCC101E28);
     }
 
     public static void drawDoubleGearIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color) {
         drawGearIcon(ctx, cx - 1, cy + 1, color);
         ctx.fill(cx + 2, cy - 5, cx + 4, cy - 1, color);
         ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
-        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xFF1F2227);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xCC101E28);
     }
 
     public static void drawPencilIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color) {
@@ -221,6 +224,9 @@ public final class UiWidgets {
                                      String label, boolean value, boolean hovered, int accent) {
         int bg = hovered ? BG_CARD_HOVER : BG_CARD;
         RenderUtils.drawRoundedRect(ctx, x, y, w, h, 5, bg);
+        if (w > 14 && h >= 18) {
+            ctx.fill(x + 5, y + 1, x + w - 5, y + 2, hovered ? 0x22E8FFFF : 0x12D4F4FA);
+        }
         RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, hovered ? BORDER_STRONG : BORDER_SUBTLE);
         drawSmooth(ctx, tr, label, x + 10, y + (h - tr.lineHeight) / 2 + 1, hovered ? TEXT_PRIMARY : TEXT_SECONDARY, false);
 
@@ -228,10 +234,8 @@ public final class UiWidgets {
         int pillH = 14;
         int px = x + w - pillW - 9;
         int py = y + (h - pillH) / 2;
-        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xFF2B303A);
-        if (!value) {
-            RenderUtils.drawRoundedOutline(ctx, px, py, pillW, pillH, 7, 0x22FFFFFF);
-        }
+        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xB80E1A22);
+        RenderUtils.drawRoundedOutline(ctx, px, py, pillW, pillH, 7, value ? 0x996EE7B7 : BORDER_SUBTLE);
         int knobX = value ? (px + pillW - 12) : (px + 2);
         RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, 0xFFFFFFFF);
     }
@@ -256,8 +260,8 @@ public final class UiWidgets {
     public static void drawButton(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
                                   String label, int bg, int border, int textCol) {
         RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
-        if (w > 12 && h >= 16 && (bg >>> 24) > 0x40) {
-            ctx.fill(x + 4, y + 1, x + w - 4, y + 2, 0x16FFFFFF);
+        if (w > 12 && h >= 16 && (bg >>> 24) > 0x30) {
+            ctx.fill(x + 4, y + 1, x + w - 4, y + 2, 0x26ECFFFF);
         }
         if ((border >>> 24) > 0) {
             RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, border);
@@ -268,6 +272,64 @@ public final class UiWidgets {
 
     public static boolean hit(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    public static void drawChevronDownIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color) {
+        ctx.fill(cx - 3, cy - 1, cx - 2, cy, color);
+        ctx.fill(cx - 2, cy, cx - 1, cy + 1, color);
+        ctx.fill(cx - 1, cy + 1, cx + 1, cy + 2, color);
+        ctx.fill(cx + 1, cy, cx + 2, cy + 1, color);
+        ctx.fill(cx + 2, cy - 1, cx + 3, cy, color);
+    }
+
+    /**
+     * Maps physical GLFW key codes (shared by GLFW and Mojmap InputConstants) to a printable fallback
+     * character so textboxes keep working even when charTyped is skipped or filtered by an OS/launcher.
+     */
+    public static String mapKeyToFallbackChar(int key, boolean shift) {
+        if (key >= 65 && key <= 90) { // A-Z
+            char c = (char) (shift ? key : (key + 32));
+            return String.valueOf(c);
+        }
+        if (key >= 48 && key <= 57) { // 0-9
+            if (!shift) return String.valueOf((char) key);
+            return switch (key) {
+                case 48 -> ")";
+                case 49 -> "!";
+                case 50 -> "@";
+                case 51 -> "#";
+                case 52 -> "$";
+                case 53 -> "%";
+                case 54 -> "^";
+                case 55 -> "&";
+                case 56 -> "*";
+                case 57 -> "(";
+                default -> null;
+            };
+        }
+        if (key >= 320 && key <= 329) { // KP_0..KP_9
+            return String.valueOf((char) ('0' + (key - 320)));
+        }
+        return switch (key) {
+            case 32 -> " ";              // SPACE
+            case 45 -> shift ? "_" : "-"; // - _
+            case 61 -> shift ? "+" : "="; // = +
+            case 91 -> shift ? "{" : "["; // [ {
+            case 93 -> shift ? "}" : "]"; // ] }
+            case 92 -> shift ? "|" : "\\"; // \ |
+            case 59 -> shift ? ":" : ";"; // ; :
+            case 39 -> shift ? "\"" : "'"; // ' "
+            case 44 -> shift ? "<" : ","; // , <
+            case 46 -> shift ? ">" : "."; // . >
+            case 47 -> shift ? "?" : "/"; // / ?
+            case 96 -> shift ? "~" : "`"; // ` ~
+            case 330 -> ".";              // KP_DECIMAL
+            case 331 -> "/";              // KP_DIVIDE
+            case 332 -> "*";              // KP_MULTIPLY
+            case 333 -> "-";              // KP_SUBTRACT
+            case 334 -> "+";              // KP_ADD
+            default -> null;
+        };
     }
 
     private static int moduleIconIndex(String moduleId) {

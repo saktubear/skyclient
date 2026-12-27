@@ -176,6 +176,36 @@ public final class RenderUtils {
         }
     }
 
+    public static void drawGlassCard(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int radius,
+                                     int topFill, int bottomFill, int sheenColor, int borderColor, boolean lowDetail) {
+        if (lowDetail) {
+            if ((topFill >>> 24) > 0) ctx.fillGradient(x, y, x + w, y + h, topFill, bottomFill);
+            if ((sheenColor >>> 24) > 0 && w > 8) ctx.fill(x + 2, y + 1, x + w - 2, y + 2, sheenColor);
+            if ((borderColor >>> 24) > 0) drawRectOutline(ctx, x, y, w, h, borderColor);
+            return;
+        }
+        int baseFill = lerpColor(topFill, bottomFill, 0.45f);
+        drawRoundedRect(ctx, x, y, w, h, radius, baseFill);
+        int inset = Math.max(2, Math.min(radius, 5));
+        if (w > inset * 2 && h > inset * 2) {
+            int topSheen = withAlpha(lerpColor(topFill, 0xFFE6FFFF, 0.22f), 0.14f);
+            int botShade = withAlpha(bottomFill, 0.22f);
+            ctx.fillGradient(x + inset - 1, y + 1, x + w - inset + 1, y + h / 2, topSheen, 0x00000000);
+            ctx.fillGradient(x + inset - 1, y + h / 2, x + w - inset + 1, y + h - 1, 0x00000000, botShade);
+        }
+        if ((sheenColor >>> 24) > 0 && w > radius * 2 + 2) {
+            ctx.fill(x + radius, y + 1, x + w - radius, y + 2, sheenColor);
+        }
+        if ((borderColor >>> 24) > 0) {
+            drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
+        }
+    }
+
+    public static void drawGlowHalo(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int radius, int glowColor) {
+        if ((glowColor >>> 24) == 0) return;
+        drawRoundedOutline(ctx, x - 1, y - 1, w + 2, h + 2, Math.min(8, radius + 1), glowColor);
+    }
+
     public static void drawRectOutline(GuiGraphicsExtractor ctx, int x, int y, int width, int height, int color) {
         ctx.fill(x, y, x + width, y + 1, color);
         ctx.fill(x, y + height - 1, x + width, y + height, color);
