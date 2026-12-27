@@ -59,6 +59,7 @@ public class SkyClient26Mod implements ClientModInitializer {
         mods.register(new HitboxModule());
         mods.register(new DamageTintModule());
         mods.register(new NametagsModule());
+        mods.register(new WaypointsModule());
 
         // Performance Modules
         mods.register(new PerformanceModeModule());
@@ -164,6 +165,9 @@ public class SkyClient26Mod implements ClientModInitializer {
 
     private static void renderSkyOverlaysAndHud(GuiGraphicsExtractor context, ModuleManager mods) {
         Minecraft mc = Minecraft.getInstance();
+        WaypointsModule wp = mods.get(WaypointsModule.class);
+        if (wp != null) wp.renderWorldMarkers(context, mc);
+
         DamageTintModule dmg = mods.get(DamageTintModule.class);
         if (dmg != null) dmg.renderOverlay(context, mc);
 

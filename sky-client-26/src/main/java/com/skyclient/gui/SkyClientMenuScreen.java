@@ -11,6 +11,7 @@ import com.skyclient.modules.hud.HudFeatureModule;
 import com.skyclient.modules.performance.PerformanceModeModule;
 import com.skyclient.modules.pvp.CrosshairModule;
 import com.skyclient.modules.settings.ClientThemeModule;
+import com.skyclient.modules.visuals.WaypointsModule;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -882,13 +883,27 @@ public class SkyClientMenuScreen extends Screen {
     private void renderWaypointsTab(GuiGraphicsExtractor ctx, int mouseX, int mouseY, int cx, int cy, int cw, int ch, int accent, boolean lowDetail) {
         UiWidgets.drawSmoothBold(ctx, this.font, "Waypoints", cx + 12, cy + 12, UiWidgets.TEXT_PRIMARY, false);
         UiWidgets.drawButton(ctx, this.font, cx + cw - 122, cy + 8, 110, 20,
-                "+ ADD AT PLAYER", UiWidgets.BTN_ENABLED, UiWidgets.BTN_ENABLED, UiWidgets.TEXT_PRIMARY);
+                "+ NEW WAYPOINT", UiWidgets.BTN_ENABLED, UiWidgets.BTN_ENABLED, UiWidgets.contrastInk(UiWidgets.BTN_ENABLED));
 
         List<WaypointManager.Waypoint> wps = WaypointManager.getInstance().getAll();
         int listY = cy + 34;
         int listH = ch - 44;
         maxScroll = Math.max(0, wps.size() * 34 - listH);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
+
+        String curDim = WaypointManager.DIM_OVERWORLD;
+        double px = 0, py = 64, pz = 0;
+        boolean hasPlayer = this.minecraft != null && this.minecraft.player != null;
+        if (hasPlayer) {
+            px = this.minecraft.player.getX();
+            py = this.minecraft.player.getY();
+            pz = this.minecraft.player.getZ();
+            if (this.minecraft.level != null) {
+                curDim = WaypointManager.normalizeDimension(this.minecraft.level.dimension().identifier().getPath());
+            }
+        }
+        WaypointsModule wpMod = ModuleManager.getInstance().get(WaypointsModule.class);
+        boolean allowCross = wpMod == null || wpMod.crossDimNetherOverworld.getValue();
 
         ctx.enableScissor(cx, listY, cx + cw, listY + listH);
         int y = listY - (int) Math.round(scrollOffset);
@@ -897,24 +912,44 @@ public class SkyClientMenuScreen extends Screen {
             WaypointManager.Waypoint wp = wps.get(i);
             if (y + 30 >= listY && y <= listY + listH) {
                 RenderUtils.drawCardBox(ctx, cx + 12, y, rowW, 28, 4, UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, lowDetail);
-                RenderUtils.drawRoundedRect(ctx, cx + 19, y + 8, 10, 12, 2, wp.getColor());
-                UiWidgets.drawSmoothBold(ctx, this.font, wp.getName(), cx + 35, y + 6, UiWidgets.TEXT_PRIMARY, false);
-                String meta = wp.getX() + ", " + wp.getY() + ", " + wp.getZ() + "  ·  " + wp.getDimension();
-                UiWidgets.drawSmooth(ctx, this.font, meta, cx + 35, y + 16, UiWidgets.TEXT_MUTED, false);
+                int badgeCol = wp.getColor() | 0xFF000000;
+                RenderUtils.drawRoundedRect(ctx, cx + 19, y + 6, 16, 16, 3, badgeCol);
+                String init = wp.getInitial();
+                int iw = this.font.width(init);
+                ctx.text(this.font, init, cx + 19 + (16 - iw) / 2, y + 10, UiWidgets.contrastInk(badgeCol), false);
+
+                UiWidgets.drawSmoothBold(ctx, this.font, wp.getName(), cx + 41, y + 5,
+                        wp.isEnabled() ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_MUTED, false);
+
+                String distStr = "";
+                if (hasPlayer) {
+                    double[] target = WaypointManager.projectCoordsForDimension(wp, curDim, allowCross);
+                    if (target != null) {
+                        double d = Math.sqrt(Math.pow(target[0] - px, 2) + Math.pow(target[1] - py, 2) + Math.pow(target[2] - pz, 2));
+                        distStr = "  ·  " + WaypointManager.formatDistance(d);
+                    }
+                }
+                String meta = wp.getX() + ", " + wp.getY() + ", " + wp.getZ() + "  ·  " + WaypointManager.dimensionShort(wp.getDimension()) + distStr;
+                UiWidgets.drawSmooth(ctx, this.font, meta, cx + 41, y + 16, UiWidgets.TEXT_MUTED, false);
 
                 int delX = cx + 12 + rowW - 26;
-                UiWidgets.drawButton(ctx, this.font, delX, y + 5, 20, 18, "×", 0xD8291B20, UiWidgets.BTN_DISABLED, UiWidgets.TEXT_PRIMARY);
-                int togX = delX - 58;
-                UiWidgets.drawButton(ctx, this.font, togX, y + 5, 52, 18,
+                UiWidgets.drawButton(ctx, this.font, delX, y + 5, 20, 18, "×", 0xD8291B20, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                int editX = delX - 42;
+                boolean editHover = UiWidgets.hit(mouseX, mouseY, editX, y + 5, 38, 18);
+                UiWidgets.drawButton(ctx, this.font, editX, y + 5, 38, 18, "EDIT",
+                        editHover ? UiWidgets.BG_CARD_HOVER : 0xE61B2230, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+                int togX = editX - 44;
+                UiWidgets.drawButton(ctx, this.font, togX, y + 5, 40, 18,
                         wp.isEnabled() ? "ON" : "OFF",
-                        wp.isEnabled() ? UiWidgets.BTN_ENABLED : UiWidgets.BTN_DISABLED, 0, UiWidgets.TEXT_PRIMARY);
+                        wp.isEnabled() ? UiWidgets.BTN_ENABLED : UiWidgets.BTN_DISABLED, 0,
+                        UiWidgets.contrastInk(wp.isEnabled() ? UiWidgets.BTN_ENABLED : UiWidgets.BTN_DISABLED));
             }
             y += 34;
         }
         ctx.disableScissor();
 
         if (wps.isEmpty()) {
-            UiWidgets.drawSmooth(ctx, this.font, "No waypoints yet. Click '+ ADD AT PLAYER' to save your location.",
+            UiWidgets.drawSmooth(ctx, this.font, "No waypoints yet. Click '+ NEW WAYPOINT' or press B in-game.",
                     cx + 12, listY + 18, UiWidgets.TEXT_MUTED, false);
         }
         drawScrollbar(ctx, cx + cw - 6, listY, listH);
@@ -1632,19 +1667,9 @@ public class SkyClientMenuScreen extends Screen {
 
     private boolean handleWaypointsClick(double mx, double my, int cx, int cy, int cw, int ch) {
         if (UiWidgets.hit(mx, my, cx + cw - 122, cy + 8, 110, 20)) {
-            int px = 0, py = 64, pz = 0;
-            String dim = "Overworld";
-            if (this.minecraft != null && this.minecraft.player != null) {
-                px = (int) Math.floor(this.minecraft.player.getX());
-                py = (int) Math.floor(this.minecraft.player.getY());
-                pz = (int) Math.floor(this.minecraft.player.getZ());
-                dim = this.minecraft.level != null ? this.minecraft.level.dimension().identifier().getPath() : "overworld";
+            if (this.minecraft != null) {
+                this.minecraft.gui.setScreen(new WaypointsScreen(this, true));
             }
-            int idx = WaypointManager.getInstance().getAll().size() + 1;
-            int col = ColorSetting.PALETTE_PRESETS[idx % ColorSetting.PALETTE_PRESETS.length];
-            WaypointManager.getInstance().add(new WaypointManager.Waypoint("Waypoint " + idx, px, py, pz, dim, col, true));
-            WaypointManager.getInstance().save();
-            showFlash("Waypoint saved");
             return true;
         }
 
@@ -1654,16 +1679,24 @@ public class SkyClientMenuScreen extends Screen {
         List<WaypointManager.Waypoint> wps = WaypointManager.getInstance().getAll();
         for (int i = 0; i < wps.size(); i++) {
             int delX = cx + 12 + rowW - 26;
-            int togX = delX - 58;
+            int editX = delX - 42;
+            int togX = editX - 44;
             if (UiWidgets.hit(mx, my, delX, y + 5, 20, 18)) {
                 WaypointManager.getInstance().remove(i);
                 WaypointManager.getInstance().save();
                 return true;
             }
-            if (UiWidgets.hit(mx, my, togX, y + 5, 52, 18)) {
+            if (UiWidgets.hit(mx, my, editX, y + 5, 38, 18)) {
+                if (this.minecraft != null) {
+                    this.minecraft.gui.setScreen(new WaypointsScreen(this, i));
+                }
+                return true;
+            }
+            if (UiWidgets.hit(mx, my, togX, y + 5, 40, 18)) {
                 WaypointManager.Waypoint wp = wps.get(i);
                 wp.setEnabled(!wp.isEnabled());
                 WaypointManager.getInstance().markDirty();
+                WaypointManager.getInstance().save();
                 return true;
             }
             y += 34;

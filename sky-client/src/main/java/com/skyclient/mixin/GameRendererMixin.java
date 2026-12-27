@@ -3,6 +3,7 @@ package com.skyclient.mixin;
 import com.skyclient.core.ModuleManager;
 import com.skyclient.modules.pvp.ZoomModule;
 import com.skyclient.modules.visuals.DamageTintModule;
+import com.skyclient.modules.visuals.WaypointsModule;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -20,10 +21,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void skyclient$applyZoomFov(Camera camera, float tickProgress, boolean changingFov, CallbackInfoReturnable<Float> cir) {
+        float fov = cir.getReturnValueF();
         ZoomModule zoom = ModuleManager.getInstance().get(ZoomModule.class);
         if (zoom != null) {
-            cir.setReturnValue(zoom.applyFov(cir.getReturnValueF()));
+            fov = zoom.applyFov(fov);
+            cir.setReturnValue(fov);
         }
+        WaypointsModule.updateCameraFov(fov);
+        WaypointsModule.updateCameraPosition(camera);
     }
 
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"), cancellable = true)

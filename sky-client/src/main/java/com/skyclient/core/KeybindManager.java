@@ -2,11 +2,13 @@ package com.skyclient.core;
 
 import com.skyclient.core.setting.KeybindSetting;
 import com.skyclient.gui.HudEditorScreen;
+import com.skyclient.gui.WaypointsScreen;
 import com.skyclient.modules.pvp.FreelookModule;
 import com.skyclient.modules.pvp.ToggleSneakModule;
 import com.skyclient.modules.pvp.ToggleSprintModule;
 import com.skyclient.modules.pvp.ZoomModule;
 import com.skyclient.modules.settings.ClientThemeModule;
+import com.skyclient.modules.visuals.WaypointsModule;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
@@ -26,6 +28,8 @@ public final class KeybindManager {
     private KeyBinding zoomKey;
     private KeyBinding toggleSprintKey;
     private KeyBinding toggleSneakKey;
+    private KeyBinding newWaypointKey;
+    private KeyBinding waypointsMenuKey;
 
     private KeybindManager() {}
 
@@ -68,6 +72,20 @@ public final class KeybindManager {
                 GLFW.GLFW_KEY_UNKNOWN,
                 SKY_CATEGORY
         ));
+
+        newWaypointKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.skyclient.new_waypoint",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_B,
+                SKY_CATEGORY
+        ));
+
+        waypointsMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.skyclient.waypoints_menu",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_U,
+                SKY_CATEGORY
+        ));
     }
 
     public KeyBinding getOpenHudEditorKey() {
@@ -108,6 +126,13 @@ public final class KeybindManager {
         if (toggleSneakKey != null && sneak != null) {
             toggleSneakKey.setBoundKey(sneak.sneakKey.toInputKey());
         }
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
+        if (newWaypointKey != null && waypoints != null) {
+            newWaypointKey.setBoundKey(waypoints.addWaypointKey.toInputKey());
+        }
+        if (waypointsMenuKey != null && waypoints != null) {
+            waypointsMenuKey.setBoundKey(waypoints.openMenuKey.toInputKey());
+        }
         KeyBinding.updateKeysByCode();
     }
 
@@ -121,6 +146,12 @@ public final class KeybindManager {
 
         ToggleSneakModule sneak = mods.get(ToggleSneakModule.class);
         if (sneak != null) sneak.sneakKey.syncWhileInScreen();
+
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
+        if (waypoints != null) {
+            waypoints.addWaypointKey.syncWhileInScreen();
+            waypoints.openMenuKey.syncWhileInScreen();
+        }
 
         for (Module m : mods.getAll()) {
             if (m.hasToggleKey()) {
@@ -136,6 +167,7 @@ public final class KeybindManager {
         ZoomModule zoom = mods.get(ZoomModule.class);
         ToggleSprintModule sprint = mods.get(ToggleSprintModule.class);
         ToggleSneakModule sneak = mods.get(ToggleSneakModule.class);
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
 
         if (client.currentScreen != null) {
             // Drain vanilla key presses and keep Sky Client key edges suppressed while a GUI is open
@@ -144,6 +176,8 @@ public final class KeybindManager {
             drainPressed(toggleSneakKey);
             drainPressed(freelookKey);
             drainPressed(zoomKey);
+            drainPressed(newWaypointKey);
+            drainPressed(waypointsMenuKey);
             syncAllWhileInScreen();
             if (freelook != null) freelook.handleKeyInput(client);
             if (zoom != null) zoom.handleKeyInput(client);
@@ -163,6 +197,37 @@ public final class KeybindManager {
             if (theme != null) theme.menuKey.suppressBriefly();
             client.setScreen(new HudEditorScreen());
             return;
+        }
+
+        // 1b. Waypoint Quick Add (B) & Waypoints Manager (U)
+        if (client.player != null && client.world != null) {
+            boolean openNewWp = (waypoints != null && waypoints.addWaypointKey.pollPressed());
+            if (!openNewWp && newWaypointKey != null) {
+                while (newWaypointKey.wasPressed()) {
+                    if (waypoints == null || waypoints.addWaypointKey.isUnbound()) {
+                        openNewWp = true;
+                    }
+                }
+            }
+            if (openNewWp) {
+                if (waypoints != null) waypoints.addWaypointKey.suppressBriefly();
+                client.setScreen(new WaypointsScreen(null, true));
+                return;
+            }
+
+            boolean openWpMenu = (waypoints != null && waypoints.openMenuKey.pollPressed());
+            if (!openWpMenu && waypointsMenuKey != null) {
+                while (waypointsMenuKey.wasPressed()) {
+                    if (waypoints == null || waypoints.openMenuKey.isUnbound()) {
+                        openWpMenu = true;
+                    }
+                }
+            }
+            if (openWpMenu) {
+                if (waypoints != null) waypoints.openMenuKey.suppressBriefly();
+                client.setScreen(new WaypointsScreen(null));
+                return;
+            }
         }
 
         // 2. Per-module toggle keybinds for every toggleable mod

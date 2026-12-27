@@ -3,11 +3,13 @@ package com.skyclient.core;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.skyclient.core.setting.KeybindSetting;
 import com.skyclient.gui.HudEditorScreen;
+import com.skyclient.gui.WaypointsScreen;
 import com.skyclient.modules.pvp.FreelookModule;
 import com.skyclient.modules.pvp.ToggleSneakModule;
 import com.skyclient.modules.pvp.ToggleSprintModule;
 import com.skyclient.modules.pvp.ZoomModule;
 import com.skyclient.modules.settings.ClientThemeModule;
+import com.skyclient.modules.visuals.WaypointsModule;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -25,6 +27,8 @@ public final class KeybindManager {
     private KeyMapping zoomKey;
     private KeyMapping toggleSprintKey;
     private KeyMapping toggleSneakKey;
+    private KeyMapping newWaypointKey;
+    private KeyMapping waypointsMenuKey;
 
     private KeybindManager() {}
 
@@ -67,6 +71,20 @@ public final class KeybindManager {
                 InputConstants.UNKNOWN.getValue(),
                 SKY_CATEGORY
         ));
+
+        newWaypointKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.skyclient.new_waypoint",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_B,
+                SKY_CATEGORY
+        ));
+
+        waypointsMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.skyclient.waypoints_menu",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_U,
+                SKY_CATEGORY
+        ));
     }
 
     public KeyMapping getOpenHudEditorKey() {
@@ -103,6 +121,13 @@ public final class KeybindManager {
         if (toggleSneakKey != null && sneak != null) {
             toggleSneakKey.setKey(sneak.sneakKey.toInputKey());
         }
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
+        if (newWaypointKey != null && waypoints != null) {
+            newWaypointKey.setKey(waypoints.addWaypointKey.toInputKey());
+        }
+        if (waypointsMenuKey != null && waypoints != null) {
+            waypointsMenuKey.setKey(waypoints.openMenuKey.toInputKey());
+        }
         KeyMapping.resetMapping();
     }
 
@@ -116,6 +141,12 @@ public final class KeybindManager {
 
         ToggleSneakModule sneak = mods.get(ToggleSneakModule.class);
         if (sneak != null) sneak.sneakKey.syncWhileInScreen();
+
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
+        if (waypoints != null) {
+            waypoints.addWaypointKey.syncWhileInScreen();
+            waypoints.openMenuKey.syncWhileInScreen();
+        }
 
         for (Module m : mods.getAll()) {
             if (m.hasToggleKey()) {
@@ -131,6 +162,7 @@ public final class KeybindManager {
         ZoomModule zoom = mods.get(ZoomModule.class);
         ToggleSprintModule sprint = mods.get(ToggleSprintModule.class);
         ToggleSneakModule sneak = mods.get(ToggleSneakModule.class);
+        WaypointsModule waypoints = mods.get(WaypointsModule.class);
 
         if (client.gui.screen() != null) {
             drainPressed(openHudEditorKey);
@@ -138,6 +170,8 @@ public final class KeybindManager {
             drainPressed(toggleSneakKey);
             drainPressed(freelookKey);
             drainPressed(zoomKey);
+            drainPressed(newWaypointKey);
+            drainPressed(waypointsMenuKey);
             syncAllWhileInScreen();
             if (freelook != null) freelook.handleKeyInput(client);
             if (zoom != null) zoom.handleKeyInput(client);
@@ -156,6 +190,36 @@ public final class KeybindManager {
             if (theme != null) theme.menuKey.suppressBriefly();
             client.gui.setScreen(new HudEditorScreen());
             return;
+        }
+
+        if (client.player != null && client.level != null) {
+            boolean openNewWp = (waypoints != null && waypoints.addWaypointKey.pollPressed());
+            if (!openNewWp && newWaypointKey != null) {
+                while (newWaypointKey.consumeClick()) {
+                    if (waypoints == null || waypoints.addWaypointKey.isUnbound()) {
+                        openNewWp = true;
+                    }
+                }
+            }
+            if (openNewWp) {
+                if (waypoints != null) waypoints.addWaypointKey.suppressBriefly();
+                client.gui.setScreen(new WaypointsScreen(null, true));
+                return;
+            }
+
+            boolean openWpMenu = (waypoints != null && waypoints.openMenuKey.pollPressed());
+            if (!openWpMenu && waypointsMenuKey != null) {
+                while (waypointsMenuKey.consumeClick()) {
+                    if (waypoints == null || waypoints.openMenuKey.isUnbound()) {
+                        openWpMenu = true;
+                    }
+                }
+            }
+            if (openWpMenu) {
+                if (waypoints != null) waypoints.openMenuKey.suppressBriefly();
+                client.gui.setScreen(new WaypointsScreen(null));
+                return;
+            }
         }
 
         for (Module m : mods.getAll()) {
