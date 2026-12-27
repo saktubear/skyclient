@@ -9,6 +9,7 @@ import com.skyclient.modules.visuals.WaypointsModule;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.InputUtil;
@@ -77,6 +78,11 @@ public class WaypointsScreen extends Screen {
     private long nextBackspaceRepeatMs = 0L;
     private long lastBackspaceEventMs = 0L;
 
+    // Native Minecraft TextFieldWidget backing all custom-rendered textboxes (IME/Wayland/X11 safe)
+    private TextFieldWidget nativeInput = null;
+    private boolean syncingNativeInput = false;
+    private FocusField lastSyncedField = FocusField.NONE;
+
     private int winX, winY, winW, winH;
     private int modalX, modalY, modalW, modalH;
 
@@ -114,11 +120,14 @@ public class WaypointsScreen extends Screen {
         }
         computeLayout();
         pollInitialized = false;
+        ensureNativeInput();
+        syncNativeFocusIfNeeded(true);
     }
 
     @Override
     public void tick() {
         super.tick();
+        syncNativeFocusIfNeeded(false);
         pollTextInputFallback();
     }
 
@@ -518,9 +527,11 @@ public class WaypointsScreen extends Screen {
         }
         if (UiWidgets.hit(mx, my, winX + 14, winY + 44, winW - 28, 20)) {
             focused = FocusField.SEARCH;
+            syncNativeFocusIfNeeded(true);
             return true;
         }
         focused = FocusField.NONE;
+        syncNativeFocusIfNeeded(true);
 
         int listY = winY + 72;
         int listH = winH - 100;
@@ -564,14 +575,14 @@ public class WaypointsScreen extends Screen {
         int iw = modalW - 28;
         int y = modalY + 45;
 
-        if (UiWidgets.hit(mx, my, lx, y, iw - 54, 19)) { focused = FocusField.NAME; return true; }
-        if (UiWidgets.hit(mx, my, lx + iw - 48, y, 48, 19)) { focused = FocusField.INITIAL; return true; }
+        if (UiWidgets.hit(mx, my, lx, y, iw - 54, 19)) { focused = FocusField.NAME; syncNativeFocusIfNeeded(true); return true; }
+        if (UiWidgets.hit(mx, my, lx + iw - 48, y, 48, 19)) { focused = FocusField.INITIAL; syncNativeFocusIfNeeded(true); return true; }
         y += 37;
 
         int coordW = (iw - 12) / 3;
-        if (UiWidgets.hit(mx, my, lx, y, coordW, 19)) { focused = FocusField.X; return true; }
-        if (UiWidgets.hit(mx, my, lx + coordW + 6, y, coordW, 19)) { focused = FocusField.Y; return true; }
-        if (UiWidgets.hit(mx, my, lx + (coordW + 6) * 2, y, iw - (coordW + 6) * 2, 19)) { focused = FocusField.Z; return true; }
+        if (UiWidgets.hit(mx, my, lx, y, coordW, 19)) { focused = FocusField.X; syncNativeFocusIfNeeded(true); return true; }
+        if (UiWidgets.hit(mx, my, lx + coordW + 6, y, coordW, 19)) { focused = FocusField.Y; syncNativeFocusIfNeeded(true); return true; }
+        if (UiWidgets.hit(mx, my, lx + (coordW + 6) * 2, y, iw - (coordW + 6) * 2, 19)) { focused = FocusField.Z; syncNativeFocusIfNeeded(true); return true; }
         y += 26;
 
         int dimBtnW = (iw - 8) / 2;
@@ -596,6 +607,7 @@ public class WaypointsScreen extends Screen {
         }
         if (UiWidgets.hit(mx, my, lx + iw - 68, y - 1, 68, 19)) {
             focused = FocusField.HEX;
+            syncNativeFocusIfNeeded(true);
             return true;
         }
         y += 28;
@@ -613,6 +625,7 @@ public class WaypointsScreen extends Screen {
             } else {
                 editorOpen = false;
                 focused = FocusField.NONE;
+                syncNativeFocusIfNeeded(true);
             }
             return true;
         }
@@ -621,6 +634,7 @@ public class WaypointsScreen extends Screen {
             return true;
         }
         focused = FocusField.NONE;
+        syncNativeFocusIfNeeded(true);
         return true;
     }
 
@@ -670,48 +684,23 @@ public class WaypointsScreen extends Screen {
                     case Z -> FocusField.HEX;
                     default -> FocusField.NAME;
                 };
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE && focused != FocusField.NONE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                applyBackspace(ctrl);
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_V && ctrl && focused != FocusField.NONE) {
-                lastFallbackChar = null;
-                appendChars(readClipboardClean());
-                return true;
-            }
-            if (!ctrl && !alt && focused != FocusField.NONE && System.currentTimeMillis() >= suppressInitialCharUntilMs) {
-                tryAppendFallbackChar(key, scancode, shift, caps);
+            if (focused != FocusField.NONE) {
+                handleNativeKeyOrFallback(input, key, scancode, shift, caps, ctrl, alt, System.currentTimeMillis() >= suppressInitialCharUntilMs);
             }
             return true;
         }
 
         if (focused == FocusField.SEARCH) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
-                scrollOffset = 0;
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_V && ctrl) {
-                lastFallbackChar = null;
-                appendChars(readClipboardClean());
-                return true;
-            }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
                 lastFallbackChar = null;
                 focused = FocusField.NONE;
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, scancode, shift, caps);
-            }
+            handleNativeKeyOrFallback(input, key, scancode, shift, caps, ctrl, alt, true);
             return true;
         }
 
@@ -722,6 +711,165 @@ public class WaypointsScreen extends Screen {
             return true;
         }
         return super.keyPressed(input);
+    }
+
+    private void handleNativeKeyOrFallback(KeyInput input, int key, int scancode,
+                                           boolean shift, boolean caps, boolean ctrl, boolean alt, boolean allowChar) {
+        ensureNativeInput();
+        syncNativeFocusIfNeeded(false);
+        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            lastFallbackChar = null;
+            lastBackspaceEventMs = System.currentTimeMillis();
+            prevBackspaceDown = true;
+            if (ctrl) {
+                applyPolledBackspace(true);
+                syncNativeValueFromField();
+                return;
+            }
+        }
+        if (key == GLFW.GLFW_KEY_V && ctrl) {
+            lastFallbackChar = null;
+            appendChars(readClipboardClean());
+            syncNativeValueFromField();
+            return;
+        }
+        if (!allowChar && key != GLFW.GLFW_KEY_BACKSPACE) {
+            return;
+        }
+        boolean handled = false;
+        if (nativeInput != null) {
+            try {
+                handled = nativeInput.keyPressed(input);
+            } catch (Throwable ignored) {}
+        }
+        if (handled) {
+            markKeyEventHandled(key);
+            return;
+        }
+        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            applyPolledBackspace(false);
+            syncNativeValueFromField();
+            return;
+        }
+        if (!ctrl && !alt && allowChar) {
+            tryAppendFallbackChar(key, scancode, shift, caps);
+        }
+    }
+
+    private void ensureNativeInput() {
+        if (nativeInput != null) return;
+        nativeInput = new TextFieldWidget(this.textRenderer, -1000, -1000, 200, 16, Text.literal("WaypointInput"));
+        nativeInput.setDrawsBackground(false);
+        nativeInput.setVisible(true);
+        nativeInput.setEditable(true);
+        nativeInput.setFocusUnlocked(true);
+        nativeInput.setMaxLength(28);
+        nativeInput.setChangedListener(this::onNativeInputChanged);
+        this.addSelectableChild(nativeInput);
+    }
+
+    private void onNativeInputChanged(String newVal) {
+        if (syncingNativeInput || newVal == null || focused == FocusField.NONE) return;
+        lastCharEventMs = System.currentTimeMillis();
+        String corrected = newVal;
+        switch (focused) {
+            case SEARCH -> {
+                corrected = clampLen(newVal, 24);
+                searchQuery = corrected;
+                scrollOffset = 0;
+            }
+            case NAME -> {
+                corrected = clampLen(newVal, 28);
+                nameBuf = corrected;
+            }
+            case INITIAL -> {
+                corrected = clampLen(newVal.trim().toUpperCase(Locale.ROOT), 2);
+                initialBuf = corrected;
+            }
+            case X -> {
+                corrected = appendInt("", newVal);
+                xBuf = corrected;
+            }
+            case Y -> {
+                corrected = appendInt("", newVal);
+                yBuf = corrected;
+            }
+            case Z -> {
+                corrected = appendInt("", newVal);
+                zBuf = corrected;
+            }
+            case HEX -> {
+                corrected = "#" + sanitizeHex(newVal);
+                hexBuf = corrected;
+                tryApplyHex();
+            }
+            default -> {}
+        }
+        if (!corrected.equals(newVal) && nativeInput != null) {
+            syncingNativeInput = true;
+            nativeInput.setText(corrected);
+            nativeInput.setCursorToEnd(false);
+            syncingNativeInput = false;
+        }
+    }
+
+    private String valueForField(FocusField field) {
+        return switch (field) {
+            case SEARCH -> searchQuery;
+            case NAME -> nameBuf;
+            case INITIAL -> initialBuf;
+            case X -> xBuf;
+            case Y -> yBuf;
+            case Z -> zBuf;
+            case HEX -> hexBuf;
+            default -> "";
+        };
+    }
+
+    private int maxLenForField(FocusField field) {
+        return switch (field) {
+            case SEARCH -> 24;
+            case NAME -> 28;
+            case INITIAL -> 2;
+            case X, Y, Z -> 9;
+            case HEX -> 7;
+            default -> 28;
+        };
+    }
+
+    private void syncNativeFocusIfNeeded(boolean forceReset) {
+        ensureNativeInput();
+        if (focused == FocusField.NONE) {
+            if (forceReset || lastSyncedField != FocusField.NONE) {
+                lastSyncedField = FocusField.NONE;
+                nativeInput.setFocused(false);
+                this.setFocused(null);
+            }
+            return;
+        }
+        if (forceReset || lastSyncedField != focused) {
+            lastSyncedField = focused;
+            syncingNativeInput = true;
+            nativeInput.setMaxLength(maxLenForField(focused));
+            nativeInput.setText(valueForField(focused));
+            nativeInput.setCursorToEnd(false);
+            syncingNativeInput = false;
+        }
+        if (!nativeInput.isFocused()) {
+            nativeInput.setFocused(true);
+        }
+        if (this.getFocused() != nativeInput) {
+            this.setFocused(nativeInput);
+        }
+    }
+
+    private void syncNativeValueFromField() {
+        if (nativeInput == null || focused == FocusField.NONE) return;
+        syncingNativeInput = true;
+        nativeInput.setMaxLength(maxLenForField(focused));
+        nativeInput.setText(valueForField(focused));
+        nativeInput.setCursorToEnd(false);
+        syncingNativeInput = false;
     }
 
     @Override
@@ -743,8 +891,17 @@ public class WaypointsScreen extends Screen {
                         if (!ch.equals(prev)) {
                             replaceLastChar(ch);
                         }
-                    } else {
-                        lastFallbackChar = null;
+                        return true;
+                    }
+                    lastFallbackChar = null;
+                    ensureNativeInput();
+                    syncNativeFocusIfNeeded(false);
+                    String before = nativeInput.getText();
+                    boolean handled = false;
+                    try {
+                        handled = nativeInput.charTyped(input);
+                    } catch (Throwable ignored) {}
+                    if (!handled && nativeInput.getText().equals(before)) {
                         appendChars(ch);
                     }
                     return true;
@@ -919,6 +1076,7 @@ public class WaypointsScreen extends Screen {
             }
             default -> {}
         }
+        syncNativeValueFromField();
     }
 
     private void applyBackspace(boolean clearAll) {
@@ -934,6 +1092,7 @@ public class WaypointsScreen extends Screen {
             }
             default -> {}
         }
+        syncNativeValueFromField();
     }
 
     private void appendChars(String raw) {
@@ -960,6 +1119,7 @@ public class WaypointsScreen extends Screen {
             }
             default -> {}
         }
+        syncNativeValueFromField();
     }
 
     private void tryApplyHex() {

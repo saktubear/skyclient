@@ -8,18 +8,29 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Writer;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -301,9 +312,148 @@ public final class ConfigManager {
     }
 
     private static final String SHARE_PREFIX = "SKY1:";
+    private static final String SHARE_API_URL = "https://skyclient.cyou/api/share";
+    private static final Pattern SHORT_CODE_PATTERN = Pattern.compile("^[A-HJ-NP-Z2-9]{6,7}$");
     private static final int MAX_SHARE_CODE_CHARS = 32768;
     private static final int MAX_SHARE_JSON_BYTES = 65536;
+    private static final int SHARE_HTTP_TIMEOUT_MS = 6000;
     private static final Gson COMPACT_GSON = new Gson();
+
+    public static String normalizeShortShareCode(String raw) {
+        if (raw == null) return "";
+        return raw.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "");
+    }
+
+    public static boolean isShortShareCode(String raw) {
+        return SHORT_CODE_PATTERN.matcher(normalizeShortShareCode(raw)).matches();
+    }
+
+    /**
+     * Generates a SKY1 payload on the caller thread, then uploads it asynchronously to
+     * https://skyclient.cyou/api/share to receive a short 6-7 character code.
+     * Callback receives (codeOrFallback, isShortCode). If the server is unreachable or
+     * not configured, falls back cleanly to the offline SKY1 payload (isShortCode=false).
+     */
+    public void exportShortShareCode(BiConsumer<String, Boolean> onComplete) {
+        String payload = exportShareCode();
+        if (payload.isEmpty()) {
+            onComplete.accept("", false);
+            return;
+        }
+        Thread worker = new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                JsonObject req = new JsonObject();
+                req.addProperty("payload", payload);
+                byte[] body = COMPACT_GSON.toJson(req).getBytes(StandardCharsets.UTF_8);
+
+                conn = (HttpURLConnection) URI.create(SHARE_API_URL).toURL().openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(SHARE_HTTP_TIMEOUT_MS);
+                conn.setReadTimeout(SHARE_HTTP_TIMEOUT_MS);
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "SkyClient/1.0");
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(body);
+                }
+
+                int status = conn.getResponseCode();
+                if (status >= 200 && status < 300) {
+                    String respText = readHttpStream(conn.getInputStream());
+                    JsonElement el = JsonParser.parseString(respText);
+                    if (el.isJsonObject() && el.getAsJsonObject().has("code")) {
+                        String code = normalizeShortShareCode(el.getAsJsonObject().get("code").getAsString());
+                        if (SHORT_CODE_PATTERN.matcher(code).matches()) {
+                            onComplete.accept(code, true);
+                            return;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.warn("Short share code API unavailable; falling back to offline SKY1 code", e);
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            onComplete.accept(payload, false);
+        }, "SkyClient-ShareExport");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /**
+     * Resolves a 6-7 character short code asynchronously into its SKY1 payload via
+     * https://skyclient.cyou/api/share?code=XXXXXX.
+     */
+    public void fetchSharePayloadAsync(String rawCode, Consumer<String> onPayloadReady, Consumer<String> onError) {
+        String code = normalizeShortShareCode(rawCode);
+        if (!SHORT_CODE_PATTERN.matcher(code).matches()) {
+            onError.accept("Enter a 6-7 char code (or SKY1:)");
+            return;
+        }
+        Thread worker = new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String url = SHARE_API_URL + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8);
+                conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(SHARE_HTTP_TIMEOUT_MS);
+                conn.setReadTimeout(SHARE_HTTP_TIMEOUT_MS);
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "SkyClient/1.0");
+
+                int status = conn.getResponseCode();
+                if (status >= 200 && status < 300) {
+                    String respText = readHttpStream(conn.getInputStream());
+                    JsonElement el = JsonParser.parseString(respText);
+                    if (el.isJsonObject() && el.getAsJsonObject().has("payload")) {
+                        String payload = el.getAsJsonObject().get("payload").getAsString();
+                        if (payload != null && payload.startsWith(SHARE_PREFIX)) {
+                            onPayloadReady.accept(payload);
+                            return;
+                        }
+                    }
+                    onError.accept("Invalid response from share server");
+                    return;
+                }
+                if (status == 404) {
+                    onError.accept("Share code not found or expired");
+                    return;
+                }
+                if (status == 503) {
+                    onError.accept("Short codes not configured on server yet");
+                    return;
+                }
+                onError.accept("Share server error (" + status + ")");
+            } catch (Exception e) {
+                LOGGER.warn("Failed fetching share code {}", code, e);
+                onError.accept("Could not reach skyclient.cyou");
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }, "SkyClient-ShareImport");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static String readHttpStream(InputStream in) throws IOException {
+        if (in == null) return "";
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            char[] buf = new char[1024];
+            int total = 0;
+            int read;
+            while ((read = br.read(buf)) != -1) {
+                total += read;
+                if (total > MAX_SHARE_CODE_CHARS + 4096) {
+                    throw new IOException("Share response exceeds safety limit");
+                }
+                sb.append(buf, 0, read);
+            }
+            return sb.toString();
+        }
+    }
 
     /**
      * Exports all registered modules (enabled + settings) and HUD element layouts
@@ -335,7 +485,7 @@ public final class ConfigManager {
         }
         String trimmed = rawInput.trim().replaceAll("\\s+", "");
         if (!trimmed.startsWith(SHARE_PREFIX)) {
-            throw new IllegalArgumentException("Invalid code (must start with SKY1:)");
+            throw new IllegalArgumentException("Enter a 6-7 char code or SKY1: payload");
         }
         if (trimmed.length() <= SHARE_PREFIX.length()) {
             throw new IllegalArgumentException("Share code is missing data");

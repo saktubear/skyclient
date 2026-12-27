@@ -14,6 +14,7 @@ import com.skyclient.modules.settings.ClientThemeModule;
 import com.skyclient.modules.visuals.WaypointsModule;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -72,6 +73,8 @@ public class SkyClientMenuScreen extends Screen {
     private KeybindSetting listeningKeybind = null;
     private String shareCodeInput = "";
     private boolean shareCodeFocused = false;
+    private boolean shareBusy = false;
+    private boolean importBusy = false;
 
     // Custom HSV + Hex Color Picker modal state
     private boolean colorPickerOpen = false;
@@ -108,6 +111,11 @@ public class SkyClientMenuScreen extends Screen {
     private long nextBackspaceRepeatMs = 0L;
     private long lastBackspaceEventMs = 0L;
 
+    // Native Minecraft EditBox backing all custom-rendered textboxes (IME/Wayland/X11 safe)
+    private EditBox nativeInput = null;
+    private boolean syncingNativeInput = false;
+    private int lastSyncedTarget = 0;
+
     // Window layout geometry (recomputed only when dimensions change)
     private int lastW = -1, lastH = -1;
     private int winX, winY, winW, winH;
@@ -137,6 +145,13 @@ public class SkyClientMenuScreen extends Screen {
             this.optionsModule = ModuleManager.getInstance().getById(directHudElement.getModuleId());
             this.optionsTab = OptionsTab.APPEARANCE;
         }
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        ensureNativeInput();
+        syncNativeFocusIfNeeded(true);
     }
 
     @Override
@@ -1119,7 +1134,7 @@ public class SkyClientMenuScreen extends Screen {
         RenderUtils.drawCardBox(ctx, inputX, inputY, inputW, 20, 4, UiWidgets.BG_INPUT,
                 shareCodeFocused ? accent : UiWidgets.BORDER_SUBTLE, lowDetail);
         String preview = shareCodeInput.isEmpty()
-                ? (shareCodeFocused ? "|" : "Paste SKY1: share code here...")
+                ? (shareCodeFocused ? "|" : "Enter 6-7 char code (or SKY1:)...")
                 : (shareCodeInput + (shareCodeFocused ? "|" : ""));
         UiWidgets.drawSmooth(ctx, this.font,
                 UiWidgets.cachedTrimSmooth(this.font, preview, inputW - 12),
@@ -1132,9 +1147,9 @@ public class SkyClientMenuScreen extends Screen {
 
         int btnY = y + 34;
         UiWidgets.drawButton(ctx, this.font, x + 8, btnY, 108, 20,
-                "COPY CODE", UiWidgets.BTN_ENABLED, UiWidgets.BTN_ENABLED, UiWidgets.TEXT_PRIMARY);
+                shareBusy ? "SHARING..." : "SHARE CODE", UiWidgets.BTN_ENABLED, UiWidgets.BTN_ENABLED, UiWidgets.TEXT_PRIMARY);
         UiWidgets.drawButton(ctx, this.font, x + 122, btnY, 114, 20,
-                "IMPORT CODE", 0xE6222732, UiWidgets.BORDER_STRONG, UiWidgets.TEXT_PRIMARY);
+                importBusy ? "LOADING..." : "IMPORT CODE", 0xE6222732, UiWidgets.BORDER_STRONG, UiWidgets.TEXT_PRIMARY);
         UiWidgets.drawButton(ctx, this.font, x + 242, btnY, 96, 20,
                 "PASTE CLIPBOARD", 0xE61A1F28, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
 
@@ -1355,6 +1370,7 @@ public class SkyClientMenuScreen extends Screen {
                         shareCodeFocused = false;
                         searchFocused = false;
                         newProfileName = "";
+                        syncNativeFocusIfNeeded(true);
                     }
                     return true;
                 }
@@ -1372,6 +1388,7 @@ public class SkyClientMenuScreen extends Screen {
                             creatingProfile = false;
                             searchFocused = false;
                             shareCodeFocused = false;
+                            syncNativeFocusIfNeeded(true);
                             return true;
                         }
                         if (UiWidgets.hit(mx, my, sx + sidebarW - 38, py + 3, 12, 15)) {
@@ -1432,6 +1449,7 @@ public class SkyClientMenuScreen extends Screen {
                 shareCodeFocused = false;
                 creatingProfile = false;
                 renamingProfile = null;
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
             if (UiWidgets.hit(mx, my, sortX, fy, 15, 16)) {
@@ -1896,42 +1914,48 @@ public class SkyClientMenuScreen extends Screen {
         if (UiWidgets.hit(mx, my, inputX, inputY, inputW, 20)) {
             shareCodeFocused = true;
             searchFocused = false;
+            syncNativeFocusIfNeeded(true);
             return true;
         }
         if (clearW > 0 && UiWidgets.hit(mx, my, inputX + inputW + 4, inputY, clearW, 20)) {
             shareCodeInput = "";
             shareCodeFocused = false;
+            syncNativeFocusIfNeeded(true);
             showFlash("Cleared share code");
             return true;
         }
 
         int btnY = y + 34;
         if (UiWidgets.hit(mx, my, x + 8, btnY, 108, 20)) {
-            String code = ConfigManager.getInstance().exportShareCode();
-            if (!code.isEmpty()) {
-                shareCodeInput = code;
-                if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
-                    this.minecraft.keyboardHandler.setClipboard(code);
+            if (shareBusy || importBusy) return true;
+            shareBusy = true;
+            showFlash("Creating short code...");
+            ConfigManager.getInstance().exportShortShareCode((code, isShort) -> {
+                if (this.minecraft == null) {
+                    shareBusy = false;
+                    return;
                 }
-                showFlash("Copied share code (" + code.length() + " chars)");
-            } else {
-                showFlash("Failed to export share code");
-            }
+                this.minecraft.execute(() -> {
+                    shareBusy = false;
+                    if (code != null && !code.isEmpty()) {
+                        shareCodeInput = code;
+                        syncNativeValueFromField(4);
+                        if (this.minecraft != null && this.minecraft.keyboardHandler != null) {
+                            this.minecraft.keyboardHandler.setClipboard(code);
+                        }
+                        showFlash(isShort
+                                ? ("Copied short code: " + code)
+                                : ("Server offline — copied SKY1 code"));
+                    } else {
+                        showFlash("Failed to export share code");
+                    }
+                });
+            });
             return true;
         }
         if (UiWidgets.hit(mx, my, x + 122, btnY, 114, 20)) {
-            String raw = shareCodeInput;
-            if (raw.isBlank() && this.minecraft != null && this.minecraft.keyboardHandler != null) {
-                raw = this.minecraft.keyboardHandler.getClipboard();
-                if (raw != null) shareCodeInput = raw.trim().replaceAll("\\s+", "");
-            }
-            try {
-                String summary = ConfigManager.getInstance().importShareCode(raw);
-                markFilterDirty();
-                showFlash(summary);
-            } catch (IllegalArgumentException ex) {
-                showFlash(ex.getMessage());
-            }
+            if (shareBusy || importBusy) return true;
+            triggerShareImport();
             return true;
         }
         if (UiWidgets.hit(mx, my, x + 242, btnY, 96, 20)) {
@@ -1939,9 +1963,14 @@ public class SkyClientMenuScreen extends Screen {
                 String clip = this.minecraft.keyboardHandler.getClipboard();
                 if (clip != null && !clip.isBlank()) {
                     String cleaned = clip.trim().replaceAll("\\s+", "");
-                    if (cleaned.length() > 32768) cleaned = cleaned.substring(0, 32768);
+                    if (ConfigManager.isShortShareCode(cleaned)) {
+                        cleaned = ConfigManager.normalizeShortShareCode(cleaned);
+                    } else if (cleaned.length() > 32768) {
+                        cleaned = cleaned.substring(0, 32768);
+                    }
                     shareCodeInput = cleaned;
-                    showFlash("Pasted " + cleaned.length() + " chars");
+                    syncNativeValueFromField(4);
+                    showFlash(cleaned.length() <= 7 ? ("Pasted code: " + cleaned) : ("Pasted " + cleaned.length() + " chars"));
                 } else {
                     showFlash("Clipboard is empty");
                 }
@@ -1949,7 +1978,71 @@ public class SkyClientMenuScreen extends Screen {
             return true;
         }
         shareCodeFocused = false;
+        syncNativeFocusIfNeeded(true);
         return false;
+    }
+
+    private void triggerShareImport() {
+        String raw = shareCodeInput;
+        if (raw.isBlank() && this.minecraft != null && this.minecraft.keyboardHandler != null) {
+            String clip = this.minecraft.keyboardHandler.getClipboard();
+            if (clip != null) {
+                raw = clip.trim().replaceAll("\\s+", "");
+                shareCodeInput = ConfigManager.isShortShareCode(raw)
+                        ? ConfigManager.normalizeShortShareCode(raw)
+                        : raw;
+                syncNativeValueFromField(4);
+            }
+        }
+        String trimmed = raw == null ? "" : raw.trim().replaceAll("\\s+", "");
+        if (trimmed.isEmpty()) {
+            showFlash("Share code is empty");
+            return;
+        }
+        if (trimmed.startsWith("SKY1:")) {
+            try {
+                String summary = ConfigManager.getInstance().importShareCode(trimmed);
+                markFilterDirty();
+                showFlash(summary);
+            } catch (IllegalArgumentException ex) {
+                showFlash(ex.getMessage());
+            }
+            return;
+        }
+        if (ConfigManager.isShortShareCode(trimmed)) {
+            String code = ConfigManager.normalizeShortShareCode(trimmed);
+            shareCodeInput = code;
+            syncNativeValueFromField(4);
+            importBusy = true;
+            showFlash("Loading " + code + "...");
+            ConfigManager.getInstance().fetchSharePayloadAsync(code, payload -> {
+                if (this.minecraft == null) {
+                    importBusy = false;
+                    return;
+                }
+                this.minecraft.execute(() -> {
+                    importBusy = false;
+                    try {
+                        String summary = ConfigManager.getInstance().importShareCode(payload);
+                        markFilterDirty();
+                        showFlash(summary);
+                    } catch (IllegalArgumentException ex) {
+                        showFlash(ex.getMessage());
+                    }
+                });
+            }, err -> {
+                if (this.minecraft == null) {
+                    importBusy = false;
+                    return;
+                }
+                this.minecraft.execute(() -> {
+                    importBusy = false;
+                    showFlash(err);
+                });
+            });
+            return;
+        }
+        showFlash("Enter a 6-7 char code or SKY1: payload");
     }
 
     @Override
@@ -2021,30 +2114,7 @@ public class SkyClientMenuScreen extends Screen {
                 return true;
             }
             if (colorPickerHexFocused) {
-                if (key == InputConstants.KEY_BACKSPACE) {
-                    lastFallbackChar = null;
-                    lastBackspaceEventMs = System.currentTimeMillis();
-                    prevBackspaceDown = true;
-                    colorPickerHexInput = ctrl ? "#" : (colorPickerHexInput.length() <= 1 ? "#" : colorPickerHexInput.substring(0, colorPickerHexInput.length() - 1));
-                    applyHexInputToPicker(colorPickerHexInput);
-                    return true;
-                }
-                if (key == InputConstants.KEY_V && ctrl) {
-                    lastFallbackChar = null;
-                    lastKeyEventMs = System.currentTimeMillis();
-                    String pasted = readClipboardClean().replace(" ", "");
-                    if (!pasted.isEmpty()) {
-                        String filtered = sanitizeHex(pasted);
-                        if (!filtered.isEmpty()) {
-                            colorPickerHexInput = "#" + filtered;
-                            applyHexInputToPicker(colorPickerHexInput);
-                        }
-                    }
-                    return true;
-                }
-                if (!ctrl && !alt) {
-                    tryAppendFallbackChar(key, shift, caps);
-                }
+                handleNativeKeyOrFallback(input, key, shift, caps, ctrl, alt, 1);
             }
             return true;
         }
@@ -2065,31 +2135,17 @@ public class SkyClientMenuScreen extends Screen {
                 }
                 renamingProfile = null;
                 renameBuffer = "";
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
             if (key == InputConstants.KEY_ESCAPE) {
                 lastFallbackChar = null;
                 renamingProfile = null;
                 renameBuffer = "";
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                renameBuffer = ctrl ? "" : (renameBuffer.isEmpty() ? "" : renameBuffer.substring(0, renameBuffer.length() - 1));
-                return true;
-            }
-            if (key == InputConstants.KEY_V && ctrl) {
-                lastFallbackChar = null;
-                lastKeyEventMs = System.currentTimeMillis();
-                String pasted = readClipboardClean();
-                if (!pasted.isEmpty()) renameBuffer = clampLen(renameBuffer + pasted, 20);
-                return true;
-            }
-            if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift, caps);
-            }
+            handleNativeKeyOrFallback(input, key, shift, caps, ctrl, alt, 2);
             return true;
         }
 
@@ -2102,69 +2158,37 @@ public class SkyClientMenuScreen extends Screen {
                 }
                 creatingProfile = false;
                 newProfileName = "";
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
             if (key == InputConstants.KEY_ESCAPE) {
                 lastFallbackChar = null;
                 creatingProfile = false;
                 newProfileName = "";
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                newProfileName = ctrl ? "" : (newProfileName.isEmpty() ? "" : newProfileName.substring(0, newProfileName.length() - 1));
-                return true;
-            }
-            if (key == InputConstants.KEY_V && ctrl) {
-                lastFallbackChar = null;
-                lastKeyEventMs = System.currentTimeMillis();
-                String pasted = readClipboardClean();
-                if (!pasted.isEmpty()) newProfileName = clampLen(newProfileName + pasted, 20);
-                return true;
-            }
-            if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift, caps);
-            }
+            handleNativeKeyOrFallback(input, key, shift, caps, ctrl, alt, 3);
             return true;
         }
 
         if (shareCodeFocused) {
             if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 lastFallbackChar = null;
-                try {
-                    String summary = ConfigManager.getInstance().importShareCode(shareCodeInput);
-                    markFilterDirty();
-                    showFlash(summary);
-                } catch (IllegalArgumentException ex) {
-                    showFlash(ex.getMessage());
+                if (!shareBusy && !importBusy) {
+                    triggerShareImport();
                 }
                 shareCodeFocused = false;
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
             if (key == InputConstants.KEY_ESCAPE) {
                 lastFallbackChar = null;
                 shareCodeFocused = false;
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (key == InputConstants.KEY_BACKSPACE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                shareCodeInput = ctrl ? "" : (shareCodeInput.isEmpty() ? "" : shareCodeInput.substring(0, shareCodeInput.length() - 1));
-                return true;
-            }
-            if (key == InputConstants.KEY_V && ctrl) {
-                lastFallbackChar = null;
-                lastKeyEventMs = System.currentTimeMillis();
-                String pasted = readClipboardClean().replace(" ", "");
-                if (!pasted.isEmpty()) shareCodeInput = clampLen(shareCodeInput + pasted, 32768);
-                return true;
-            }
-            if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift, caps);
-            }
+            handleNativeKeyOrFallback(input, key, shift, caps, ctrl, alt, 4);
             return true;
         }
 
@@ -2175,38 +2199,18 @@ public class SkyClientMenuScreen extends Screen {
             creatingProfile = false;
             renamingProfile = null;
             lastFallbackChar = null;
+            syncNativeFocusIfNeeded(true);
             return true;
         }
 
         if (searchFocused) {
-            if (key == InputConstants.KEY_V && ctrl) {
-                lastFallbackChar = null;
-                lastKeyEventMs = System.currentTimeMillis();
-                String pasted = readClipboardClean();
-                if (!pasted.isEmpty()) {
-                    searchQuery = clampLen(searchQuery + pasted, 24);
-                    scrollOffset = 0;
-                    markFilterDirty();
-                }
-                return true;
-            }
-            if (key == InputConstants.KEY_BACKSPACE) {
-                lastFallbackChar = null;
-                lastBackspaceEventMs = System.currentTimeMillis();
-                prevBackspaceDown = true;
-                searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
-                scrollOffset = 0;
-                markFilterDirty();
-                return true;
-            }
             if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_ESCAPE) {
                 lastFallbackChar = null;
                 searchFocused = false;
+                syncNativeFocusIfNeeded(true);
                 return true;
             }
-            if (!ctrl && !alt) {
-                tryAppendFallbackChar(key, shift, caps);
-            }
+            handleNativeKeyOrFallback(input, key, shift, caps, ctrl, alt, 5);
             return true;
         }
 
@@ -2230,9 +2234,185 @@ public class SkyClientMenuScreen extends Screen {
         return super.keyPressed(input);
     }
 
+    private void handleNativeKeyOrFallback(KeyEvent input, int key,
+                                           boolean shift, boolean caps, boolean ctrl, boolean alt, int target) {
+        ensureNativeInput();
+        syncNativeFocusIfNeeded(false);
+        if (key == InputConstants.KEY_BACKSPACE) {
+            lastFallbackChar = null;
+            lastBackspaceEventMs = System.currentTimeMillis();
+            prevBackspaceDown = true;
+            if (ctrl) {
+                applyFocusedBackspace(true);
+                syncNativeValueFromField(target);
+                return;
+            }
+        }
+        if (key == InputConstants.KEY_V && ctrl) {
+            lastFallbackChar = null;
+            lastKeyEventMs = System.currentTimeMillis();
+            String pasted = readClipboardClean();
+            if (target == 1 || target == 4) pasted = pasted.replace(" ", "");
+            if (!pasted.isEmpty()) {
+                if (target == 1) {
+                    String filtered = sanitizeHex(pasted);
+                    if (!filtered.isEmpty()) {
+                        colorPickerHexInput = "#" + filtered;
+                        applyHexInputToPicker(colorPickerHexInput);
+                    }
+                } else if (target == 2) {
+                    renameBuffer = clampLen(renameBuffer + pasted, 20);
+                } else if (target == 3) {
+                    newProfileName = clampLen(newProfileName + pasted, 20);
+                } else if (target == 4) {
+                    shareCodeInput = ConfigManager.isShortShareCode(pasted)
+                            ? ConfigManager.normalizeShortShareCode(pasted)
+                            : clampLen(shareCodeInput + pasted, 32768);
+                } else if (target == 5) {
+                    searchQuery = clampLen(searchQuery + pasted, 24);
+                    scrollOffset = 0;
+                    markFilterDirty();
+                }
+                syncNativeValueFromField(target);
+            }
+            return;
+        }
+        boolean handled = false;
+        if (nativeInput != null) {
+            try {
+                handled = nativeInput.keyPressed(input);
+            } catch (Throwable ignored) {}
+        }
+        if (handled) {
+            markKeyEventHandled(key);
+            return;
+        }
+        if (key == InputConstants.KEY_BACKSPACE) {
+            applyFocusedBackspace(false);
+            syncNativeValueFromField(target);
+            return;
+        }
+        if (!ctrl && !alt) {
+            tryAppendFallbackChar(key, shift, caps);
+        }
+    }
+
+    private void ensureNativeInput() {
+        if (nativeInput != null) return;
+        nativeInput = new EditBox(this.font, -1000, -1000, 200, 16, Component.literal("Input"));
+        nativeInput.setBordered(false);
+        nativeInput.setVisible(true);
+        nativeInput.setEditable(true);
+        nativeInput.setCanLoseFocus(true);
+        nativeInput.setMaxLength(32768);
+        nativeInput.setResponder(this::onNativeInputChanged);
+        this.addWidget(nativeInput);
+    }
+
+    private void onNativeInputChanged(String newVal) {
+        if (syncingNativeInput || newVal == null) return;
+        int target = currentInputTarget();
+        if (target == 0) return;
+        long now = System.currentTimeMillis();
+        lastCharEventMs = now;
+        lastKeyEventMs = now;
+        String corrected = newVal;
+        switch (target) {
+            case 1 -> {
+                String clean = sanitizeHex(newVal);
+                corrected = "#" + clean;
+                colorPickerHexInput = corrected;
+                applyHexInputToPicker(colorPickerHexInput);
+            }
+            case 2 -> {
+                corrected = clampLen(newVal, 20);
+                renameBuffer = corrected;
+            }
+            case 3 -> {
+                corrected = clampLen(newVal, 20);
+                newProfileName = corrected;
+            }
+            case 4 -> {
+                corrected = clampLen(newVal.replace(" ", ""), 32768);
+                shareCodeInput = corrected;
+            }
+            case 5 -> {
+                corrected = clampLen(newVal, 24);
+                searchQuery = corrected;
+                scrollOffset = 0;
+                markFilterDirty();
+            }
+            default -> {}
+        }
+        if (!corrected.equals(newVal) && nativeInput != null) {
+            syncingNativeInput = true;
+            nativeInput.setValue(corrected);
+            nativeInput.moveCursorToEnd(false);
+            syncingNativeInput = false;
+        }
+    }
+
+    private String valueForTarget(int target) {
+        return switch (target) {
+            case 1 -> colorPickerHexInput;
+            case 2 -> renameBuffer;
+            case 3 -> newProfileName;
+            case 4 -> shareCodeInput;
+            case 5 -> searchQuery;
+            default -> "";
+        };
+    }
+
+    private int maxLenForTarget(int target) {
+        return switch (target) {
+            case 1 -> 7;
+            case 2, 3 -> 20;
+            case 4 -> 32768;
+            case 5 -> 24;
+            default -> 24;
+        };
+    }
+
+    private void syncNativeFocusIfNeeded(boolean forceReset) {
+        ensureNativeInput();
+        int target = currentInputTarget();
+        if (target == 0) {
+            if (forceReset || lastSyncedTarget != 0) {
+                lastSyncedTarget = 0;
+                nativeInput.setFocused(false);
+                this.setFocused(null);
+            }
+            return;
+        }
+        if (forceReset || lastSyncedTarget != target) {
+            lastSyncedTarget = target;
+            syncingNativeInput = true;
+            nativeInput.setMaxLength(maxLenForTarget(target));
+            nativeInput.setValue(valueForTarget(target));
+            nativeInput.moveCursorToEnd(false);
+            syncingNativeInput = false;
+        }
+        if (!nativeInput.isFocused()) {
+            nativeInput.setFocused(true);
+        }
+        if (this.getFocused() != nativeInput) {
+            this.setFocused(nativeInput);
+        }
+    }
+
+    private void syncNativeValueFromField(int target) {
+        if (nativeInput == null || target == 0) return;
+        syncingNativeInput = true;
+        nativeInput.setMaxLength(maxLenForTarget(target));
+        nativeInput.setValue(valueForTarget(target));
+        nativeInput.moveCursorToEnd(false);
+        syncingNativeInput = false;
+    }
+
     @Override
     public void tick() {
         super.tick();
+        syncNativeFocusIfNeeded(false);
         pollTextInputFallback();
     }
 
@@ -2254,8 +2434,17 @@ public class SkyClientMenuScreen extends Screen {
                         if (!ch.equals(prev)) {
                             replaceLastInFocusedInput(ch);
                         }
-                    } else {
-                        lastFallbackChar = null;
+                        return true;
+                    }
+                    lastFallbackChar = null;
+                    ensureNativeInput();
+                    syncNativeFocusIfNeeded(false);
+                    String before = nativeInput.getValue();
+                    boolean handled = false;
+                    try {
+                        handled = nativeInput.charTyped(input);
+                    } catch (Throwable ignored) {}
+                    if (!handled && nativeInput.getValue().equals(before)) {
                         appendToFocusedInput(ch);
                     }
                     return true;
@@ -2356,6 +2545,7 @@ public class SkyClientMenuScreen extends Screen {
     }
 
     private void applyFocusedBackspace(boolean ctrl) {
+        int target = currentInputTarget();
         if (colorPickerOpen && colorPickerHexFocused) {
             colorPickerHexInput = ctrl ? "#" : (colorPickerHexInput.length() <= 1 ? "#" : colorPickerHexInput.substring(0, colorPickerHexInput.length() - 1));
             applyHexInputToPicker(colorPickerHexInput);
@@ -2370,6 +2560,7 @@ public class SkyClientMenuScreen extends Screen {
             scrollOffset = 0;
             markFilterDirty();
         }
+        syncNativeValueFromField(target);
     }
 
     private int currentInputTarget() {
@@ -2397,12 +2588,14 @@ public class SkyClientMenuScreen extends Screen {
 
     private void replaceLastInFocusedInput(String ch) {
         if (ch == null || ch.isEmpty()) return;
+        int target = currentInputTarget();
         if (colorPickerOpen && colorPickerHexFocused) {
             String hexOnly = sanitizeHex(ch);
             if (!hexOnly.isEmpty() && colorPickerHexInput.length() > 1) {
                 colorPickerHexInput = "#" + clampLen(colorPickerHexInput.substring(1, colorPickerHexInput.length() - 1) + hexOnly, 6);
                 applyHexInputToPicker(colorPickerHexInput);
             }
+            syncNativeValueFromField(target);
             return;
         }
         if (renamingProfile != null) {
@@ -2424,6 +2617,7 @@ public class SkyClientMenuScreen extends Screen {
                 markFilterDirty();
             }
         }
+        syncNativeValueFromField(target);
     }
 
     private boolean hasActiveTextInput() {
@@ -2432,6 +2626,7 @@ public class SkyClientMenuScreen extends Screen {
 
     private void appendToFocusedInput(String ch) {
         if (ch == null || ch.isEmpty()) return;
+        int target = currentInputTarget();
         if (colorPickerOpen && colorPickerHexFocused) {
             String hexOnly = sanitizeHex(ch);
             if (!hexOnly.isEmpty()) {
@@ -2441,6 +2636,7 @@ public class SkyClientMenuScreen extends Screen {
                     applyHexInputToPicker(colorPickerHexInput);
                 }
             }
+            syncNativeValueFromField(target);
             return;
         }
         if (renamingProfile != null) {
@@ -2458,6 +2654,7 @@ public class SkyClientMenuScreen extends Screen {
                 markFilterDirty();
             }
         }
+        syncNativeValueFromField(target);
     }
 
     private String readClipboardClean() {
@@ -2722,9 +2919,11 @@ public class SkyClientMenuScreen extends Screen {
         // Hex Input
         if (UiWidgets.hit(mx, my, hexX, hexY, hexW, hexH)) {
             colorPickerHexFocused = true;
+            syncNativeFocusIfNeeded(true);
             return true;
         }
         colorPickerHexFocused = false;
+        syncNativeFocusIfNeeded(true);
 
         // Preset row inside modal
         int pCount = ColorSetting.PALETTE_PRESETS.length;
