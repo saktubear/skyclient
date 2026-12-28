@@ -68,6 +68,7 @@ public class SkyClientMod implements ClientModInitializer {
         mods.register(new TimeWeatherModule());
         mods.register(new ShulkerTooltipModule());
         mods.register(new com.skyclient.modules.general.ScreenshotModule());
+        mods.register(new com.skyclient.modules.general.DiscordRpcModule());
 
         // Settings Module
         mods.register(new ClientThemeModule());

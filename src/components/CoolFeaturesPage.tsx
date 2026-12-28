@@ -97,8 +97,8 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
   return (
     <div className="relative z-10 min-h-screen flex flex-col">
       {/* Floating Smoked-Glass Top Bar */}
-      <div className="sticky top-0 z-40 px-4 sm:px-6 pt-3 pointer-events-none">
-        <header className="max-w-[1140px] mx-auto h-14 px-3 sm:px-4 rounded-2xl oled-topbar flex items-center justify-between gap-4 pointer-events-auto">
+      <div className="sticky top-0 z-40 px-3 sm:px-6 pt-3 pointer-events-none">
+        <header className="max-w-[1140px] mx-auto h-14 px-3 sm:px-4 rounded-2xl oled-topbar flex items-center justify-between gap-2 sm:gap-4 pointer-events-auto">
           <button
             type="button"
             onClick={onBack}
@@ -281,7 +281,7 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
               Ready to try Sky Client<span className="text-[#FACC15]">?</span>
             </h2>
             <p className="text-sm text-zinc-400">
-              Grab the native launcher for Windows or Linux, or explore all 33 modules on the home page.
+              Grab the native launcher for Windows or Linux, or explore all 34 modules on the home page.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -308,7 +308,7 @@ export function CoolFeaturesPage({ onBack, onOpenDownload }: CoolFeaturesPagePro
       {/* Lightbox Modal for Full-Resolution Feature Inspection */}
       {activeItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/92 flex items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-8"
           onClick={() => setLightboxIndex(null)}
         >
           <div

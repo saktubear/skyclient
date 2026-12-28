@@ -63,42 +63,60 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* OLED Black Nothing-Inspired Static Dot-Matrix Canvas (Zero GPU Blur/Animation) */
+/* Frosted Glass Atmospheric Backdrop */
 .sky-textured-canvas {
-  background-color: #000000;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-color: rgba(6, 9, 13, 0.88);
+  background-image:
+    radial-gradient(ellipse 80% 55% at 12% 8%, rgba(56, 189, 248, 0.11), transparent 60%),
+    radial-gradient(ellipse 65% 50% at 88% 92%, rgba(16, 185, 129, 0.08), transparent 62%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
 }
 
-/* Lightweight OLED Navigation Shells */
+/* Frosted Glass Navigation Shells */
 .sky-glass-shell {
-  background-color: #080808;
+  background: linear-gradient(180deg, rgba(12, 16, 22, 0.72) 0%, rgba(8, 11, 16, 0.66) 100%);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-/* Lightweight OLED Elevated Panel */
+/* Frosted Glass Elevated Panel */
 .sky-glass-panel {
-  background-color: #0a0a0a;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(16, 22, 29, 0.62) 0%, rgba(10, 14, 20, 0.56) 100%);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-/* Lightweight OLED Card */
+/* Frosted Glass Card */
 .sky-glass-card {
-  background-color: #111111;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(17, 23, 31, 0.52);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sky-glass-card:hover {
-  background-color: #1a1a1a;
-  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(24, 32, 42, 0.66);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
-/* Lightweight OLED Modal Surface */
+/* Frosted Glass Modal Surface */
 .sky-glass-modal {
-  background-color: #0a0a0a;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.84) 0%, rgba(9, 13, 18, 0.88) 100%);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 48px -20px rgba(0, 0, 0, 0.72);
 }
 
 /* Lightweight Interactive Buttons (Compositor-Friendly) */

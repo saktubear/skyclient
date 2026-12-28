@@ -276,8 +276,13 @@ interface TauriGlobal {
   window: {
     getCurrentWindow: () => {
       minimize: () => Promise<void>;
+      maximize: () => Promise<void>;
+      unmaximize: () => Promise<void>;
+      toggleMaximize: () => Promise<void>;
+      isMaximized: () => Promise<boolean>;
       close: () => Promise<void>;
       startDragging: () => Promise<void>;
+      onResized?: (handler: () => void) => Promise<() => void>;
     };
   };
 }
@@ -1347,6 +1352,34 @@ export async function listenEvent<T>(
 
 export async function minimizeWindow(): Promise<void> {
   await window.__TAURI__?.window?.getCurrentWindow()?.minimize();
+}
+
+export async function isWindowMaximized(): Promise<boolean> {
+  const win = window.__TAURI__?.window?.getCurrentWindow();
+  if (win?.isMaximized) {
+    return await win.isMaximized();
+  }
+  return Boolean(typeof document !== 'undefined' && document.fullscreenElement);
+}
+
+export async function toggleMaximizeWindow(): Promise<boolean> {
+  const win = window.__TAURI__?.window?.getCurrentWindow();
+  if (win?.toggleMaximize) {
+    await win.toggleMaximize();
+    if (win.isMaximized) {
+      return await win.isMaximized();
+    }
+    return false;
+  }
+  if (typeof document !== 'undefined') {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen?.().catch(() => {});
+      return false;
+    }
+    await document.documentElement.requestFullscreen?.().catch(() => {});
+    return Boolean(document.fullscreenElement);
+  }
+  return false;
 }
 
 export async function closeWindow(): Promise<void> {

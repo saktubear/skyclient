@@ -90,12 +90,34 @@ public class ScreenshotModule extends Module {
             return;
         }
         String path = payload.get().asString().orElse(null);
-        if (path == null || path.isBlank()) {
+        if (path == null || path.isBlank() || mc == null || mc.gameDirectory == null) {
             notifyUser(mc, "Invalid screenshot path", false);
             return;
         }
-        File file = new File(path);
+        File file = resolveSafeScreenshot(mc.gameDirectory, path);
+        if (file == null) {
+            notifyUser(mc, "Blocked invalid screenshot path", false);
+            return;
+        }
         copyScreenshotAsync(file, mc, true);
+    }
+
+    private static File resolveSafeScreenshot(File gameDir, String rawPath) {
+        try {
+            File screenshotsDir = new File(gameDir, "screenshots").getCanonicalFile();
+            File candidate = new File(rawPath).getCanonicalFile();
+            String basePath = screenshotsDir.getPath() + File.separator;
+            String targetPath = candidate.getPath();
+            if (!targetPath.startsWith(basePath)) {
+                return null;
+            }
+            if (!targetPath.toLowerCase(Locale.ROOT).endsWith(".png")) {
+                return null;
+            }
+            return candidate;
+        } catch (IOException ignored) {
+            return null;
+        }
     }
 
     private static File extractScreenshotFile(Component text) {

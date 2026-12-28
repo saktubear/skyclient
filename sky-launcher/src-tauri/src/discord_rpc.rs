@@ -5,8 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use uuid::Uuid;
 
-const SKY_CLIENT_WEBSITE_URL: &str =
-    "https://ais-pre-6pierlnoes5gmvsb73pwtd-952215342183.asia-northeast1.run.app";
+const SKY_CLIENT_WEBSITE_URL: &str = "https://skyclient.cyou";
 const SKY_CLIENT_DOWNLOAD_URL: &str =
     "https://github.com/saktubear/skyclient/releases/latest";
 const DEFAULT_ICON_URL: &str =

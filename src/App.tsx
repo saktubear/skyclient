@@ -133,7 +133,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
 
 const HOME_TITLE = 'Sky Client — Minecraft Launcher & Fabric Client';
 const HOME_DESCRIPTION =
-  'Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules.';
+  'Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 34 HUD, PvP, and visual modules.';
 const FEATURES_TITLE = 'Cool Features — Sky Client Minecraft';
 const FEATURES_DESCRIPTION =
   'Explore Sky Client standout Minecraft Fabric features including vanilla-style nametags, dye-tinted Shulker Box tooltips, and live Spotify overlay.';
@@ -1197,11 +1197,11 @@ export default function App() {
       {/* Download Sky Launcher Modal (Windows & Linux) */}
       {downloadModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setDownloadModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl rounded-2xl bg-[#09090C] border border-white/18 p-6 sm:p-7 space-y-6"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#09090C]/95 backdrop-blur-xl border border-white/18 p-5 sm:p-7 space-y-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-dashed border-white/15 pb-4">

@@ -21,6 +21,7 @@ import {
   Layers,
   Loader2,
   Maximize2,
+  Minimize2,
   Minus,
   Package,
   Pencil,
@@ -58,9 +59,11 @@ import {
   type LauncherSnapshot,
   type LauncherUpdateStatus,
   type LaunchProgress,
+  isWindowMaximized,
   listenEvent,
   type MinecraftProfileDetails,
   minimizeWindow,
+  toggleMaximizeWindow,
   type ModConflictWarning,
   type ModrinthSearchPage,
   type ModrinthSearchResult,
@@ -1136,6 +1139,7 @@ export default function App() {
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('sky-client-1.21.11');
   const [profileContentTab, setProfileContentTab] = useState<ProfileDetailTab>('mod');
   const [lightboxItem, setLightboxItem] = useState<ShowcaseItem | null>(null);
+  const [windowMaximized, setWindowMaximized] = useState(false);
 
   const [snapshot, setSnapshot] = useState<LauncherSnapshot | null>(null);
   const [draftSettings, setDraftSettings] = useState<LauncherSettings | null>(null);
@@ -1279,7 +1283,25 @@ export default function App() {
       invokeCommand<LauncherUpdateStatus>('check_launcher_update')
         .then((status) => setUpdateStatus(status))
         .catch(() => {});
+      void isWindowMaximized().then(setWindowMaximized).catch(() => {});
     }
+
+    let unlistenResize: (() => void) | null = null;
+    const tauriWin = window.__TAURI__?.window?.getCurrentWindow?.();
+    if (tauriWin?.onResized) {
+      tauriWin
+        .onResized(() => {
+          void isWindowMaximized().then(setWindowMaximized).catch(() => {});
+        })
+        .then((fn) => {
+          unlistenResize = fn;
+        })
+        .catch(() => {});
+    }
+    const handleFsChange = () => {
+      setWindowMaximized(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
 
     listenEvent<string>('game-started', (startedId) => {
       if (startedId) {
@@ -1331,6 +1353,8 @@ export default function App() {
       unlistenStarted();
       unlistenExit();
       unlistenCrashed();
+      unlistenResize?.();
+      document.removeEventListener('fullscreenchange', handleFsChange);
       pollGenRef.current += 1;
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     };
@@ -2381,10 +2405,14 @@ export default function App() {
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Obsidian Glass Top Bar */}
+        {/* Frosted Glass Top Bar */}
         <header
           data-tauri-drag-region
-          className="h-14 shrink-0 px-4 sm:px-6 sky-glass-shell border-b border-white/[0.12] flex items-center justify-between gap-3 z-10"
+          onDoubleClick={(e) => {
+            if ((e.target as HTMLElement).closest('button, a, input, select')) return;
+            void toggleMaximizeWindow().then(setWindowMaximized).catch(() => {});
+          }}
+          className="h-14 shrink-0 px-3 sm:px-6 sky-glass-shell border-b border-white/[0.12] flex items-center justify-between gap-2 sm:gap-3 z-10"
         >
           <div data-tauri-drag-region className="flex items-center gap-2.5 min-w-0">
             <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
@@ -2440,24 +2468,39 @@ export default function App() {
             </button>
 
             {isTauriRuntime() && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Minimize window"
-                  onClick={minimizeWindow}
-                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close window"
-                  onClick={closeWindow}
-                  className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-[#D71921] border border-white/[0.12] hover:border-[#EF4444] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </>
+              <button
+                type="button"
+                aria-label="Minimize window"
+                title="Minimize"
+                onClick={minimizeWindow}
+                className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={windowMaximized ? 'Restore window' : 'Maximize window'}
+              title={windowMaximized ? 'Restore' : 'Maximize'}
+              onClick={() => void toggleMaximizeWindow().then(setWindowMaximized).catch(() => {})}
+              className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
+            >
+              {windowMaximized ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+            {isTauriRuntime() && (
+              <button
+                type="button"
+                aria-label="Close window"
+                title="Close"
+                onClick={closeWindow}
+                className="sky-btn w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-[#D71921] border border-white/[0.12] hover:border-[#EF4444] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             )}
           </div>
         </header>
@@ -4681,7 +4724,7 @@ export default function App() {
         {/* Mobile Bottom Navigation (< md) */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden h-14 shrink-0 sky-glass-shell border-t border-white/[0.12] grid grid-cols-5"
+          className="md:hidden h-15 px-2 shrink-0 sky-glass-shell border-t border-white/[0.12] grid grid-cols-5 items-center gap-1 z-20"
         >
           {[
             ...navItems,
@@ -4695,12 +4738,14 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                  active ? 'text-[#FFD400]' : 'text-zinc-400 hover:text-white'
+                className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-white text-black'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
               </button>
             );
           })}
@@ -4709,7 +4754,7 @@ export default function App() {
 
       {/* Create New Profile Modal (Sky Client vs Vanilla + All Versions up to 26.3) */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateInstance}
             className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4"
@@ -4837,7 +4882,7 @@ export default function App() {
 
       {/* Account Switcher Modal — Offline Account & Microsoft Login */}
       {accountModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
           <div className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">Minecraft Account</h3>
@@ -5115,11 +5160,11 @@ export default function App() {
       {/* Profile Screenshot Lightbox Modal */}
       {activeScreenshot && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setActiveScreenshot(null)}
         >
           <div
-            className="sky-glass-modal sky-modal-enter w-full max-w-4xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            className="sky-glass-modal sky-modal-enter w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.14]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative bg-black">
@@ -5155,11 +5200,11 @@ export default function App() {
       {/* Showcase Screenshot Lightbox Modal */}
       {lightboxItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setLightboxItem(null)}
         >
           <div
-            className="sky-glass-modal sky-modal-enter w-full max-w-3xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            className="sky-glass-modal sky-modal-enter w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.14]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative bg-black">
@@ -5205,13 +5250,13 @@ export default function App() {
       {/* Crash Report & Auto-Fix Modal */}
       {crashReport && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => {
             if (!fixingCrash) setCrashReport(null);
           }}
         >
           <div
-            className="sky-glass-modal sky-modal-enter w-full max-w-2xl rounded-2xl border border-white/[0.14] overflow-hidden"
+            className="sky-glass-modal sky-modal-enter w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.14]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-white/[0.12] flex items-start justify-between gap-3">
@@ -5327,13 +5372,13 @@ export default function App() {
       {/* Import Modpack — Ask whether to include Sky Client */}
       {pendingImport && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => {
             if (!importingPack && !importingPrism) setPendingImport(null);
           }}
         >
           <div
-            className="sky-glass-modal sky-modal-enter w-full max-w-md rounded-2xl border border-white/[0.14] overflow-hidden"
+            className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.14]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-white/[0.12] flex items-start justify-between gap-3">
@@ -5425,11 +5470,11 @@ export default function App() {
 
       {pendingDeleteInstance && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
           onClick={() => setPendingDeleteInstance(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[#0D0D10] border border-white/[0.14] shadow-2xl overflow-hidden"
+            className="sky-glass-modal w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.14] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-white/[0.1] flex items-center justify-between gap-3">

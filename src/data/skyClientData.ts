@@ -416,6 +416,21 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     ],
   },
   {
+    id: 'discord_rpc',
+    name: 'Discord RPC',
+    description: 'Shows live Sky Client Rich Presence over local Discord IPC when enabled.',
+    category: 'GENERAL',
+    enabled: true,
+    isNew: true,
+    options: [
+      { id: 'displayMode', label: 'Presence Detail', type: 'enum', value: 'Server & Mode', choices: ['Server & Mode', 'Server Only', 'Minimal'] },
+      { id: 'showServerIp', label: 'Show Server IP', type: 'boolean', value: true },
+      { id: 'showMcVersion', label: 'Show MC Version', type: 'boolean', value: true },
+      { id: 'showElapsed', label: 'Show Elapsed Timer', type: 'boolean', value: true },
+      { id: 'showPlayers', label: 'Show Player Count', type: 'boolean', value: true },
+    ],
+  },
+  {
     id: 'client_theme',
     name: 'Sky Client Theme',
     description: 'Translucent black & grey UI palette, accents, and editor grid snapping.',

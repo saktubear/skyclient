@@ -119,7 +119,7 @@ public class SkyClientMenuScreen extends Screen {
     // Window layout geometry (recomputed only when dimensions change)
     private int lastW = -1, lastH = -1;
     private int winX, winY, winW, winH;
-    private final int sidebarW = 136;
+    private int sidebarW = 136;
     private final int headerH = 38;
 
     private static final TopTab[] TOP_TABS = TopTab.values();
@@ -163,8 +163,9 @@ public class SkyClientMenuScreen extends Screen {
         if (this.width == lastW && this.height == lastH) return;
         lastW = this.width;
         lastH = this.height;
-        winW = Math.min(640, Math.max(480, this.width - 36));
-        winH = Math.min(380, Math.max(280, this.height - 32));
+        winW = Math.min(640, Math.max(Math.min(360, this.width - 12), this.width - 28));
+        winH = Math.min(380, Math.max(Math.min(240, this.height - 12), this.height - 24));
+        sidebarW = winW < 460 ? 108 : 136;
         winX = (this.width - winW) / 2;
         winY = (this.height - winH) / 2;
     }
@@ -291,8 +292,8 @@ public class SkyClientMenuScreen extends Screen {
         ctx.fill(winX + 2, winY + 2, winX + winW - 2, winY + headerH, UiWidgets.BG_HEADER);
         ctx.fill(winX + 1, winY + headerH, winX + winW - 1, winY + headerH + 1, UiWidgets.BORDER_SUBTLE);
 
-        // Soft glowing crest + SKY CLIENT wordmark
-        RenderUtils.drawRoundedRect(ctx, winX + 9, winY + 7, 24, 24, 7, RenderUtils.withAlpha(accent, 0.14f));
+        // Clean crest + SKY CLIENT wordmark
+        RenderUtils.drawRoundedRect(ctx, winX + 9, winY + 7, 24, 24, 7, 0x22000000);
         UiWidgets.drawSkyCrest(ctx, winX + 11, winY + 9, 20, accent);
         UiWidgets.drawSmoothBold(ctx, this.font, "SKY", winX + 38, winY + 15, UiWidgets.TEXT_PRIMARY, false);
         int skyW = UiWidgets.smoothWidth(this.font, "SKY");
@@ -320,8 +321,7 @@ public class SkyClientMenuScreen extends Screen {
                 RenderUtils.drawGlassCard(ctx, tabX, winY + 9, tw, 20, 4, bgTop, bgBot, active ? 0x26E0FFFF : 0x12FFFFFF, border, lowDetail);
             }
             if (active) {
-                ctx.fill(tabX + 10, winY + 27, tabX + tw - 10, winY + 29, RenderUtils.lerpColor(accent, 0xFF34D399, 0.35f));
-                ctx.fill(tabX + 14, winY + 29, tabX + tw - 14, winY + 30, RenderUtils.withAlpha(0xFF5EEAD4, 0.35f));
+                ctx.fill(tabX + 12, winY + 27, tabX + tw - 12, winY + 28, RenderUtils.withAlpha(accent, 0.78f));
             }
             String lbl = tab.name();
             int lw = UiWidgets.smoothWidth(this.font, lbl);
@@ -366,10 +366,7 @@ public class SkyClientMenuScreen extends Screen {
             int rowBorder = isRenaming ? accent : (isActive ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE);
             RenderUtils.drawGlassCard(ctx, sx + 7, py, sidebarW - 14, 21, 4, rowTop, rowBot, isActive ? 0x1EE0FFFF : 0x0FFFFFFF, rowBorder, lowDetail);
 
-            // Glowing emerald dot for active profile
-            if (isActive) {
-                RenderUtils.drawRoundedRect(ctx, sx + 12, py + 7, 6, 6, 3, 0x4434D399);
-            }
+            // Clean emerald status dot for active profile
             RenderUtils.drawRoundedRect(ctx, sx + 13, py + 8, 4, 4, 2, isActive ? 0xFF34D399 : 0xFF6B8590);
 
             if (isRenaming) {
@@ -429,13 +426,10 @@ public class SkyClientMenuScreen extends Screen {
 
         int editHudY = winY + winH - 27;
         boolean editHov = UiWidgets.hit(mouseX, mouseY, sx + 7, editHudY, sidebarW - 14, 21);
-        int hudTop = editHov ? RenderUtils.lerpColor(accent, 0xFF7CEEE0, 0.35f) : RenderUtils.withAlpha(accent, 0.72f);
-        int hudBot = editHov ? RenderUtils.withAlpha(0x0E7490, 0.90f) : RenderUtils.withAlpha(0x0E6B7B, 0.82f);
-        int hudBorder = editHov ? 0xFFE6FFFF : 0xCC7CEEE0;
-        if (!lowDetail) {
-            RenderUtils.drawGlowHalo(ctx, sx + 7, editHudY, sidebarW - 14, 21, 4, RenderUtils.withAlpha(accent, editHov ? 0.42f : 0.25f));
-        }
-        RenderUtils.drawGlassCard(ctx, sx + 7, editHudY, sidebarW - 14, 21, 4, hudTop, hudBot, 0x38FFFFFF, hudBorder, lowDetail);
+        int hudTop = editHov ? RenderUtils.lerpColor(accent, 0xFF7CEEE0, 0.18f) : RenderUtils.withAlpha(accent, 0.56f);
+        int hudBot = editHov ? RenderUtils.withAlpha(0x134E5E, 0.86f) : RenderUtils.withAlpha(0x103F4D, 0.78f);
+        int hudBorder = editHov ? 0xAAE0F7F4 : 0x668EDBD3;
+        RenderUtils.drawGlassCard(ctx, sx + 7, editHudY, sidebarW - 14, 21, 4, hudTop, hudBot, 0x1EFFFFFF, hudBorder, lowDetail);
         String hudLbl = "EDIT HUD LAYOUT";
         int hw = UiWidgets.smoothWidth(this.font, hudLbl);
         UiWidgets.drawSmoothBold(ctx, this.font, hudLbl,
@@ -592,11 +586,8 @@ public class SkyClientMenuScreen extends Screen {
         int cardBorder = showBorders
                 ? (on ? (cardHov ? 0xDD6EE7B7 : 0xA834D399) : (cardHov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE))
                 : 0;
-        int sheen = on ? 0x2CE0FFFF : (cardHov ? 0x1EE0FFFF : 0x12D4F4FA);
+        int sheen = on ? 0x16FFFFFF : (cardHov ? 0x12FFFFFF : 0x0CFFFFFF);
 
-        if (on && !lowDetail) {
-            RenderUtils.drawGlowHalo(ctx, mx, my, cardW, cardH, 6, cardHov ? 0x3A34D399 : 0x222DD4BF);
-        }
         RenderUtils.drawGlassCard(ctx, mx, my, cardW, cardH, 6, topBg, botBg, sheen, cardBorder, lowDetail);
 
         // Optional compact NEW tag in top-left corner (emerald glass outline)
@@ -623,12 +614,11 @@ public class SkyClientMenuScreen extends Screen {
         UiWidgets.drawGearIcon(ctx, gearX + gearSize / 2, gearY + gearSize / 2,
                 gearHov ? 0xFFFFFFFF : (on ? 0xCCCEE7EC : (cardHov ? UiWidgets.TEXT_SECONDARY : 0x9988A0AA)));
 
-        // Subtle soft glow halo behind enabled card icon
+        // Subtle clean icon backing on enabled cards
         int icx = mx + cardW / 2;
         int icy = my + 26;
         if (on && !lowDetail) {
-            RenderUtils.drawRoundedRect(ctx, icx - 16, icy - 14, 32, 28, 8, 0x225EEAD4);
-            RenderUtils.drawRoundedRect(ctx, icx - 11, icy - 10, 22, 20, 7, 0x1CE0FFFF);
+            RenderUtils.drawRoundedRect(ctx, icx - 13, icy - 11, 26, 22, 6, 0x14FFFFFF);
         }
         // Large centered unique module symbol
         int glyphCol = on ? 0xFFECFEFF : (cardHov ? 0xFFBED2D9 : 0xFF9EB4BD);
@@ -655,13 +645,9 @@ public class SkyClientMenuScreen extends Screen {
                 ? (btnHov ? 0xE810B981 : 0xD8059669)
                 : (btnHov ? 0xE0E11D48 : 0xCC9F1239);
         int togBorder = on
-                ? (btnHov ? 0xFFA7F3D0 : 0xCC34D399)
-                : (btnHov ? 0xFFFDA4AF : 0xAAFB7185);
-        if (!lowDetail) {
-            RenderUtils.drawGlowHalo(ctx, btnX, btnY, btnW, btnH, 4,
-                    on ? (btnHov ? 0x4834D399 : 0x2A10B981) : (btnHov ? 0x44FB7185 : 0x20E11D48));
-        }
-        RenderUtils.drawGlassCard(ctx, btnX, btnY, btnW, btnH, 4, togTop, togBot, 0x38FFFFFF, togBorder, lowDetail);
+                ? (btnHov ? 0xB86EE7B7 : 0x8034D399)
+                : (btnHov ? 0xB8FDA4AF : 0x70FB7185);
+        RenderUtils.drawGlassCard(ctx, btnX, btnY, btnW, btnH, 4, togTop, togBot, 0x1CFFFFFF, togBorder, lowDetail);
 
         String stLbl = on ? "ENABLED" : "DISABLED";
         int sw = UiWidgets.smoothWidth(this.font, stLbl);

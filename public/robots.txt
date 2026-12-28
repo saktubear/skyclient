@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /scenery
 Disallow: /scenery.html
+Disallow: /*.mp4$
 
 Sitemap: https://skyclient.cyou/sitemap.xml

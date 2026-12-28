@@ -217,7 +217,13 @@ pub fn save_config(cfg: &LauncherConfig) -> Result<(), String> {
     let path = config_file_path()?;
     let json = serde_json::to_string_pretty(cfg)
         .map_err(|e| format!("Failed serializing config: {e}"))?;
-    fs::write(path, json).map_err(|e| format!("Failed writing config: {e}"))
+    fs::write(&path, json).map_err(|e| format!("Failed writing config: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

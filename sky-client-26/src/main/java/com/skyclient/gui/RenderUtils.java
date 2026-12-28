@@ -188,13 +188,13 @@ public final class RenderUtils {
         drawRoundedRect(ctx, x, y, w, h, radius, baseFill);
         int inset = Math.max(2, Math.min(radius, 5));
         if (w > inset * 2 && h > inset * 2) {
-            int topSheen = withAlpha(lerpColor(topFill, 0xFFE6FFFF, 0.22f), 0.14f);
-            int botShade = withAlpha(bottomFill, 0.22f);
+            int topSheen = withAlpha(lerpColor(topFill, 0xFFF1F5F9, 0.14f), 0.06f);
+            int botShade = withAlpha(bottomFill, 0.16f);
             ctx.fillGradient(x + inset - 1, y + 1, x + w - inset + 1, y + h / 2, topSheen, 0x00000000);
             ctx.fillGradient(x + inset - 1, y + h / 2, x + w - inset + 1, y + h - 1, 0x00000000, botShade);
         }
         if ((sheenColor >>> 24) > 0 && w > radius * 2 + 2) {
-            ctx.fill(x + radius, y + 1, x + w - radius, y + 2, sheenColor);
+            ctx.fill(x + radius, y + 1, x + w - radius, y + 2, multiplyAlpha(sheenColor, 0.55f));
         }
         if ((borderColor >>> 24) > 0) {
             drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
@@ -203,7 +203,7 @@ public final class RenderUtils {
 
     public static void drawGlowHalo(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int radius, int glowColor) {
         if ((glowColor >>> 24) == 0) return;
-        drawRoundedOutline(ctx, x - 1, y - 1, w + 2, h + 2, Math.min(8, radius + 1), glowColor);
+        drawRoundedOutline(ctx, x - 1, y - 1, w + 2, h + 2, Math.min(8, radius + 1), multiplyAlpha(glowColor, 0.35f));
     }
 
     public static void drawRectOutline(GuiGraphicsExtractor ctx, int x, int y, int width, int height, int color) {
@@ -225,7 +225,7 @@ public final class RenderUtils {
         if (cachedPerf != null && cachedPerf.shouldSkipSoftShadows()) {
             return;
         }
-        drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 5, Math.min(8, radius + 1), 0x42000000);
+        drawRoundedRect(ctx, x - 2, y - 1, width + 4, height + 4, Math.min(8, radius + 1), 0x28000000);
     }
 
     public static int multiplyAlpha(int argb, float factor) {

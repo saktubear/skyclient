@@ -11,7 +11,13 @@ const BASE64URL_REGEX = /^[A-Za-z0-9_-]+$/;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_POST = 20;
 const RATE_LIMIT_GET = 60;
+const RATE_SALT = crypto.randomBytes(32);
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+const ALLOWED_ORIGINS = new Set([
+  'https://skyclient.cyou',
+  'https://www.skyclient.cyou',
+]);
 
 type VercelRequest = IncomingMessage & {
   method?: string;
@@ -26,10 +32,49 @@ type VercelResponse = ServerResponse & {
   json?: (data: unknown) => void;
 };
 
+function getHeaderString(req: VercelRequest, name: string): string {
+  const val = req.headers[name];
+  if (Array.isArray(val)) return (val[0] || '').trim();
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+function isAllowedOrigin(req: VercelRequest): { allowed: boolean; origin: string | null } {
+  const origin = getHeaderString(req, 'origin');
+  if (!origin) {
+    // Non-browser clients (e.g., the desktop Java mod) omit the Origin header.
+    return { allowed: true, origin: null };
+  }
+  if (ALLOWED_ORIGINS.has(origin)) {
+    return { allowed: true, origin };
+  }
+  try {
+    const parsedOrigin = new URL(origin);
+    const reqHost = getHeaderString(req, 'x-forwarded-host') || getHeaderString(req, 'host');
+    if (reqHost && parsedOrigin.host === reqHost.split(',')[0].trim()) {
+      return { allowed: true, origin };
+    }
+  } catch {
+    return { allowed: false, origin: null };
+  }
+  return { allowed: false, origin: null };
+}
+
+function applyCorsHeaders(res: VercelResponse, origin: string | null): void {
+  res.setHeader('Vary', 'Origin');
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+}
+
 function sendJson(res: VercelResponse, statusCode: number, data: unknown): void {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   const statusFn = res.status;
   const jsonFn = res.json;
   if (typeof statusFn === 'function' && typeof jsonFn === 'function') {
@@ -38,6 +83,41 @@ function sendJson(res: VercelResponse, statusCode: number, data: unknown): void 
   }
   res.statusCode = statusCode;
   res.end(JSON.stringify(data));
+}
+
+function isBlockedHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
+    return true;
+  }
+  // Block IPv4 loopback, private, link-local, and cloud metadata ranges
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return true;
+    }
+  }
+  // Block IPv6 loopback, link-local, and unique local addresses
+  if (
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd')
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function getRedisConfig(): { url: string; token: string } | null {
@@ -50,17 +130,16 @@ function getRedisConfig(): { url: string; token: string } | null {
   } catch {
     return null;
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  return { url: rawUrl.replace(/\/+$/, ''), token };
+  if (parsed.protocol !== 'https:' || isBlockedHostname(parsed.hostname)) {
+    return null;
+  }
+  return { url: `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, ''), token };
 }
 
-function getClientIp(req: VercelRequest): string {
-  const xff = req.headers['x-forwarded-for'];
-  const raw = Array.isArray(xff) ? xff[0] : xff;
-  if (raw && typeof raw === 'string') {
-    return raw.split(',')[0].trim() || 'unknown';
-  }
-  return req.socket?.remoteAddress || 'unknown';
+function getClientKey(req: VercelRequest): string {
+  const rawIp = getHeaderString(req, 'x-forwarded-for').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
+  // Store only a salted SHA-256 digest in memory so no raw user IPs are retained.
+  return crypto.createHmac('sha256', RATE_SALT).update(rawIp).digest('hex').slice(0, 24);
 }
 
 function checkRateLimit(bucketKey: string, max: number): boolean {
@@ -141,9 +220,10 @@ async function redisCommand(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(command),
+    signal: AbortSignal.timeout(5000),
   });
   if (!resp.ok) {
-    throw new Error(`Storage error (${resp.status})`);
+    throw new Error('Storage unavailable');
   }
   const data = (await resp.json()) as { result?: unknown; error?: string };
   if (data.error) {
@@ -154,6 +234,13 @@ async function redisCommand(
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   res.setHeader('Allow', 'GET, POST, OPTIONS');
+
+  const originCheck = isAllowedOrigin(req);
+  if (!originCheck.allowed) {
+    sendJson(res, 403, { error: 'Origin not permitted.' });
+    return;
+  }
+  applyCorsHeaders(res, originCheck.origin);
 
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -167,10 +254,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  const ip = getClientIp(req);
+  const clientKey = getClientKey(req);
 
   if (req.method === 'GET') {
-    if (!checkRateLimit(`get:${ip}`, RATE_LIMIT_GET)) {
+    if (!checkRateLimit(`get:${clientKey}`, RATE_LIMIT_GET)) {
       sendJson(res, 429, { error: 'Too many requests. Please try again in a moment.' });
       return;
     }
@@ -203,8 +290,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   }
 
   if (req.method === 'POST') {
-    if (!checkRateLimit(`post:${ip}`, RATE_LIMIT_POST)) {
+    if (!checkRateLimit(`post:${clientKey}`, RATE_LIMIT_POST)) {
       sendJson(res, 429, { error: 'Too many share codes created. Please wait a minute.' });
+      return;
+    }
+
+    const contentType = getHeaderString(req, 'content-type').toLowerCase();
+    if (contentType && !contentType.includes('application/json') && !contentType.includes('text/plain')) {
+      sendJson(res, 415, { error: 'Content-Type must be application/json.' });
       return;
     }
 

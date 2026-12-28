@@ -77,9 +77,22 @@ fn build_snapshot(cfg: &LauncherConfig) -> Result<LauncherSnapshot, String> {
         )?;
         content_by_instance.insert(inst.id.clone(), items);
     }
+    let sanitized_accounts: Vec<MinecraftAccount> = cfg
+        .accounts
+        .iter()
+        .map(|acc| MinecraftAccount {
+            id: acc.id.clone(),
+            username: acc.username.clone(),
+            uuid: acc.uuid.clone(),
+            access_token: String::new(),
+            refresh_token: None,
+            account_type: acc.account_type.clone(),
+            expires_at: acc.expires_at,
+        })
+        .collect();
     Ok(LauncherSnapshot {
         settings: cfg.settings.clone(),
-        accounts: cfg.accounts.clone(),
+        accounts: sanitized_accounts,
         active_account_id: cfg.active_account_id.clone(),
         instances: cfg.instances.clone(),
         active_instance_id: cfg.active_instance_id.clone(),

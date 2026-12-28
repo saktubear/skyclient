@@ -1,35 +1,87 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowUpDown,
+  Box,
+  Camera,
+  Clock,
+  Compass,
+  Crosshair,
+  Eye,
+  FastForward,
+  Gamepad2,
+  Gauge,
   Grid3x3,
+  Heart,
+  Keyboard,
+  Layers,
   MapPin,
+  MessageSquare,
+  Monitor,
+  MousePointerClick,
+  Music,
   Pencil,
   Plus,
   Search,
   Settings,
+  Shield,
+  Sparkles,
+  Sun,
+  Swords,
   Trash2,
+  Trees,
+  Trophy,
+  UserCheck,
+  Wifi,
   X,
+  Zap,
+  ZoomIn,
 } from 'lucide-react';
 import { INITIAL_MODULES, type SkyModuleDef, type ModuleOptionDef } from '../data/skyClientData';
 
-type ClientThemeKey = 'slate' | 'oled' | 'graphite' | 'minimal';
 type ViewMode = 'menu' | 'hud';
-type TopTab = 'MODS' | 'SETTINGS' | 'WAYPOINTS';
+type TopTab = 'MODS' | 'SETTINGS';
 type FilterTab = 'ALL' | 'NEW' | 'HUD' | 'PVP' | 'VISUALS' | 'PERF' | 'GENERAL';
 type SortMode = 'DEFAULT' | 'AZ' | 'ENABLED';
 type OptionsTab = 'OPTIONS' | 'APPEARANCE';
 
-interface ThemePreset {
-  id: ClientThemeKey;
+interface ServerEnv {
+  id: string;
   label: string;
-  panelBg: string;
-  hudBg: string;
-  accent: string;
+  address: string;
+  players: string;
+  activity: string;
 }
+
+const PREVIEW_SERVERS: ServerEnv[] = [
+  {
+    id: 'skyclient',
+    label: 'play.skyclient.cyou',
+    address: 'play.skyclient.cyou',
+    players: '412 / 1000',
+    activity: 'Duels Arena',
+  },
+  {
+    id: 'mcpvp',
+    label: 'mcpvp.club',
+    address: 'mcpvp.club',
+    players: '1,284 / 2000',
+    activity: 'Crystal PvP',
+  },
+  {
+    id: 'singleplayer',
+    label: 'Singleplayer',
+    address: 'Survival World',
+    players: 'Solo',
+    activity: 'Singleplayer Survival',
+  },
+];
 
 interface WaypointItem {
   id: string;
+  serverId: string;
   name: string;
+  initial: string;
   x: number;
   y: number;
   z: number;
@@ -62,78 +114,170 @@ interface HudAppearance {
 const DEFAULT_APPEARANCE: HudAppearance = {
   visible: true,
   showBackground: true,
-  bgColor: '#0A0C10',
-  bgOpacity: 0.68,
-  showBorder: false,
-  borderColor: '#FACC15',
-  borderOpacity: 0.85,
-  cornerRadius: 4,
-  paddingX: 5,
-  paddingY: 3,
+  bgColor: '#0B1116',
+  bgOpacity: 0.62,
+  showBorder: true,
+  borderColor: '#FFFFFF',
+  borderOpacity: 0.12,
+  cornerRadius: 6,
+  paddingX: 6,
+  paddingY: 4,
   scaleX: 1,
   scaleY: 1,
   opacity: 1,
   textSize: 1,
   textShadow: true,
-  textColor: '#FFFFFF',
+  textColor: '#F1F5F9',
   alignment: 'LEFT',
-  fontStyle: 'SHADOW',
+  fontStyle: 'CLEAN',
 };
 
-const THEMES: ThemePreset[] = [
-  { id: 'slate', label: 'OLED Slate', panelBg: 'rgba(10, 12, 16, 0.90)', hudBg: 'rgba(8, 10, 13, 0.78)', accent: '#FACC15' },
-  { id: 'oled', label: 'Pure OLED', panelBg: 'rgba(5, 6, 8, 0.94)', hudBg: 'rgba(4, 5, 7, 0.84)', accent: '#FACC15' },
-  { id: 'graphite', label: 'Graphite', panelBg: 'rgba(20, 22, 27, 0.90)', hudBg: 'rgba(14, 16, 20, 0.72)', accent: '#00AF5C' },
-  { id: 'minimal', label: 'Minimal Clear', panelBg: 'rgba(8, 10, 13, 0.78)', hudBg: 'rgba(0, 0, 0, 0.0)', accent: '#FFFFFF' },
+const SWATCHES = ['#F8FAFC', '#2DD4BF', '#10B981', '#E11D48', '#38BDF8', '#A78BFA', '#F59E0B', '#94A3B8'];
+const BG_SWATCHES = ['#06090D', '#0B1116', '#10161D', '#151B24', '#16121A', '#081815', '#1C0D14', '#0F172A'];
+
+const INITIAL_WAYPOINTS: WaypointItem[] = [
+  { id: 'wp-1', serverId: 'skyclient', name: 'Mid Fountain', initial: 'M', x: 0, y: 65, z: 0, dimension: 'Overworld', color: '#2DD4BF', enabled: true },
+  { id: 'wp-2', serverId: 'skyclient', name: 'Red Tower', initial: 'R', x: 142, y: 74, z: -88, dimension: 'Overworld', color: '#E11D48', enabled: true },
+  { id: 'wp-3', serverId: 'mcpvp', name: 'Crystal Pit', initial: 'C', x: -24, y: 62, z: 56, dimension: 'Overworld', color: '#38BDF8', enabled: true },
+  { id: 'wp-4', serverId: 'mcpvp', name: 'Obsidian Vault', initial: 'V', x: 210, y: 70, z: 120, dimension: 'Overworld', color: '#A78BFA', enabled: true },
+  { id: 'wp-5', serverId: 'singleplayer', name: 'Starter Base', initial: 'S', x: 48, y: 72, z: -16, dimension: 'Overworld', color: '#10B981', enabled: true },
 ];
 
-const SWATCHES = ['#FFFFFF', '#FACC15', '#00AF5C', '#E11D48', '#38BDF8', '#A78BFA', '#FDE047', '#8E95A2'];
-const BG_SWATCHES = ['#000000', '#080A0D', '#111318', '#181B22', '#1B1707', '#051A0F', '#220B12', '#0F172A'];
+const PREVIEW_ONLY_MODULES: SkyModuleDef[] = [
+  {
+    id: 'waypoints',
+    name: 'Waypoints',
+    description: 'Server-isolated world markers visible cleanly from any distance.',
+    category: 'HUD',
+    enabled: true,
+    isNew: true,
+    options: [
+      { id: 'showDistance', label: 'Show Distance Tags', type: 'boolean', value: true },
+      { id: 'showBeam', label: 'Show World Pillar', type: 'boolean', value: true },
+      { id: 'perServerLock', label: 'Isolate Per Server', type: 'boolean', value: true },
+      { id: 'maxDistance', label: 'Max Render Distance', type: 'number', value: 2500, min: 250, max: 5000, step: 250, suffix: 'm' },
+      { id: 'waypointKey', label: 'Quick Add Keybind', type: 'keybind', value: 'B' },
+    ],
+  },
+  {
+    id: 'discord_rpc',
+    name: 'Discord RPC',
+    description: 'Live Discord Rich Presence showing active client state and server.',
+    category: 'GENERAL',
+    enabled: true,
+    isNew: true,
+    options: [
+      { id: 'displayMode', label: 'Presence Detail', type: 'enum', value: 'Server & Mode', choices: ['Server & Mode', 'Server Only', 'Minimal'] },
+      { id: 'showServerIp', label: 'Show Server IP', type: 'boolean', value: true },
+      { id: 'showMcVersion', label: 'Show MC Version', type: 'boolean', value: true },
+      { id: 'showElapsed', label: 'Show Elapsed Timer', type: 'boolean', value: true },
+      { id: 'showPlayers', label: 'Show Player Count', type: 'boolean', value: true },
+      { id: 'customState', label: 'Custom State Line', type: 'text' as unknown as ModuleOptionDef['type'], value: 'Playing Sky Client' },
+    ],
+  },
+];
 
-function contrastText(hex: string): string {
+function buildPreviewModules(): SkyModuleDef[] {
+  const base = INITIAL_MODULES.filter((m) => m.id !== 'client_theme' && m.id !== 'discord_rpc').map((m) => ({
+    ...m,
+    options: m.options.map((o) => ({ ...o })),
+  }));
+  const custom = PREVIEW_ONLY_MODULES.map((m) => ({
+    ...m,
+    options: [
+      ...m.options.map((o) => ({ ...o })),
+      { id: 'keybind', label: 'Toggle Keybind', type: 'keybind' as const, value: 'NONE' },
+    ],
+  }));
+  // Insert Waypoints and Discord RPC prominently
+  const result = [...base];
+  result.splice(3, 0, custom[0]); // Waypoints near Coordinates
+  result.push(custom[1]);         // Discord RPC in General
+  return result;
+}
+
+function getModuleIcon(id: string) {
+  switch (id) {
+    case 'fps':
+      return Gauge;
+    case 'cps':
+      return MousePointerClick;
+    case 'ping':
+      return Wifi;
+    case 'coordinates':
+      return Compass;
+    case 'waypoints':
+      return MapPin;
+    case 'armor':
+      return Shield;
+    case 'potions':
+      return Sparkles;
+    case 'keystrokes':
+      return Keyboard;
+    case 'compass':
+      return Compass;
+    case 'reach':
+      return Swords;
+    case 'combo':
+      return Trophy;
+    case 'health':
+      return Heart;
+    case 'saturation':
+      return Zap;
+    case 'clock':
+      return Clock;
+    case 'memory':
+      return Activity;
+    case 'biome':
+      return Trees;
+    case 'media_player':
+      return Music;
+    case 'freelook':
+      return Eye;
+    case 'zoom':
+      return ZoomIn;
+    case 'toggle_sprint':
+      return FastForward;
+    case 'toggle_sneak':
+      return Layers;
+    case 'crosshair':
+      return Crosshair;
+    case 'fullbright':
+      return Sun;
+    case 'hitboxes':
+      return Box;
+    case 'damage_tint':
+      return Shield;
+    case 'nametags':
+      return UserCheck;
+    case 'performance_mode':
+      return Zap;
+    case 'unfocused_fps':
+      return Monitor;
+    case 'scoreboard_pos':
+      return Trophy;
+    case 'chat_pos':
+      return MessageSquare;
+    case 'time_changer':
+      return Sun;
+    case 'shulker_tooltips':
+      return Box;
+    case 'screenshot':
+      return Camera;
+    case 'discord_rpc':
+      return Gamepad2;
+    default:
+      return Layers;
+  }
+}
+
+function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return '#0A0C10';
+  if (clean.length !== 6) return `rgba(11, 17, 22, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 >= 160 ? '#0A0C10' : '#FFFFFF';
-}
-
-function getExtraOptions(mod: SkyModuleDef): ModuleOptionDef[] {
-  const existing = mod.options;
-  const has = (id: string) => existing.some((o) => o.id === id);
-  const extras: ModuleOptionDef[] = [];
-  if (mod.id === 'fps') {
-    if (!has('showLabel')) extras.push({ id: 'showLabel', label: 'Show FPS Label', type: 'boolean', value: true });
-    if (!has('dynamicColor')) extras.push({ id: 'dynamicColor', label: 'Dynamic FPS Color', type: 'boolean', value: false });
-    if (!has('lowFpsThreshold')) extras.push({ id: 'lowFpsThreshold', label: 'Low FPS Threshold', type: 'number', value: 60, min: 15, max: 240, step: 5, suffix: ' FPS' });
-  } else if (mod.id === 'cps') {
-    if (!has('brackets')) extras.push({ id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false });
-    if (!has('showLabel')) extras.push({ id: 'showLabel', label: 'Show CPS Label', type: 'boolean', value: true });
-  } else if (mod.id === 'ping') {
-    if (!has('brackets')) extras.push({ id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false });
-    if (!has('showSuffix')) extras.push({ id: 'showSuffix', label: "Show 'ms' Unit", type: 'boolean', value: true });
-    if (!has('colorCode')) extras.push({ id: 'colorCode', label: 'Color-Code Latency', type: 'boolean', value: false });
-  } else if (mod.id === 'zoom') {
-    if (!has('zoomSpeed')) extras.push({ id: 'zoomSpeed', label: 'Transition Speed', type: 'number', value: 14, min: 4, max: 30, step: 1 });
-    if (!has('rememberScroll')) extras.push({ id: 'rememberScroll', label: 'Remember Scroll Level', type: 'boolean', value: false });
-  } else if (mod.id === 'freelook') {
-    if (!has('sensitivity')) extras.push({ id: 'sensitivity', label: 'Camera Sensitivity', type: 'number', value: 1.0, min: 0.3, max: 2.5, step: 0.1, suffix: 'x' });
-    if (!has('invertX')) extras.push({ id: 'invertX', label: 'Invert Yaw', type: 'boolean', value: false });
-  } else if (mod.id === 'toggle_sprint') {
-    if (!has('disableInWater')) extras.push({ id: 'disableInWater', label: 'Pause in Water', type: 'boolean', value: false });
-    if (!has('keepInGui')) extras.push({ id: 'keepInGui', label: 'Allow in Menus', type: 'boolean', value: true });
-  } else if (mod.id === 'toggle_sneak') {
-    if (!has('disableFlying')) extras.push({ id: 'disableFlying', label: 'Pause While Flying', type: 'boolean', value: true });
-  } else if (mod.id === 'hitboxes') {
-    if (!has('maxDist')) extras.push({ id: 'maxDist', label: 'Max Distance', type: 'number', value: 48, min: 12, max: 128, step: 4, suffix: 'm' });
-  } else if (mod.id === 'damage_tint') {
-    if (!has('edgeWidth')) extras.push({ id: 'edgeWidth', label: 'Vignette Depth', type: 'number', value: 1.0, min: 0.5, max: 2.5, step: 0.25, suffix: 'x' });
-  } else if (mod.id === 'performance_mode') {
-    if (!has('skipSoftShadows')) extras.push({ id: 'skipSoftShadows', label: 'Skip Panel Drop Shadows', type: 'boolean', value: true });
-    if (!has('lowDetailCards')) extras.push({ id: 'lowDetailCards', label: 'Fast Flat Card Borders', type: 'boolean', value: false });
-  }
-  return [...existing, ...extras];
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export default function SkyClientPreview() {
@@ -151,40 +295,55 @@ export default function SkyClientPreview() {
   const [renamingProfile, setRenamingProfile] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
-  const [themeKey, setThemeKey] = useState<ClientThemeKey>('slate');
-  const [accentOverride, setAccentOverride] = useState<string>('#FACC15');
-  const [panelOpacity, setPanelOpacity] = useState(0.90);
+  const [activeServerId, setActiveServerId] = useState<string>('skyclient');
+  const [panelOpacity, setPanelOpacity] = useState(0.84);
+  const [accentColor, setAccentColor] = useState('#2DD4BF');
   const [gridSnap, setGridSnap] = useState(true);
   const [edgeSnap, setEdgeSnap] = useState(true);
   const [perfMode, setPerfMode] = useState(true);
-  const [lowDetailCards, setLowDetailCards] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const [modules, setModules] = useState<SkyModuleDef[]>(() =>
-    INITIAL_MODULES.map((m) => ({
-      ...m,
-      options: getExtraOptions(m).map((o) => ({ ...o })),
-    })),
-  );
+  const [modules, setModules] = useState<SkyModuleDef[]>(buildPreviewModules);
   const [hudStyles, setHudStyles] = useState<Record<string, HudAppearance>>({});
   const [selectedModId, setSelectedModId] = useState<string | null>(null);
   const [optionsTab, setOptionsTab] = useState<OptionsTab>('OPTIONS');
 
-  const [waypoints, setWaypoints] = useState<WaypointItem[]>([
-    { id: 'wp-1', name: 'Spawn', x: 0, y: 64, z: 0, dimension: 'Overworld', color: '#FACC15', enabled: true },
-    { id: 'wp-2', name: 'Base', x: 128, y: 72, z: -96, dimension: 'Overworld', color: '#00AF5C', enabled: true },
-  ]);
+  // Server-scoped waypoints
+  const [waypoints, setWaypoints] = useState<WaypointItem[]>(INITIAL_WAYPOINTS);
+  const [newWpName, setNewWpName] = useState('');
+  const [newWpX, setNewWpX] = useState('64');
+  const [newWpY, setNewWpY] = useState('72');
+  const [newWpZ, setNewWpZ] = useState('-48');
+  const [newWpColor, setNewWpColor] = useState('#2DD4BF');
+
+  // Discord RPC live custom status & elapsed seconds
+  const [rpcCustomStatus, setRpcCustomStatus] = useState('Playing Sky Client');
+  const [rpcSeconds, setRpcSeconds] = useState(874); // 14:34
 
   const [previewHp, setPreviewHp] = useState(18.5);
   const [previewFood, setPreviewFood] = useState(16);
 
-  const theme = THEMES.find((t) => t.id === themeKey) ?? THEMES[0];
-  const accent = accentOverride;
-  const accentInk = contrastText(accent);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setRpcSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const activeServer = PREVIEW_SERVERS.find((s) => s.id === activeServerId) ?? PREVIEW_SERVERS[0];
+
+  // Strict per-server filtering: waypoints from server A stay strictly on server A
+  const serverWaypoints = useMemo(
+    () => waypoints.filter((w) => w.serverId === activeServerId),
+    [waypoints, activeServerId],
+  );
+
+  const waypointsMod = modules.find((m) => m.id === 'waypoints');
+  const discordMod = modules.find((m) => m.id === 'discord_rpc');
 
   const triggerFlash = (msg: string) => {
     setFlash(msg);
-    window.setTimeout(() => setFlash((prev) => (prev === msg ? null : prev)), 1600);
+    window.setTimeout(() => setFlash((prev) => (prev === msg ? null : prev)), 1700);
   };
 
   const filteredModules = useMemo(() => {
@@ -228,6 +387,9 @@ export default function SkyClientPreview() {
   };
 
   const updateOption = (modId: string, optId: string, nextVal: boolean | number | string) => {
+    if (modId === 'discord_rpc' && optId === 'customState') {
+      setRpcCustomStatus(String(nextVal));
+    }
     setModules((prev) =>
       prev.map((m) =>
         m.id !== modId
@@ -245,141 +407,258 @@ export default function SkyClientPreview() {
     setOptionsTab(mod.hudId ? tab : 'OPTIONS');
   };
 
-  const applyTheme = (key: ClientThemeKey) => {
-    const next = THEMES.find((t) => t.id === key) ?? THEMES[0];
-    setThemeKey(key);
-    setAccentOverride(next.accent);
-  };
-
-  const applyQuickPreset = (hudId: string, preset: 'GLASS' | 'SOLID' | 'MINIMAL' | 'OUTLINE') => {
-    if (preset === 'GLASS') {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#111318', bgOpacity: 0.56, showBorder: true, borderColor: '#FFFFFF', borderOpacity: 0.25, cornerRadius: 5 });
-    } else if (preset === 'SOLID') {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#080A0D', bgOpacity: 0.92, showBorder: true, borderColor: '#FACC15', borderOpacity: 0.75, cornerRadius: 4 });
+  const applyQuickPreset = (hudId: string, preset: 'FROSTED' | 'DARK' | 'MINIMAL' | 'OUTLINE') => {
+    if (preset === 'FROSTED') {
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#0B1116', bgOpacity: 0.56, showBorder: true, borderColor: '#FFFFFF', borderOpacity: 0.14, cornerRadius: 6 });
+    } else if (preset === 'DARK') {
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#06090D', bgOpacity: 0.86, showBorder: true, borderColor: '#94A3B8', borderOpacity: 0.25, cornerRadius: 4 });
     } else if (preset === 'MINIMAL') {
       updateHudStyle(hudId, { showBackground: false, bgOpacity: 0, showBorder: false, cornerRadius: 0, textShadow: true });
     } else {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#0C0E13', bgOpacity: 0.30, showBorder: true, borderColor: '#00AF5C', borderOpacity: 0.90, cornerRadius: 6 });
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#0B1116', bgOpacity: 0.28, showBorder: true, borderColor: accentColor, borderOpacity: 0.55, cornerRadius: 6 });
     }
-    triggerFlash(`Applied ${preset} preset`);
+    triggerFlash(`Applied ${preset.toLowerCase()} preset`);
+  };
+
+  const getModOpt = (mod: SkyModuleDef | undefined, optId: string) =>
+    mod?.options.find((o) => o.id === optId)?.value;
+
+  const formatElapsed = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
+
+  const addServerWaypoint = () => {
+    const cleanName = newWpName.trim() || `Waypoint ${serverWaypoints.length + 1}`;
+    const px = Number.parseInt(newWpX, 10);
+    const py = Number.parseInt(newWpY, 10);
+    const pz = Number.parseInt(newWpZ, 10);
+    setWaypoints((prev) => [
+      ...prev,
+      {
+        id: `wp-${Date.now()}`,
+        serverId: activeServerId,
+        name: cleanName,
+        initial: cleanName.slice(0, 1).toUpperCase(),
+        x: Number.isFinite(px) ? px : 0,
+        y: Number.isFinite(py) ? py : 68,
+        z: Number.isFinite(pz) ? pz : 0,
+        dimension: 'Overworld',
+        color: newWpColor,
+        enabled: true,
+      },
+    ]);
+    setNewWpName('');
+    triggerFlash(`Saved to ${activeServer.label}`);
   };
 
   const fpsHudStyle = hudStyles.fps ?? DEFAULT_APPEARANCE;
 
+  // Compute Discord RPC fields from module settings
+  const rpcShowIp = Boolean(getModOpt(discordMod, 'showServerIp') ?? true);
+  const rpcShowVersion = Boolean(getModOpt(discordMod, 'showMcVersion') ?? true);
+  const rpcShowTimer = Boolean(getModOpt(discordMod, 'showElapsed') ?? true);
+  const rpcShowPlayers = Boolean(getModOpt(discordMod, 'showPlayers') ?? true);
+  const rpcMode = String(getModOpt(discordMod, 'displayMode') ?? 'Server & Mode');
+
+  const rpcDetailsLine =
+    rpcMode === 'Minimal'
+      ? 'Minecraft'
+      : rpcShowIp
+        ? activeServer.address
+        : activeServer.activity;
+
+  const rpcStateParts: string[] = [];
+  if (rpcMode !== 'Server Only' && rpcCustomStatus.trim()) {
+    rpcStateParts.push(rpcCustomStatus.trim());
+  }
+  if (rpcMode === 'Server & Mode' && rpcShowIp) {
+    rpcStateParts.push(activeServer.activity);
+  }
+  if (rpcShowPlayers && activeServerId !== 'singleplayer') {
+    rpcStateParts.push(`${activeServer.players} players`);
+  }
+  const rpcStateLine = rpcStateParts.join(' · ') || 'Online';
+
   return (
-    <div className="relative w-full h-full bg-[#06070A] text-white overflow-hidden select-none font-sans">
+    <div className="relative w-full h-full bg-[#070B0F] text-slate-100 overflow-hidden select-none font-sans">
+      {/* Subtle in-world Minecraft backdrop */}
       <img
         src="/hero-banner.jpg"
-        alt="In-game backdrop"
-        className="absolute inset-0 w-full h-full object-cover opacity-50"
+        alt="Minecraft backdrop"
+        className="absolute inset-0 w-full h-full object-cover opacity-45"
       />
-      <div className="absolute inset-0 bg-black/45" />
+      <div className="absolute inset-0 bg-[#06090D]/55" />
 
+      {/* Top preview context strip: switch active server to verify server-isolated waypoints & Discord RPC */}
+      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B1116]/85 backdrop-blur-md border border-white/[0.10]">
+        <span className="text-[10px] font-mono text-slate-400 pr-1">Server</span>
+        {PREVIEW_SERVERS.map((srv) => {
+          const active = srv.id === activeServerId;
+          return (
+            <button
+              key={srv.id}
+              type="button"
+              onClick={() => {
+                setActiveServerId(srv.id);
+                triggerFlash(`Connected to ${srv.label}`);
+              }}
+              className={`h-6 px-2 rounded text-[10px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                active
+                  ? 'bg-white/[0.12] text-white border border-white/[0.18]'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] border border-transparent'
+              }`}
+            >
+              {srv.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* HUD grid & alignment guides */}
       {view === 'hud' && gridSnap && (
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
             backgroundSize: '28px 28px',
           }}
         />
       )}
       {view === 'hud' && edgeSnap && (
         <>
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/15 pointer-events-none" />
-          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/15 pointer-events-none" />
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/10 pointer-events-none" />
+          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/10 pointer-events-none" />
         </>
+      )}
+
+      {/* World-space server-isolated waypoint markers (only visible when Waypoints mod is ON & matching server) */}
+      {waypointsMod?.enabled && (
+        <div
+          className={`absolute inset-x-0 top-16 flex items-start justify-center gap-6 px-8 pointer-events-none transition-opacity duration-200 ${
+            view === 'hud' ? 'opacity-95' : 'opacity-45'
+          }`}
+        >
+          {serverWaypoints
+            .filter((w) => w.enabled)
+            .slice(0, 4)
+            .map((wp, i) => {
+              const showBeam = Boolean(getModOpt(waypointsMod, 'showBeam') ?? true);
+              const showDist = Boolean(getModOpt(waypointsMod, 'showDistance') ?? true);
+              const dist = Math.round(Math.hypot(wp.x, wp.z)) || 42 + i * 35;
+              return (
+                <div
+                  key={wp.id}
+                  className="flex flex-col items-center"
+                  style={{ marginTop: `${(i % 2) * 14}px` }}
+                >
+                  <div className="px-2 py-0.5 rounded bg-[#0A0F14]/80 border border-white/[0.14] flex items-center gap-1.5 text-[10px] font-mono">
+                    <span
+                      className="w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[9px] font-bold text-[#070B0F]"
+                      style={{ backgroundColor: wp.color }}
+                    >
+                      {wp.initial}
+                    </span>
+                    <span className="text-slate-100">{wp.name}</span>
+                    {showDist && <span className="text-slate-400 tabular-nums">{dist}m</span>}
+                  </div>
+                  {showBeam && (
+                    <div
+                      className="w-px h-14 opacity-45"
+                      style={{
+                        background: `linear-gradient(to bottom, ${wp.color}, transparent)`,
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+        </div>
       )}
 
       {/* Background live HUD elements */}
       <div
-        className={`absolute inset-0 p-4 pointer-events-none ${
+        className={`absolute inset-0 p-4 pointer-events-none transition-opacity duration-200 ${
           view === 'hud' ? 'opacity-100' : 'opacity-40'
         }`}
       >
         <div
           className="inline-flex flex-col gap-0.5 font-mono text-[11px] tabular-nums"
           style={{
-            backgroundColor: fpsHudStyle.showBackground ? fpsHudStyle.bgColor : 'transparent',
+            backgroundColor: fpsHudStyle.showBackground ? hexToRgba(fpsHudStyle.bgColor, fpsHudStyle.bgOpacity) : 'transparent',
             opacity: fpsHudStyle.opacity,
             borderRadius: fpsHudStyle.cornerRadius,
-            padding: `${fpsHudStyle.paddingY + 2}px ${fpsHudStyle.paddingX + 4}px`,
-            border: fpsHudStyle.showBorder ? `1px solid ${fpsHudStyle.borderColor}` : '1px solid rgba(255,255,255,0.14)',
+            padding: `${fpsHudStyle.paddingY}px ${fpsHudStyle.paddingX + 3}px`,
+            border: fpsHudStyle.showBorder
+              ? `1px solid ${hexToRgba(fpsHudStyle.borderColor, fpsHudStyle.borderOpacity)}`
+              : '1px solid transparent',
             color: fpsHudStyle.textColor,
           }}
         >
           <span className="font-semibold">240 FPS</span>
-          <span className="text-[#8E95A2] text-[10px]">24 ms · 12 CPS</span>
+          <span className="text-slate-400 text-[10px]">24 ms · 12 CPS</span>
         </div>
 
-        <div
-          className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded border border-white/15 flex flex-col items-center gap-0.5 font-mono text-[11px]"
-          style={{ backgroundColor: theme.hudBg }}
-        >
-          <span className="w-0.5 h-1.5 rounded-full" style={{ backgroundColor: accent }} />
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-md bg-[#0B1116]/75 border border-white/[0.10] flex flex-col items-center gap-0.5 font-mono text-[11px]">
+          <span className="w-0.5 h-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
           <div className="flex items-center gap-4 tracking-wider">
-            <span className="text-[#8E95A2]">NW</span>
-            <span className="text-white font-bold">N</span>
-            <span className="text-[#8E95A2]">NE</span>
-            <span className="text-white font-bold">E</span>
-            <span className="text-[#8E95A2]">SE</span>
+            <span className="text-slate-500">NW</span>
+            <span className="text-slate-100 font-semibold">N</span>
+            <span className="text-slate-500">NE</span>
+            <span className="text-slate-100 font-semibold">E</span>
+            <span className="text-slate-500">SE</span>
           </div>
         </div>
 
-        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 flex items-center gap-3 pointer-events-auto">
-          <div
-            className="px-2.5 py-1.5 rounded border border-white/15 min-w-[128px]"
-            style={{ backgroundColor: theme.hudBg }}
-          >
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 pointer-events-auto">
+          <div className="px-2.5 py-1.5 rounded-md bg-[#0B1116]/80 border border-white/[0.10] min-w-[128px]">
             <div className="flex items-center justify-between font-mono text-[10px] mb-1">
-              <span className={previewHp / 20 < 0.3 ? 'text-[#E11D48] font-semibold' : 'text-white'}>
+              <span className={previewHp / 20 < 0.3 ? 'text-rose-400 font-semibold' : 'text-slate-100'}>
                 HP {previewHp.toFixed(1)}/20
               </span>
               {view === 'hud' && (
                 <button
                   type="button"
                   onClick={() => setPreviewHp((hp) => (hp <= 5 ? 18.5 : 4.5))}
-                  className="text-[9px] text-[#8E95A2] hover:text-white cursor-pointer"
+                  className="text-[9px] text-slate-400 hover:text-white cursor-pointer"
                 >
                   test
                 </button>
               )}
             </div>
-            <div className="h-1 w-full bg-[#181B22] rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
               <div
-                className="h-full"
+                className="h-full transition-all"
                 style={{
                   width: `${(previewHp / 20) * 100}%`,
-                  backgroundColor: previewHp / 20 < 0.3 ? '#E11D48' : '#00AF5C',
+                  backgroundColor: previewHp / 20 < 0.3 ? '#E11D48' : '#10B981',
                 }}
               />
             </div>
           </div>
 
-          <div
-            className="px-2.5 py-1.5 rounded border border-white/15 min-w-[116px]"
-            style={{ backgroundColor: theme.hudBg }}
-          >
+          <div className="px-2.5 py-1.5 rounded-md bg-[#0B1116]/80 border border-white/[0.10] min-w-[116px]">
             <div className="flex items-center justify-between font-mono text-[10px] mb-1">
-              <span className="text-white">Food {previewFood}/20</span>
+              <span className="text-slate-100">Food {previewFood}/20</span>
               {view === 'hud' && (
                 <button
                   type="button"
                   onClick={() => setPreviewFood((f) => (f <= 6 ? 16 : 5))}
-                  className="text-[9px] text-[#8E95A2] hover:text-white cursor-pointer"
+                  className="text-[9px] text-slate-400 hover:text-white cursor-pointer"
                 >
                   test
                 </button>
               )}
             </div>
-            <div className="h-1 w-full bg-[#181B22] rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
               <div
-                className="h-full"
+                className="h-full transition-all"
                 style={{
                   width: `${(previewFood / 20) * 100}%`,
-                  backgroundColor: previewFood <= 6 ? '#E11D48' : '#FACC15',
+                  backgroundColor: previewFood <= 6 ? '#E11D48' : '#94A3B8',
                 }}
               />
             </div>
@@ -387,45 +666,70 @@ export default function SkyClientPreview() {
         </div>
       </div>
 
+      {/* Live Discord Rich Presence Preview — ONLY rendered when Discord RPC mod is ON */}
+      {discordMod?.enabled && (
+        <div className="hidden sm:block absolute bottom-3 left-3 z-20 w-[238px] rounded-lg bg-[#111214]/92 backdrop-blur-md border border-white/[0.10] p-2.5 pointer-events-none">
+          <div className="flex items-center justify-between text-[9.5px] font-mono text-slate-400 mb-2">
+            <span>Discord Rich Presence</span>
+            <span className="text-emerald-400">Active</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-md bg-[#181B20] border border-white/[0.08] flex items-center justify-center shrink-0">
+              <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-6 h-6 object-contain" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-white truncate">
+                Sky Client{rpcShowVersion ? ' · 1.21.11' : ''}
+              </div>
+              <div className="text-[10px] text-slate-300 truncate">{rpcDetailsLine}</div>
+              <div className="text-[9.5px] text-slate-400 truncate">{rpcStateLine}</div>
+              {rpcShowTimer && (
+                <div className="text-[9px] font-mono text-emerald-400/90 tabular-nums mt-0.5">
+                  {formatElapsed(rpcSeconds)} elapsed
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* HUD Editor View */}
       {view === 'hud' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <button
             type="button"
             onClick={() => setView('menu')}
-            className="pointer-events-auto h-10 px-6 rounded-md bg-[#0A0C10]/90 border hover:border-white flex items-center gap-3 cursor-pointer"
-            style={{ borderColor: accent }}
+            className="pointer-events-auto h-10 px-6 rounded-lg bg-[#0B1116]/90 backdrop-blur-md border border-white/[0.18] hover:border-white/35 flex items-center gap-2.5 cursor-pointer transition-colors"
           >
-            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded" />
-            <span className="text-sm font-bold tracking-wider text-white">MODS</span>
+            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4 h-4 object-contain" />
+            <span className="text-xs font-semibold tracking-wider text-white">MODS</span>
           </button>
-          <span className="absolute bottom-3 text-[11px] text-[#B8C0CC] font-mono">
-            Click MODS to open menu · Use test on HP/Food to preview alerts
+          <span className="mt-2.5 text-[11px] text-slate-400 font-mono">
+            Click MODS to open menu · Switch servers top-right to test isolated waypoints
           </span>
         </div>
       )}
 
-      {/* Main Sky Client Hybrid Menu (Clean, Distinct, Icon-Free Cards) */}
+      {/* Main Clean Low-Glow Frosted Glass Client Window */}
       {view === 'menu' && (
-        <div className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-4">
+        <div className="absolute inset-0 flex items-center justify-center p-3 sm:p-5">
           <div
-            className="w-full max-w-[820px] h-[min(470px,100%)] rounded-xl border border-white/[0.14] flex flex-col overflow-hidden"
+            className="w-full max-w-[850px] h-[min(490px,92%)] rounded-xl border border-white/[0.12] backdrop-blur-xl flex flex-col overflow-hidden"
             style={{
-              backgroundColor: theme.panelBg.replace(/[\d.]+\)$/, `${panelOpacity})`),
+              backgroundColor: `rgba(10, 15, 20, ${panelOpacity})`,
             }}
           >
-            {/* Header */}
-            <header className="h-11 shrink-0 px-3.5 border-b border-dashed border-white/[0.14] bg-[#07080B]/95 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-[148px]">
-                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded" />
-                <span className="font-display text-[13.5px] font-extrabold tracking-[-0.02em] text-white">
-                  SKY<span className="text-[#8E95A2] font-semibold ml-1">CLIENT</span>
-                  <span className="text-[#EF4444]">.</span>
+            {/* Header: Clean 2-tab navigation (MODS, SETTINGS) — Waypoint menu removed */}
+            <header className="h-11 shrink-0 px-3 sm:px-3.5 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 sm:min-w-[148px] shrink-0">
+                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4.5 h-4.5 object-contain opacity-90" />
+                <span className="hidden xs:inline font-display text-[13px] font-bold tracking-tight text-white">
+                  SKY <span style={{ color: accentColor }}>CLIENT</span>
                 </span>
               </div>
 
-              <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08]">
-                {(['MODS', 'SETTINGS', 'WAYPOINTS'] as TopTab[]).map((tab) => {
+              <nav className="flex items-center gap-1 p-0.5 rounded-lg bg-black/25 border border-white/[0.07]">
+                {(['MODS', 'SETTINGS'] as TopTab[]).map((tab) => {
                   const active = topTab === tab && !selectedMod;
                   return (
                     <button
@@ -435,37 +739,37 @@ export default function SkyClientPreview() {
                         setSelectedModId(null);
                         setTopTab(tab);
                       }}
-                      className={`h-6.5 px-3.5 rounded-md text-[10px] font-semibold tracking-wider transition-colors cursor-pointer ${
-                        active ? 'shadow-sm' : 'text-[#8E95A2] hover:text-white hover:bg-white/[0.05]'
+                      className={`h-6.5 px-3 sm:px-4 rounded-md text-[10.5px] font-medium tracking-wider transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white/[0.12] text-white border border-white/[0.15]'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
                       }`}
-                      style={active ? { backgroundColor: accent, color: accentInk } : undefined}
                     >
                       {tab}
                     </button>
                   );
                 })}
-              </div>
+              </nav>
 
-              <div className="min-w-[130px] flex justify-end">
+              <div className="sm:min-w-[148px] flex justify-end shrink-0">
                 <button
                   type="button"
                   onClick={() => setView('hud')}
                   title="Close to HUD Editor"
-                  className="w-7 h-7 rounded-md bg-white/[0.04] hover:bg-[#E11D48]/90 border border-white/[0.10] hover:border-[#E11D48] flex items-center justify-center text-[#B8C0CC] hover:text-white transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-md bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             </header>
 
-            <div className="flex-1 min-h-0 flex">
-              {/* Left Sidebar: Profiles */}
-              <aside className="w-[152px] shrink-0 bg-[#080A0D]/95 border-r border-white/[0.10] p-2.5 flex flex-col justify-between gap-2">
-                <div className="space-y-1.5 min-h-0 overflow-y-auto">
-                  <div className="px-1 flex items-center justify-between">
-                    <span className="text-[9.5px] font-mono font-bold text-[#EF4444]">
-                      ( Profiles )
-                    </span>
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+              {/* Left Sidebar: Profiles (stacks horizontally on mobile) */}
+              <aside className="md:w-[158px] shrink-0 bg-black/20 border-b md:border-b-0 md:border-r border-white/[0.08] p-2 md:p-2.5 flex flex-row md:flex-col items-center md:items-stretch justify-between gap-2 overflow-x-auto md:overflow-x-visible">
+                <div className="flex flex-row md:flex-col items-center md:items-stretch gap-1.5 min-w-0 md:min-h-0 md:overflow-y-auto">
+                  <div className="hidden md:flex px-1.5 pb-0.5 items-center justify-between">
+                    <span className="text-[10px] font-medium text-slate-400">Profiles</span>
+                    <span className="text-[10px] font-mono text-slate-500">{profiles.length}</span>
                   </div>
                   {profiles.map((p) => {
                     const active = activeProfile === p;
@@ -474,15 +778,15 @@ export default function SkyClientPreview() {
                     return (
                       <div
                         key={p}
-                        className={`h-7 px-2 rounded border flex items-center gap-1.5 ${
+                        className={`h-7 px-2 rounded-md border flex items-center gap-1.5 transition-colors ${
                           active
-                            ? 'bg-[#181B22] border-white/25 text-white'
-                            : 'bg-[#0D0F14] border-white/[0.08] text-[#B8C0CC] hover:bg-[#14171E]'
+                            ? 'bg-white/[0.09] border-white/[0.16] text-white'
+                            : 'bg-white/[0.02] border-white/[0.06] text-slate-300 hover:bg-white/[0.05]'
                         }`}
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: active ? '#00AF5C' : '#525866' }}
+                          style={{ backgroundColor: active ? accentColor : '#475569' }}
                         />
                         {isRenaming ? (
                           <input
@@ -509,7 +813,7 @@ export default function SkyClientPreview() {
                               setActiveProfile(p);
                               triggerFlash(`Loaded profile: ${p}`);
                             }}
-                            className="flex-1 min-w-0 text-left text-[10.5px] font-medium truncate cursor-pointer"
+                            className="flex-1 min-w-0 text-left text-[11px] font-medium truncate cursor-pointer"
                           >
                             {p}
                           </button>
@@ -522,7 +826,7 @@ export default function SkyClientPreview() {
                               setRenameValue(p);
                             }}
                             title="Rename profile"
-                            className="text-[#6B7280] hover:text-white cursor-pointer shrink-0"
+                            className="text-slate-500 hover:text-slate-200 cursor-pointer shrink-0"
                           >
                             <Pencil className="w-2.5 h-2.5" />
                           </button>
@@ -532,7 +836,7 @@ export default function SkyClientPreview() {
                   })}
                 </div>
 
-                <div className="space-y-1.5 shrink-0">
+                <div className="flex flex-row md:flex-col items-center md:items-stretch gap-1.5 shrink-0">
                   {creatingProfile ? (
                     <input
                       autoFocus
@@ -552,86 +856,77 @@ export default function SkyClientPreview() {
                           setNewProfileName('');
                         }
                       }}
-                      className="w-full h-7 px-2 rounded bg-[#06070A] border text-[10px] text-white placeholder-[#6B7280] outline-none"
-                      style={{ borderColor: accent }}
+                      className="w-28 md:w-full h-7 px-2 rounded-md bg-black/40 border border-white/25 text-[10.5px] text-white placeholder-slate-500 outline-none"
                     />
                   ) : (
                     <button
                       type="button"
                       onClick={() => setCreatingProfile(true)}
-                      className="w-full h-7 rounded-md border border-white/[0.10] bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/20 text-[9.5px] font-mono font-medium tracking-wider text-[#9AA1AE] hover:text-white transition-colors cursor-pointer"
+                      className="h-7 px-2.5 md:w-full rounded-md border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-[10px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      + NEW PROFILE
+                      + New Profile
                     </button>
                   )}
-                  <div className="pt-1 flex items-center justify-end gap-1 pointer-events-none">
-                    <span className="font-script text-[13px] font-bold text-[#FFD400] leading-none -rotate-3">
-                      move hud
-                    </span>
-                    <RedDashedArrow className="w-8 h-3.5 -rotate-90 text-[#E11D48] shrink-0" />
-                  </div>
                   <button
                     type="button"
                     onClick={() => setView('hud')}
-                    className="w-full h-8 rounded-md text-[10px] font-bold tracking-wider transition-all cursor-pointer hover:brightness-105"
-                    style={{ backgroundColor: accent, color: accentInk }}
+                    className="h-7 md:h-8 px-2.5 md:w-full rounded-md border border-white/[0.14] bg-white/[0.08] hover:bg-white/[0.13] text-[10.5px] font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    EDIT HUD LAYOUT
+                    Edit HUD Layout
                   </button>
                 </div>
               </aside>
 
-              {/* Main Content Area */}
+              {/* Main Content Viewport */}
               <div className="flex-1 min-w-0 min-h-0 flex flex-col p-3 overflow-hidden relative">
                 {selectedMod ? (
-                  <div className="flex flex-col h-full min-h-0 gap-2 overflow-hidden">
-                    <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
+                  <div className="flex flex-col h-full min-h-0 gap-2.5 overflow-hidden">
+                    {/* Selected Module Top Bar */}
+                    <div className="flex items-center justify-between gap-2 shrink-0">
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           type="button"
                           onClick={() => setSelectedModId(null)}
-                          className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.10] text-[10px] font-medium text-[#D4D8E0] hover:text-white transition-colors cursor-pointer"
+                          className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[10.5px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
                         >
-                          &lt; Back
+                          Back
                         </button>
-                        <span className="font-display text-[14px] font-bold text-white truncate">
-                          {selectedMod.name}<span className="text-[#EF4444]">.</span>
+                        <span className="font-display text-[14px] font-semibold text-white truncate">
+                          {selectedMod.name}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => toggleModule(selectedMod.id)}
-                          className={`h-7 px-3 rounded-md border text-[10px] font-bold tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          className={`h-7 px-3 rounded-md border text-[10px] font-semibold tracking-wider transition-colors cursor-pointer ${
                             selectedMod.enabled
-                              ? 'bg-[#00AF5C]/18 hover:bg-[#00AF5C]/28 border-[#00AF5C]/45 text-[#4ADE80]'
-                              : 'bg-[#E11D48]/18 hover:bg-[#E11D48]/28 border-[#E11D48]/50 text-[#FB7185]'
+                              ? 'bg-[#0F9D68]/25 hover:bg-[#0F9D68]/35 border-[#10B981]/40 text-emerald-200'
+                              : 'bg-[#C82848]/25 hover:bg-[#C82848]/35 border-[#E11D48]/40 text-rose-200'
                           }`}
                         >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: selectedMod.enabled ? '#00AF5C' : '#E11D48' }}
-                          />
                           {selectedMod.enabled ? 'ENABLED' : 'DISABLED'}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (selectedMod.hudId) updateHudStyle(selectedMod.hudId, DEFAULT_APPEARANCE);
-                            triggerFlash('Reset to defaults');
-                          }}
-                          className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.10] text-[10px] font-medium text-[#9AA1AE] hover:text-white transition-colors cursor-pointer"
-                        >
-                          Reset
-                        </button>
+                        {selectedMod.hudId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateHudStyle(selectedMod.hudId!, DEFAULT_APPEARANCE);
+                              triggerFlash('Reset to defaults');
+                            }}
+                            className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[10px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <p className="text-[10.5px] text-[#8E95A2] -mt-1 shrink-0">{selectedMod.description}</p>
+                    <p className="text-[11px] text-slate-400 shrink-0">{selectedMod.description}</p>
 
                     {selectedMod.hudId && (
-                      <div className="flex items-center justify-between gap-2 pb-1 shrink-0">
-                        <div className="flex items-center gap-1.5">
+                      <div className="flex items-center justify-between gap-2 shrink-0">
+                        <div className="flex items-center gap-1 p-0.5 rounded-md bg-black/25 border border-white/[0.07]">
                           {(['OPTIONS', 'APPEARANCE'] as OptionsTab[]).map((ot) => {
                             const act = optionsTab === ot;
                             return (
@@ -639,12 +934,9 @@ export default function SkyClientPreview() {
                                 key={ot}
                                 type="button"
                                 onClick={() => setOptionsTab(ot)}
-                                className="h-6 px-3.5 rounded text-[10px] font-bold tracking-wider border cursor-pointer"
-                                style={{
-                                  backgroundColor: act ? accent : '#14171E',
-                                  borderColor: act ? accent : 'rgba(255,255,255,0.12)',
-                                  color: act ? accentInk : '#8E95A2',
-                                }}
+                                className={`h-6 px-3 rounded text-[10px] font-medium tracking-wider cursor-pointer transition-colors ${
+                                  act ? 'bg-white/[0.12] text-white' : 'text-slate-400 hover:text-slate-200'
+                                }`}
                               >
                                 {ot}
                               </button>
@@ -664,24 +956,24 @@ export default function SkyClientPreview() {
                             });
                             triggerFlash('Style copied to all HUD elements');
                           }}
-                          className="h-6 px-2.5 rounded bg-[#14171E] hover:bg-[#1D212A] border border-white/[0.12] text-[9.5px] font-semibold text-[#D4D8E0] cursor-pointer"
+                          className="h-6 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[10px] font-medium text-slate-300 cursor-pointer"
                         >
-                          COPY STYLE TO ALL
+                          Copy Style to All
                         </button>
                       </div>
                     )}
 
+                    {/* Module Options List */}
                     <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
                       {!selectedMod.hudId || optionsTab === 'OPTIONS' ? (
-                        selectedMod.options.length > 0 ? (
-                          selectedMod.options.map((opt) => {
+                        <>
+                          {selectedMod.options.map((opt) => {
                             if (opt.type === 'boolean') {
                               return (
                                 <ToggleRow
                                   key={opt.id}
                                   label={opt.label}
                                   value={Boolean(opt.value)}
-                                  accent={accent}
                                   onToggle={() => updateOption(selectedMod.id, opt.id, !opt.value)}
                                 />
                               );
@@ -696,22 +988,22 @@ export default function SkyClientPreview() {
                                   max={opt.max ?? 100}
                                   step={opt.step ?? 1}
                                   suffix={opt.suffix ?? ''}
-                                  accent={accent}
+                                  accent={accentColor}
                                   onChange={(v) => updateOption(selectedMod.id, opt.id, v)}
                                 />
                               );
                             }
                             if (opt.type === 'enum' && opt.choices) {
                               return (
-                                <div key={opt.id} className="h-8 px-3 rounded bg-[#111318] border border-white/[0.10] flex items-center justify-between">
-                                  <span className="text-[11px] text-white">{opt.label}</span>
+                                <div key={opt.id} className="h-8 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] flex items-center justify-between">
+                                  <span className="text-[11px] text-slate-200">{opt.label}</span>
                                   <button
                                     type="button"
                                     onClick={() => {
                                       const idx = opt.choices!.indexOf(String(opt.value));
                                       updateOption(selectedMod.id, opt.id, opt.choices![(idx + 1) % opt.choices!.length]);
                                     }}
-                                    className="h-5.5 px-2.5 rounded bg-[#181B22] border border-white/[0.16] hover:border-white/30 text-[10px] font-semibold text-white cursor-pointer"
+                                    className="h-5.5 px-2.5 rounded bg-black/35 border border-white/[0.12] hover:border-white/25 text-[10px] font-medium text-white cursor-pointer"
                                   >
                                     {String(opt.value)}
                                   </button>
@@ -729,194 +1021,250 @@ export default function SkyClientPreview() {
                                 />
                               );
                             }
+                            if ((opt.type as string) === 'text') {
+                              return (
+                                <div key={opt.id} className="h-8 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] flex items-center justify-between gap-3">
+                                  <span className="text-[11px] text-slate-200 shrink-0">{opt.label}</span>
+                                  <input
+                                    value={String(opt.value)}
+                                    onChange={(e) => updateOption(selectedMod.id, opt.id, e.target.value)}
+                                    placeholder="Custom status..."
+                                    className="w-[180px] h-5.5 px-2 rounded bg-black/35 border border-white/[0.10] focus:border-white/25 text-[10.5px] text-white outline-none"
+                                  />
+                                </div>
+                              );
+                            }
                             return (
-                              <div key={opt.id} className="h-8 px-3 rounded bg-[#111318] border border-white/[0.10] flex items-center justify-between">
-                                <span className="text-[11px] text-white">{opt.label}</span>
-                                <span className="h-5.5 px-2.5 rounded bg-[#06070A] border border-white/[0.12] text-[10px] font-mono text-[#D4D8E0] flex items-center">
+                              <div key={opt.id} className="h-8 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] flex items-center justify-between">
+                                <span className="text-[11px] text-slate-200">{opt.label}</span>
+                                <span className="h-5.5 px-2.5 rounded bg-black/35 border border-white/[0.10] text-[10px] font-mono text-slate-300 flex items-center">
                                   {String(opt.value)}
                                 </span>
                               </div>
                             );
-                          })
-                        ) : (
-                          <div className="text-[11px] text-[#8E95A2] py-4">
-                            Switch to APPEARANCE to customize background, border, padding, scale, and colors.
-                          </div>
-                        )
+                          })}
+
+                          {/* Server-Scoped Waypoints Manager directly inside the Waypoints Mod */}
+                          {selectedMod.id === 'waypoints' && (
+                            <div className="pt-2 space-y-2 border-t border-white/[0.08]">
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <div className="text-[11.5px] font-semibold text-white">
+                                    Server Waypoints ({activeServer.label})
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">
+                                    Waypoints saved here only appear when connected to {activeServer.label}.
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  {PREVIEW_SERVERS.map((s) => (
+                                    <button
+                                      key={s.id}
+                                      type="button"
+                                      onClick={() => setActiveServerId(s.id)}
+                                      className={`h-6 px-2 rounded text-[9.5px] font-mono cursor-pointer transition-colors ${
+                                        activeServerId === s.id
+                                          ? 'bg-white/[0.12] text-white border border-white/[0.18]'
+                                          : 'bg-white/[0.03] text-slate-400 hover:text-white border border-white/[0.06]'
+                                      }`}
+                                    >
+                                      {s.id === 'skyclient' ? 'skyclient' : s.id}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Add Waypoint form */}
+                              <div className="p-2 rounded-md bg-white/[0.03] border border-white/[0.08] flex flex-wrap items-center gap-1.5">
+                                <input
+                                  value={newWpName}
+                                  onChange={(e) => setNewWpName(e.target.value)}
+                                  placeholder="Waypoint name..."
+                                  className="flex-1 min-w-[120px] h-6.5 px-2 rounded bg-black/35 border border-white/[0.10] text-[10.5px] text-white placeholder-slate-500 outline-none"
+                                />
+                                <input
+                                  value={newWpX}
+                                  onChange={(e) => setNewWpX(e.target.value)}
+                                  placeholder="X"
+                                  className="w-12 h-6.5 px-1.5 rounded bg-black/35 border border-white/[0.10] text-[10px] font-mono text-white text-center outline-none"
+                                />
+                                <input
+                                  value={newWpY}
+                                  onChange={(e) => setNewWpY(e.target.value)}
+                                  placeholder="Y"
+                                  className="w-11 h-6.5 px-1.5 rounded bg-black/35 border border-white/[0.10] text-[10px] font-mono text-white text-center outline-none"
+                                />
+                                <input
+                                  value={newWpZ}
+                                  onChange={(e) => setNewWpZ(e.target.value)}
+                                  placeholder="Z"
+                                  className="w-12 h-6.5 px-1.5 rounded bg-black/35 border border-white/[0.10] text-[10px] font-mono text-white text-center outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = SWATCHES[(SWATCHES.indexOf(newWpColor) + 1) % SWATCHES.length];
+                                    setNewWpColor(next);
+                                  }}
+                                  title="Cycle color"
+                                  className="w-6.5 h-6.5 rounded border border-white/20 cursor-pointer shrink-0"
+                                  style={{ backgroundColor: newWpColor }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={addServerWaypoint}
+                                  className="h-6.5 px-2.5 rounded bg-[#0F9D68] hover:bg-[#10B981] text-[10px] font-semibold text-white flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                  Add
+                                </button>
+                              </div>
+
+                              {/* Waypoints scoped strictly to active server */}
+                              {serverWaypoints.length > 0 ? (
+                                <div className="space-y-1">
+                                  {serverWaypoints.map((wp) => (
+                                    <div
+                                      key={wp.id}
+                                      className="px-2.5 py-1.5 rounded-md bg-white/[0.03] border border-white/[0.07] flex items-center justify-between gap-2"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="w-2 h-4 rounded-sm shrink-0" style={{ backgroundColor: wp.color }} />
+                                        <div className="min-w-0">
+                                          <div className="text-[11px] font-medium text-white truncate">{wp.name}</div>
+                                          <div className="text-[9.5px] font-mono text-slate-400 tabular-nums">
+                                            {wp.x}, {wp.y}, {wp.z} · {wp.dimension}
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setWaypoints((prev) =>
+                                              prev.map((w) => (w.id === wp.id ? { ...w, enabled: !w.enabled } : w)),
+                                            )
+                                          }
+                                          className={`h-5.5 px-2.5 rounded text-[9.5px] font-semibold cursor-pointer ${
+                                            wp.enabled
+                                              ? 'bg-[#0F9D68]/25 text-emerald-200 border border-[#10B981]/35'
+                                              : 'bg-[#C82848]/25 text-rose-200 border border-[#E11D48]/35'
+                                          }`}
+                                        >
+                                          {wp.enabled ? 'ON' : 'OFF'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setWaypoints((prev) => prev.filter((w) => w.id !== wp.id))}
+                                          title="Delete waypoint"
+                                          className="w-5.5 h-5.5 rounded bg-white/[0.04] hover:bg-[#C82848]/35 border border-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="py-4 text-center text-[10.5px] text-slate-400 border border-dashed border-white/[0.08] rounded-md">
+                                  No waypoints saved for {activeServer.label} yet.
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Live Discord RPC preview inside its own settings */}
+                          {selectedMod.id === 'discord_rpc' && (
+                            <div className="pt-2 border-t border-white/[0.08]">
+                              <div className="text-[10px] font-mono text-slate-400 mb-1.5">
+                                {selectedMod.enabled ? 'Live Discord Rich Presence Preview' : 'Rich Presence Hidden (Module Disabled)'}
+                              </div>
+                              {selectedMod.enabled ? (
+                                <div className="p-2.5 rounded-md bg-[#111214]/90 border border-white/[0.08] flex items-center gap-3">
+                                  <div className="w-11 h-11 rounded-md bg-[#181B20] border border-white/[0.08] flex items-center justify-center shrink-0">
+                                    <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-7 h-7 object-contain" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-[11.5px] font-semibold text-white">
+                                      Sky Client{rpcShowVersion ? ' · 1.21.11' : ''}
+                                    </div>
+                                    <div className="text-[10.5px] text-slate-300">{rpcDetailsLine}</div>
+                                    <div className="text-[10px] text-slate-400">{rpcStateLine}</div>
+                                    {rpcShowTimer && (
+                                      <div className="text-[9.5px] font-mono text-emerald-400 tabular-nums mt-0.5">
+                                        {formatElapsed(rpcSeconds)} elapsed
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="p-2.5 rounded-md bg-white/[0.02] border border-dashed border-white/[0.08] text-[10.5px] text-slate-400">
+                                  Toggle Discord RPC ON above to publish Rich Presence to Discord.
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </>
                       ) : (
                         <div className="space-y-1.5">
-                          <div className="text-[9.5px] font-mono font-bold tracking-wider" style={{ color: accent }}>
-                            QUICK STYLE PRESETS
-                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">Quick Presets</div>
                           <div className="grid grid-cols-4 gap-1.5">
-                            {(['GLASS', 'SOLID', 'MINIMAL', 'OUTLINE'] as const).map((preset) => (
+                            {(['FROSTED', 'DARK', 'MINIMAL', 'OUTLINE'] as const).map((preset) => (
                               <button
                                 key={preset}
                                 type="button"
                                 onClick={() => applyQuickPreset(selectedMod.hudId!, preset)}
-                                className="h-6.5 rounded bg-[#14171E] hover:bg-[#1D212A] border border-white/[0.12] text-[10px] font-semibold text-white cursor-pointer"
+                                className="h-6.5 rounded-md bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[10px] font-medium text-slate-200 cursor-pointer"
                               >
                                 {preset}
                               </button>
                             ))}
                           </div>
-                          <ToggleRow label="Visible on HUD" value={currentHudStyle.visible} accent={accent} onToggle={() => updateHudStyle(selectedMod.hudId!, { visible: !currentHudStyle.visible })} />
-                          <ToggleRow label="Show Background" value={currentHudStyle.showBackground} accent={accent} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBackground: !currentHudStyle.showBackground })} />
+                          <ToggleRow label="Visible on HUD" value={currentHudStyle.visible} onToggle={() => updateHudStyle(selectedMod.hudId!, { visible: !currentHudStyle.visible })} />
+                          <ToggleRow label="Show Background" value={currentHudStyle.showBackground} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBackground: !currentHudStyle.showBackground })} />
                           <SwatchRow label="Background Color" activeColor={currentHudStyle.bgColor} presets={BG_SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { bgColor: c, showBackground: true })} />
-                          <SliderRow label="Background Opacity" value={Math.round(currentHudStyle.bgOpacity * 100)} min={0} max={100} step={5} suffix="%" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { bgOpacity: v / 100 })} />
-                          <ToggleRow label="Show Border" value={currentHudStyle.showBorder} accent={accent} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBorder: !currentHudStyle.showBorder })} />
+                          <SliderRow label="Background Opacity" value={Math.round(currentHudStyle.bgOpacity * 100)} min={0} max={100} step={5} suffix="%" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { bgOpacity: v / 100 })} />
+                          <ToggleRow label="Show Border" value={currentHudStyle.showBorder} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBorder: !currentHudStyle.showBorder })} />
                           <SwatchRow label="Border Color" activeColor={currentHudStyle.borderColor} presets={SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { borderColor: c, showBorder: true })} />
-                          <SliderRow label="Border Opacity" value={Math.round(currentHudStyle.borderOpacity * 100)} min={10} max={100} step={5} suffix="%" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { borderOpacity: v / 100 })} />
-                          <SliderRow label="Corner Radius" value={currentHudStyle.cornerRadius} min={0} max={8} step={1} suffix="px" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { cornerRadius: v })} />
-                          <SliderRow label="Horizontal Padding" value={currentHudStyle.paddingX} min={2} max={14} step={1} suffix="px" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { paddingX: v })} />
-                          <SliderRow label="Vertical Padding" value={currentHudStyle.paddingY} min={1} max={10} step={1} suffix="px" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { paddingY: v })} />
-                          <SliderRow label="Scale X" value={currentHudStyle.scaleX} min={0.5} max={2.5} step={0.1} suffix="x" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { scaleX: v })} />
-                          <SliderRow label="Scale Y" value={currentHudStyle.scaleY} min={0.5} max={2.5} step={0.1} suffix="x" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { scaleY: v })} />
-                          <SliderRow label="Text Size" value={currentHudStyle.textSize} min={0.6} max={2.0} step={0.05} suffix="x" accent={accent} onChange={(v) => updateHudStyle(selectedMod.hudId!, { textSize: v })} />
-                          <ToggleRow label="Text Drop Shadow" value={currentHudStyle.textShadow} accent={accent} onToggle={() => updateHudStyle(selectedMod.hudId!, { textShadow: !currentHudStyle.textShadow })} />
+                          <SliderRow label="Corner Radius" value={currentHudStyle.cornerRadius} min={0} max={10} step={1} suffix="px" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { cornerRadius: v })} />
+                          <SliderRow label="Text Size" value={currentHudStyle.textSize} min={0.6} max={2.0} step={0.05} suffix="x" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { textSize: v })} />
+                          <ToggleRow label="Text Drop Shadow" value={currentHudStyle.textShadow} onToggle={() => updateHudStyle(selectedMod.hudId!, { textShadow: !currentHudStyle.textShadow })} />
                           <SwatchRow label="Text Color" activeColor={currentHudStyle.textColor} presets={SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { textColor: c })} />
-                          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const order: HudAppearance['alignment'][] = ['LEFT', 'CENTER', 'RIGHT'];
-                                const next = order[(order.indexOf(currentHudStyle.alignment) + 1) % order.length];
-                                updateHudStyle(selectedMod.hudId!, { alignment: next });
-                              }}
-                              className="h-7 rounded bg-[#14171E] border border-white/[0.12] text-[10px] font-semibold text-white cursor-pointer"
-                            >
-                              Align: {currentHudStyle.alignment}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const order: HudAppearance['fontStyle'][] = ['SHADOW', 'CLEAN', 'SMOOTH', 'OUTLINE'];
-                                const next = order[(order.indexOf(currentHudStyle.fontStyle) + 1) % order.length];
-                                updateHudStyle(selectedMod.hudId!, { fontStyle: next });
-                              }}
-                              className="h-7 rounded bg-[#14171E] border border-white/[0.12] text-[10px] font-semibold text-white cursor-pointer"
-                            >
-                              Font: {currentHudStyle.fontStyle}
-                            </button>
-                          </div>
                         </div>
                       )}
                     </div>
                   </div>
-                ) : topTab === 'WAYPOINTS' ? (
-                  <div className="flex flex-col h-full min-h-0 gap-2 overflow-hidden">
-                    <div className="flex items-center justify-between shrink-0">
-                      <span className="text-xs font-bold text-white">Waypoints</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const idx = waypoints.length + 1;
-                          setWaypoints((prev) => [
-                            ...prev,
-                            {
-                              id: `wp-${Date.now()}`,
-                              name: `Waypoint ${idx}`,
-                              x: 64 * idx,
-                              y: 70,
-                              z: -32 * idx,
-                              dimension: 'Overworld',
-                              color: SWATCHES[idx % SWATCHES.length],
-                              enabled: true,
-                            },
-                          ]);
-                          triggerFlash('Waypoint saved');
-                        }}
-                        className="h-6.5 px-3 rounded bg-[#00AF5C] hover:bg-[#10C46B] text-[10px] font-bold text-white flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                        ADD AT PLAYER
-                      </button>
-                    </div>
-                    <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
-                      {waypoints.map((wp) => (
-                        <div key={wp.id} className="px-2.5 py-2 rounded bg-[#111318] border border-white/[0.10] flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-2.5 h-5 rounded-sm shrink-0" style={{ backgroundColor: wp.color }} />
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-semibold text-white flex items-center gap-1 truncate">
-                                <MapPin className="w-3 h-3 text-[#8E95A2]" />
-                                {wp.name}
-                              </div>
-                              <div className="text-[9.5px] font-mono text-[#8E95A2]">
-                                {wp.x}, {wp.y}, {wp.z} · {wp.dimension}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setWaypoints((prev) =>
-                                  prev.map((w) => (w.id === wp.id ? { ...w, enabled: !w.enabled } : w)),
-                                )
-                              }
-                              className="h-6 px-3 rounded text-[9.5px] font-bold text-white cursor-pointer"
-                              style={{ backgroundColor: wp.enabled ? '#00AF5C' : '#E11D48' }}
-                            >
-                              {wp.enabled ? 'ON' : 'OFF'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setWaypoints((prev) => prev.filter((w) => w.id !== wp.id))}
-                              className="w-6 h-6 rounded bg-[#220B12] border border-[#E11D48]/60 flex items-center justify-center text-white cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 ) : topTab === 'SETTINGS' ? (
                   <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
-                    <div className="text-xs font-bold text-white pb-0.5">
-                      Client Theme, Performance &amp; Editor Settings
+                    <div className="text-[12px] font-semibold text-white pb-0.5">
+                      Client &amp; Editor Settings
                     </div>
-                    <div className="h-8 px-3 rounded bg-[#111318] border border-white/[0.10] flex items-center justify-between">
-                      <span className="text-[11px] text-white">Active Theme</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const idx = THEMES.findIndex((t) => t.id === themeKey);
-                          applyTheme(THEMES[(idx + 1) % THEMES.length].id);
-                        }}
-                        className="h-5.5 px-3 rounded bg-[#181B22] border border-white/[0.16] hover:border-white/30 text-[10px] font-semibold text-white cursor-pointer"
-                      >
-                        {theme.label}
-                      </button>
-                    </div>
-                    <SwatchRow label="Accent Color" activeColor={accent} presets={SWATCHES} onSelect={setAccentOverride} />
-                    <SliderRow label="Menu Opacity" value={Math.round(panelOpacity * 100)} min={55} max={100} step={5} suffix="%" accent={accent} onChange={(v) => setPanelOpacity(v / 100)} />
-                    <ToggleRow label="Compact Single-Row Mod Tiles" value={compactView} accent={accent} onToggle={() => setCompactView((v) => !v)} />
-                    <ToggleRow label="Performance Mode (Low CPU / GPU)" value={perfMode} accent={accent} onToggle={() => setPerfMode((v) => !v)} />
-                    <ToggleRow label="Fast Flat Borders (Zero Corner Textures)" value={lowDetailCards} accent={accent} onToggle={() => setLowDetailCards((v) => !v)} />
-                    <ToggleRow label="HUD Editor Grid Snap" value={gridSnap} accent={accent} onToggle={() => setGridSnap((v) => !v)} />
-                    <ToggleRow label="HUD Editor Edge & Element Guides" value={edgeSnap} accent={accent} onToggle={() => setEdgeSnap((v) => !v)} />
-                    <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                    <SwatchRow label="Accent Highlight" activeColor={accentColor} presets={SWATCHES} onSelect={setAccentColor} />
+                    <SliderRow label="Glass Backdrop Opacity" value={Math.round(panelOpacity * 100)} min={55} max={96} step={2} suffix="%" accent={accentColor} onChange={(v) => setPanelOpacity(v / 100)} />
+                    <ToggleRow label="Compact Single-Row Mod Tiles" value={compactView} onToggle={() => setCompactView((v) => !v)} />
+                    <ToggleRow label="Performance Mode" value={perfMode} onToggle={() => setPerfMode((v) => !v)} />
+                    <ToggleRow label="HUD Editor Grid Snap" value={gridSnap} onToggle={() => setGridSnap((v) => !v)} />
+                    <ToggleRow label="HUD Editor Edge Guides" value={edgeSnap} onToggle={() => setEdgeSnap((v) => !v)} />
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
                       <button
                         type="button"
                         onClick={() => setView('hud')}
-                        className="h-7 px-3 rounded bg-[#220B12] border border-[#E11D48]/70 text-[10px] font-semibold text-white cursor-pointer"
+                        className="h-7 px-3 rounded-md bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-[10.5px] font-medium text-slate-200 cursor-pointer"
                       >
-                        Reset HUD Layout
+                        Open HUD Editor
                       </button>
                       <button
                         type="button"
                         onClick={() => triggerFlash('Config saved')}
-                        className="h-7 px-3 rounded bg-[#00AF5C] hover:bg-[#10C46B] text-[10px] font-bold text-white cursor-pointer"
+                        className="h-7 px-3 rounded-md bg-[#0F9D68] hover:bg-[#10B981] text-[10.5px] font-semibold text-white cursor-pointer"
                       >
-                        Save Config Now
+                        Save Config
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    {/* Toolbar: Clean Category Filter Pills + Grid + Sort + Search */}
+                    {/* Filter Bar + Sort + Search */}
                     <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-2.5">
                       <div className="flex flex-wrap items-center gap-1">
                         {(['ALL', 'NEW', 'HUD', 'PVP', 'VISUALS', 'PERF', 'GENERAL'] as FilterTab[]).map((f) => {
@@ -926,20 +1274,13 @@ export default function SkyClientPreview() {
                               key={f}
                               type="button"
                               onClick={() => setFilter(f)}
-                              className="h-6 px-2.5 rounded-md text-[9.5px] font-semibold tracking-wider border transition-colors cursor-pointer"
-                              style={{
-                                backgroundColor: active
-                                  ? accent
+                              className={`h-6 px-2.5 rounded-md text-[10px] font-medium tracking-wider border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white/[0.14] border-white/[0.22] text-white'
                                   : f === 'NEW'
-                                    ? 'rgba(0,175,92,0.12)'
-                                    : 'rgba(255,255,255,0.03)',
-                                borderColor: active
-                                  ? accent
-                                  : f === 'NEW'
-                                    ? 'rgba(0,175,92,0.40)'
-                                    : 'rgba(255,255,255,0.08)',
-                                color: active ? accentInk : f === 'NEW' ? '#4ADE80' : '#9AA1AE',
-                              }}
+                                    ? 'bg-[#0F9D68]/15 border-[#10B981]/30 text-emerald-300 hover:bg-[#0F9D68]/25'
+                                    : 'bg-white/[0.03] border-white/[0.07] text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]'
+                              }`}
                             >
                               {f}
                             </button>
@@ -954,8 +1295,8 @@ export default function SkyClientPreview() {
                           title={compactView ? 'Switch to cards' : 'Switch to compact tiles'}
                           className={`w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                             compactView
-                              ? 'text-white bg-white/[0.10] border-white/20'
-                              : 'text-[#8E95A2] bg-white/[0.03] border-white/[0.08] hover:text-white hover:bg-white/[0.07]'
+                              ? 'text-white bg-white/[0.12] border-white/20'
+                              : 'text-slate-400 bg-white/[0.03] border-white/[0.07] hover:text-white'
                           }`}
                         >
                           <Grid3x3 className="w-3 h-3" />
@@ -970,66 +1311,64 @@ export default function SkyClientPreview() {
                           title={`Sort: ${sortMode}`}
                           className={`w-6 h-6 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                             sortMode !== 'DEFAULT'
-                              ? 'text-white bg-white/[0.10] border-white/20'
-                              : 'text-[#8E95A2] bg-white/[0.03] border-white/[0.08] hover:text-white hover:bg-white/[0.07]'
+                              ? 'text-white bg-white/[0.12] border-white/20'
+                              : 'text-slate-400 bg-white/[0.03] border-white/[0.07] hover:text-white'
                           }`}
                         >
                           <ArrowUpDown className="w-3 h-3" />
                         </button>
-                        <div className="w-[126px] h-6 px-2 rounded-md bg-black/40 border border-white/[0.10] focus-within:border-white/25 flex items-center gap-1.5">
-                          <Search className="w-2.5 h-2.5 text-[#6B7280] shrink-0" />
+                        <div className="flex-1 sm:flex-none sm:w-[132px] min-w-[110px] h-6 px-2 rounded-md bg-black/30 border border-white/[0.09] focus-within:border-white/25 flex items-center gap-1.5">
+                          <Search className="w-2.5 h-2.5 text-slate-500 shrink-0" />
                           <input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="search..."
-                            className="w-full bg-transparent text-[10px] text-white placeholder-[#6B7280] outline-none"
+                            placeholder="Search..."
+                            className="w-full bg-transparent text-[10.5px] text-white placeholder-slate-500 outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Clean Minimal Cards: Bigger Name + ENABLED/DISABLED (green/red) + Settings */}
+                    {/* Clean Low-Glow Frosted Module Cards */}
                     <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                       <div
                         className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-max ${
-                          compactView ? 'gap-1.5' : 'gap-2.5'
+                          compactView ? 'gap-1.5' : 'gap-2'
                         }`}
                       >
-                        {filteredModules.map((m) =>
-                          compactView ? (
+                        {filteredModules.map((m) => {
+                          const Icon = getModuleIcon(m.id);
+                          return compactView ? (
                             <div
                               key={m.id}
-                              className={`h-[38px] shrink-0 bg-[#0F1218] hover:bg-[#141820] border border-white/[0.09] hover:border-white/[0.18] flex items-center overflow-hidden transition-colors ${
-                                lowDetailCards ? 'rounded-none' : 'rounded-lg'
-                              }`}
+                              className="h-[36px] shrink-0 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/[0.15] flex items-center overflow-hidden transition-colors"
                             >
                               <button
                                 type="button"
                                 onClick={() => toggleModule(m.id)}
                                 className="flex-1 min-w-0 h-full px-2.5 flex items-center gap-2 text-left cursor-pointer"
                               >
+                                <Icon className="w-3.5 h-3.5 shrink-0 text-slate-300" strokeWidth={1.6} />
                                 <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: m.enabled ? '#00AF5C' : '#E11D48' }}
-                                />
-                                <span
-                                  className={`font-display text-[12.5px] font-bold truncate ${
-                                    m.enabled ? 'text-white' : 'text-[#D4D8E0]'
+                                  className={`font-display text-[12px] font-medium truncate ${
+                                    m.enabled ? 'text-white' : 'text-slate-400'
                                   }`}
                                 >
                                   {m.name}
                                 </span>
-                                {m.isNew && (
-                                  <span className="ml-auto text-[8px] font-mono font-semibold text-[#4ADE80] shrink-0">
-                                    NEW
-                                  </span>
-                                )}
+                                <span
+                                  className={`ml-auto text-[9px] font-mono font-semibold shrink-0 ${
+                                    m.enabled ? 'text-emerald-400' : 'text-rose-400'
+                                  }`}
+                                >
+                                  {m.enabled ? 'ON' : 'OFF'}
+                                </span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openOptions(m, 'OPTIONS')}
                                 title={`${m.name} settings`}
-                                className="w-8 h-full border-l border-white/[0.08] flex items-center justify-center text-[#8E95A2] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                                className="w-8 h-full border-l border-white/[0.07] flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer shrink-0"
                               >
                                 <Settings className="w-3.5 h-3.5" />
                               </button>
@@ -1037,70 +1376,61 @@ export default function SkyClientPreview() {
                           ) : (
                             <div
                               key={m.id}
-                              className={`h-[94px] shrink-0 flex flex-col justify-between p-3 bg-[#0F1218] hover:bg-[#131720] border border-white/[0.09] hover:border-white/[0.18] transition-colors ${
-                                lowDetailCards ? 'rounded-none' : 'rounded-lg'
+                              className={`h-[96px] shrink-0 rounded-lg p-2.5 flex flex-col justify-between border transition-colors ${
+                                m.enabled
+                                  ? 'bg-white/[0.05] border-white/[0.14] hover:border-white/[0.22]'
+                                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.14]'
                               }`}
                             >
-                              <button
-                                type="button"
-                                onClick={() => toggleModule(m.id)}
-                                className="w-full min-w-0 text-left cursor-pointer"
-                              >
-                                <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-start justify-between gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleModule(m.id)}
+                                  className="flex-1 min-w-0 flex flex-col items-center justify-center pt-1 gap-1.5 cursor-pointer"
+                                >
+                                  <Icon
+                                    className={`w-5 h-5 ${m.enabled ? 'text-slate-100' : 'text-slate-400'}`}
+                                    strokeWidth={1.6}
+                                  />
                                   <span
-                                    className={`font-display text-[14px] font-bold tracking-[-0.015em] leading-tight truncate ${
-                                      m.enabled ? 'text-white' : 'text-[#D4D8E0]'
+                                    className={`font-display text-[12px] font-medium tracking-tight truncate max-w-full ${
+                                      m.enabled ? 'text-white' : 'text-slate-300'
                                     }`}
                                   >
                                     {m.name}
                                   </span>
-                                  {m.isNew && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#00AF5C]/12 border border-[#00AF5C]/40 text-[7.5px] font-mono font-semibold text-[#4ADE80] leading-none shrink-0">
-                                      NEW
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[10px] text-[#838A98] truncate mt-0.5">
-                                  {m.description}
-                                </div>
-                              </button>
-
-                              {/* Clean inset controls: ENABLED/DISABLED button + Settings button */}
-                              <div className="flex items-center gap-1.5 shrink-0 pt-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleModule(m.id)}
-                                  className={`flex-1 h-[27px] rounded-md border text-[9.5px] font-bold tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                                    m.enabled
-                                      ? 'bg-[#00AF5C]/16 hover:bg-[#00AF5C]/26 border-[#00AF5C]/45 text-[#4ADE80]'
-                                      : 'bg-[#E11D48]/18 hover:bg-[#E11D48]/28 border-[#E11D48]/50 text-[#FB7185]'
-                                  }`}
-                                >
-                                  <span
-                                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                                    style={{ backgroundColor: m.enabled ? '#00AF5C' : '#E11D48' }}
-                                  />
-                                  {m.enabled ? 'ENABLED' : 'DISABLED'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => openOptions(m, 'OPTIONS')}
                                   title={`${m.name} settings`}
-                                  className="h-[27px] w-[29px] shrink-0 rounded-md bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.10] hover:border-white/25 flex items-center justify-center text-[#9AA1AE] hover:text-white transition-colors cursor-pointer"
+                                  className="w-6 h-6 -mt-0.5 -mr-0.5 rounded flex items-center justify-center text-slate-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
                                 >
                                   <Settings className="w-3.5 h-3.5" />
                                 </button>
                               </div>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleModule(m.id)}
+                                className={`w-full h-[25px] rounded-md border text-[9.5px] font-semibold tracking-wider transition-colors cursor-pointer shrink-0 ${
+                                  m.enabled
+                                    ? 'bg-[#0F9D68]/85 hover:bg-[#10B981] border-[#10B981]/60 text-white'
+                                    : 'bg-[#B91C3C]/85 hover:bg-[#E11D48] border-[#E11D48]/55 text-white'
+                                }`}
+                              >
+                                {m.enabled ? 'ENABLED' : 'DISABLED'}
+                              </button>
                             </div>
-                          ),
-                        )}
+                          );
+                        })}
                       </div>
                     </div>
                   </>
                 )}
 
                 {flash && (
-                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#0A0C10]/95 border border-[#00AF5C] text-[10px] font-semibold text-white">
+                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md bg-[#0B1116]/95 border border-white/[0.16] text-[10px] font-medium text-slate-100">
                     {flash}
                   </div>
                 )}
@@ -1113,32 +1443,6 @@ export default function SkyClientPreview() {
   );
 }
 
-function RedDashedArrow({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 120 42"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M112 10 C82 2, 54 38, 18 28 C12 26, 9 20, 8 11"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeDasharray="6 6"
-      />
-      <path
-        d="M3 16 L8 9 L15 15"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function ToggleRow({
   label,
   value,
@@ -1146,19 +1450,18 @@ function ToggleRow({
 }: {
   label: string;
   value: boolean;
-  accent?: string;
   onToggle: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onToggle}
-      className="w-full h-7.5 px-3 rounded bg-[#111318] hover:bg-[#181B22] border border-white/[0.10] hover:border-white/[0.18] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+      className="w-full h-7.5 px-3 rounded-md bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] flex items-center justify-between gap-2 transition-colors cursor-pointer"
     >
-      <span className="text-[10.5px] text-white truncate">{label}</span>
+      <span className="text-[11px] text-slate-200 truncate">{label}</span>
       <span
-        className="w-7.5 h-3.5 rounded-full relative shrink-0"
-        style={{ backgroundColor: value ? '#00AF5C' : '#2A2F3A' }}
+        className="w-7.5 h-3.5 rounded-full relative shrink-0 transition-colors"
+        style={{ backgroundColor: value ? '#0F9D68' : '#334155' }}
       >
         <span
           className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white ${
@@ -1190,10 +1493,10 @@ function SliderRow({
   onChange: (val: number) => void;
 }) {
   return (
-    <div className="px-3 py-1.5 rounded bg-[#111318] border border-white/[0.10] space-y-1">
-      <div className="flex items-center justify-between text-[10.5px]">
-        <span className="text-white">{label}</span>
-        <span className="font-mono tabular-nums" style={{ color: accent }}>
+    <div className="px-3 py-1.5 rounded-md bg-white/[0.03] border border-white/[0.08] space-y-1">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-slate-200">{label}</span>
+        <span className="font-mono tabular-nums text-slate-300">
           {Number.isInteger(step) ? Math.round(value) : value.toFixed(step < 0.1 ? 2 : 1)}
           {suffix}
         </span>
@@ -1205,7 +1508,7 @@ function SliderRow({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full h-1.5 rounded appearance-none bg-[#06070A] cursor-pointer"
+        className="w-full h-1.5 rounded appearance-none bg-black/45 cursor-pointer"
         style={{ accentColor: accent }}
       />
     </div>
@@ -1224,8 +1527,8 @@ function SwatchRow({
   onSelect: (color: string) => void;
 }) {
   return (
-    <div className="h-8 px-3 rounded bg-[#111318] border border-white/[0.10] flex items-center justify-between gap-2">
-      <span className="text-[10.5px] text-white truncate">{label}</span>
+    <div className="h-8 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] flex items-center justify-between gap-2">
+      <span className="text-[11px] text-slate-200 truncate">{label}</span>
       <div className="flex items-center gap-1 shrink-0">
         {presets.map((col) => (
           <button
@@ -1233,7 +1536,7 @@ function SwatchRow({
             type="button"
             onClick={() => onSelect(col)}
             className={`w-4 h-3.5 rounded-[3px] cursor-pointer border ${
-              activeColor.toUpperCase() === col.toUpperCase() ? 'border-white scale-110' : 'border-white/25'
+              activeColor.toUpperCase() === col.toUpperCase() ? 'border-white scale-110' : 'border-white/20'
             }`}
             style={{ backgroundColor: col }}
           />
