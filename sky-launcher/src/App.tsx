@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  disposeSharedNameMcRenderer,
   NameMcGlRenderer,
   renderNameMcSnapshot,
   type SkinPoseMode,
@@ -897,7 +898,7 @@ function Minecraft3DSkinRig({
       setSnapshotUrl(null);
       return;
     }
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     const shot = renderNameMcSnapshot(
       {
         skinImg,
@@ -908,18 +909,18 @@ function Minecraft3DSkinRig({
         pose,
         animTime: 0,
       },
-      Math.max(180, Math.round(boxW * dpr)),
-      Math.max(240, Math.round(boxH * dpr)),
+      Math.max(150, Math.round(boxW * dpr)),
+      Math.max(200, Math.round(boxH * dpr)),
     );
     setSnapshotUrl(shot);
   }, [interactive, skinImg, capeImg, slim, pose, baseRot.x, baseRot.y, boxW, boxH]);
 
-  // Live 60fps interactive WebGL NameMC viewer for hero stage & cape stage
+  // Live interactive WebGL NameMC viewer (pauses when hidden, 24fps idle / 60fps while dragging)
   useEffect(() => {
     if (!interactive || !canvasRef.current) return;
     let renderer: NameMcGlRenderer | null = null;
     try {
-      renderer = new NameMcGlRenderer(canvasRef.current);
+      renderer = new NameMcGlRenderer(canvasRef.current, false);
       rendererRef.current = renderer;
       setWebglFailed(false);
     } catch {
@@ -935,29 +936,51 @@ function Minecraft3DSkinRig({
   useEffect(() => {
     if (!interactive || webglFailed || !skinImg) return;
     let raf = 0;
+    let lastDraw = 0;
     const startMs = performance.now();
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const frame = (now: number) => {
-      const r = rendererRef.current;
-      if (!r) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const pw = Math.max(160, Math.round(boxW * dpr));
-      const ph = Math.max(200, Math.round(boxH * dpr));
-      r.render(pw, ph, {
-        skinImg,
-        capeImg,
-        slim,
-        rotX: rotRef.current.x,
-        rotY: rotRef.current.y,
-        pose,
-        animTime: (now - startMs) / 1000,
-      });
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
+      const interval = dragRef.current ? 0 : 40;
+      if (now - lastDraw >= interval) {
+        lastDraw = now;
+        const r = rendererRef.current;
+        if (r) {
+          const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+          const pw = Math.max(150, Math.round(boxW * dpr));
+          const ph = Math.max(190, Math.round(boxH * dpr));
+          r.render(pw, ph, {
+            skinImg,
+            capeImg,
+            slim,
+            rotX: rotRef.current.x,
+            rotY: rotRef.current.y,
+            pose,
+            animTime: (now - startMs) / 1000,
+          });
+        }
+      }
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+
+    const onVisibility = () => {
+      if (!document.hidden && raf === 0) {
+        raf = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) {
+      raf = requestAnimationFrame(frame);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [interactive, webglFailed, skinImg, capeImg, slim, pose, boxW, boxH]);
 
   // Non-interactive preset cards render a razor-sharp 3D NameMC snapshot image
@@ -1136,6 +1159,12 @@ function PlayerSkinModel({
 export default function App() {
   const [{ initialSection, isEmbed }] = useState(getPreviewParams);
   const [section, setSection] = useState<MainSection>(initialSection);
+
+  useEffect(() => {
+    if (section !== 'skins') {
+      disposeSharedNameMcRenderer();
+    }
+  }, [section]);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('sky-client-1.21.11');
   const [profileContentTab, setProfileContentTab] = useState<ProfileDetailTab>('mod');
   const [lightboxItem, setLightboxItem] = useState<ShowcaseItem | null>(null);
@@ -2308,15 +2337,15 @@ export default function App() {
   return (
     <div className="h-full w-full sky-textured-canvas text-zinc-100 flex flex-col md:flex-row overflow-hidden">
       {/* Left Navigation Rail — Obsidian Glass */}
-      <aside className="hidden md:flex w-[64px] shrink-0 sky-glass-shell border-r border-white/[0.12] flex-col items-center justify-between py-3.5 z-20">
-        <div className="flex flex-col items-center gap-4 w-full">
+      <aside className="hidden md:flex w-[62px] shrink-0 sky-glass-shell border-r border-white/[0.11] flex-col items-center justify-between py-3.5 z-20">
+        <div className="flex flex-col items-center gap-3.5 w-full">
           <button
             type="button"
             onClick={() => setSection('home')}
             title="Sky Launcher"
-            className="sky-liquid-rail-btn w-10 h-10 flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-[#0D0D10] hover:bg-[#17171C] border border-white/[0.12] hover:border-[#FFD400]/55 flex items-center justify-center cursor-pointer transition-colors"
           >
-            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-6 h-6 rounded relative z-10" />
+            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-6 h-6 rounded" />
           </button>
 
           <nav className="flex flex-col items-center gap-2 w-full px-2" aria-label="Launcher navigation">
@@ -4026,7 +4055,7 @@ export default function App() {
                                   refreshNonce={skinRefreshNonce}
                                   pose="namemc"
                                   capeUrl={activeCapeObj?.url ?? null}
-                                  interactive3D
+                                  interactive3D={false}
                                   unit={3.1}
                                 />
                               </div>

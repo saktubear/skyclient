@@ -88,12 +88,35 @@ pub async fn spawn_minecraft(
         }
     }
 
+    let has_custom_xms = settings
+        .jvm_args
+        .split_whitespace()
+        .any(|f| f.starts_with("-Xms"));
     cmd.arg(format!("-Xmx{}M", settings.ram_mb.max(1024)));
-    cmd.arg("-Xms512M");
+    if !has_custom_xms {
+        cmd.arg("-Xms128M");
+    }
 
     for flag in settings.jvm_args.split_whitespace() {
         cmd.arg(flag);
     }
+
+    #[cfg(target_os = "windows")]
+    {
+        let java_major = crate::minecraft::probe_java_binary(&prepared.java_bin).unwrap_or(21);
+        let uses_g1 = !settings.jvm_args.contains("UseZGC")
+            && !settings.jvm_args.contains("UseShenandoahGC")
+            && !settings.jvm_args.contains("UseParallelGC");
+        if java_major >= 17 && uses_g1 {
+            if !settings.jvm_args.contains("G1PeriodicGCInterval") {
+                cmd.arg("-XX:G1PeriodicGCInterval=15000");
+            }
+            if !settings.jvm_args.contains("UseStringDeduplication") {
+                cmd.arg("-XX:+UseStringDeduplication");
+            }
+        }
+    }
+
     for flag in prepared.jvm_args {
         cmd.arg(flag);
     }
@@ -174,6 +197,7 @@ pub async fn spawn_minecraft(
             let _ = window.minimize();
         }
     }
+    crate::trim_windows_working_set();
 
     let app_handle = app.clone();
     tokio::spawn(async move {

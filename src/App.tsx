@@ -143,7 +143,7 @@ const COMPACT_SUMMARY: Record<string, string> = {
   cps: 'LMB & RMB CPS',
   ping: 'Server latency ms',
   coordinates: 'XYZ & Nether coords',
-  armor: "Uku's style durability & warnings",
+  armor: 'Armor, offhand & durability bar HUD',
   potions: 'Active buff timers',
   keystrokes: 'Live WASD & Sprint',
   compass: 'Cardinal heading tape',

@@ -80,6 +80,8 @@ public class SkyClientMod implements ClientModInitializer {
 
         // Load saved configuration & active profile
         ConfigManager.getInstance().load();
+        com.skyclient.modules.general.DiscordRpcModule rpc = mods.get(com.skyclient.modules.general.DiscordRpcModule.class);
+        if (rpc != null) rpc.initializeAfterConfigLoad();
 
         // Register custom HUD layer (HudElementRegistry on 1.21.6+, reflective HudRenderCallback fallback on older Fabric API)
         registerHudLayers(mods);

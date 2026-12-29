@@ -47,6 +47,25 @@ impl Drop for UpdateGuard<'_> {
     }
 }
 
+#[cfg(target_os = "windows")]
+pub fn trim_windows_working_set() {
+    extern "system" {
+        fn GetCurrentProcess() -> *mut core::ffi::c_void;
+        fn SetProcessWorkingSetSize(
+            h_process: *mut core::ffi::c_void,
+            dw_minimum_working_set_size: usize,
+            dw_maximum_working_set_size: usize,
+        ) -> i32;
+    }
+    unsafe {
+        let proc_handle = GetCurrentProcess();
+        let _ = SetProcessWorkingSetSize(proc_handle, usize::MAX, usize::MAX);
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn trim_windows_working_set() {}
+
 pub struct AppState {
     pub http: Client,
     pub config: Mutex<LauncherConfig>,
@@ -1055,6 +1074,8 @@ async fn launch_game(
 pub fn run() {
     let http = Client::builder()
         .user_agent("SkyLauncher/1.0 (https://modrinth.com/mod/sky-client)")
+        .pool_max_idle_per_host(2)
+        .pool_idle_timeout(Duration::from_secs(15))
         .build()
         .expect("Failed building HTTP client");
 
@@ -1185,9 +1206,22 @@ pub fn run() {
                         mgr.keepalive();
                     })
                     .await;
-                    tokio::time::sleep(Duration::from_secs(15)).await;
+                    tokio::time::sleep(Duration::from_secs(2)).await;
                 }
             });
+            #[cfg(target_os = "windows")]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.on_window_event(|event| {
+                        if matches!(event, tauri::WindowEvent::Focused(false)) {
+                            std::thread::spawn(|| {
+                                std::thread::sleep(Duration::from_millis(250));
+                                trim_windows_working_set();
+                            });
+                        }
+                    });
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

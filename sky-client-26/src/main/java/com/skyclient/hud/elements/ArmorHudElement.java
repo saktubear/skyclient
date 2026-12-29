@@ -37,7 +37,6 @@ public class ArmorHudElement extends HudElement {
     private boolean showOffhandItem = true;
     private boolean showPercentage = false;
     private boolean horizontal = false;
-    private boolean ukuStyle = true;
 
     private final ItemStack[] cachedStacks = new ItemStack[MAX_SLOTS];
     private final String[] cachedLabels = new String[MAX_SLOTS];
@@ -73,18 +72,13 @@ public class ArmorHudElement extends HudElement {
         markDirty();
     }
 
-    public void setUkuStyle(boolean ukuStyle) {
-        this.ukuStyle = ukuStyle;
-        markDirty();
-    }
-
     @Override
     protected long getMinRefreshIntervalMs() {
         return 150L;
     }
 
     /**
-     * Smooth durability gradient matching uku's armor hud:
+     * Smooth durability gradient:
      * green at full (1.0) -> yellow (0.5) -> orange (0.25) -> bright red (0.0).
      */
     private static int durabilityColor(float ratio) {
@@ -141,20 +135,6 @@ public class ArmorHudElement extends HudElement {
         if (activeCount == 0) {
             cachedWidth = 42;
             cachedHeight = 20;
-            return;
-        }
-
-        if (ukuStyle) {
-            int slotW = 26;
-            int slotH = 30;
-            int gap = 3;
-            if (horizontal) {
-                cachedWidth = activeCount * slotW + (activeCount - 1) * gap + 4;
-                cachedHeight = slotH + 4;
-            } else {
-                cachedWidth = slotW + 4;
-                cachedHeight = activeCount * slotH + (activeCount - 1) * gap + 4;
-            }
             return;
         }
 
@@ -228,58 +208,6 @@ public class ArmorHudElement extends HudElement {
         Font tr = mc.font;
         float op = getOpacity();
         float pulse = 0.5f + 0.5f * (float) Math.sin((System.currentTimeMillis() % 800L) / 800.0 * Math.PI * 2.0);
-
-        if (ukuStyle) {
-            if (isShowBackground()) {
-                drawElementFrame(ctx);
-            }
-            int slotW = 26;
-            int slotH = 30;
-            int gap = 3;
-            for (int i = 0; i < activeCount; i++) {
-                int sx = horizontal ? 2 + i * (slotW + gap) : 2;
-                int sy = horizontal ? 2 : 2 + i * (slotH + gap);
-                boolean low = cachedLow[i];
-
-                int chipBg = low
-                        ? RenderUtils.withAlpha(0xFF3F0A0A, op * (0.60f + 0.16f * pulse))
-                        : RenderUtils.withAlpha(0xFF0C1018, op * 0.56f);
-                int chipBorder = low
-                        ? RenderUtils.withAlpha(0xFFEF4444, op * (0.72f + 0.28f * pulse))
-                        : RenderUtils.withAlpha(0xFFFFFFFF, op * 0.14f);
-
-                RenderUtils.drawRoundedRect(ctx, sx, sy, slotW, slotH, 3, chipBg);
-                RenderUtils.drawRoundedOutline(ctx, sx, sy, slotW, slotH, 3, chipBorder);
-
-                ctx.item(cachedStacks[i], sx + 5, sy + 1);
-
-                if (cachedDamageable[i]) {
-                    drawDurabilityBar(ctx, sx + 4, sy + 18, 18, 2, cachedRatios[i], cachedColors[i], op);
-                }
-
-                String label = cachedLabels[i];
-                if (!label.isEmpty()) {
-                    float scale = 0.72f;
-                    int lw = UiWidgets.smoothWidth(tr, label);
-                    float drawX = sx + (slotW - lw * scale) / 2f;
-                    float drawY = sy + 21.5f;
-                    int col = RenderUtils.withAlpha(cachedColors[i], op);
-                    ctx.pose().pushMatrix();
-                    try {
-                        ctx.pose().translate(drawX, drawY);
-                        ctx.pose().scale(scale, scale);
-                        ctx.text(tr, UiWidgets.smoothText(label), 0, 0, col, useDropShadow());
-                    } finally {
-                        ctx.pose().popMatrix();
-                    }
-                }
-
-                if (low) {
-                    drawWarningIcon(ctx, sx + slotW - 7, sy - 2, op, pulse);
-                }
-            }
-            return;
-        }
 
         drawElementFrame(ctx);
         if (horizontal) {

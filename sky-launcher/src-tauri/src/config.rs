@@ -106,7 +106,7 @@ impl Default for LauncherSettings {
             java_path: String::new(),
             width: 1280,
             height: 720,
-            jvm_args: "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M".to_string(),
+            jvm_args: "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=16M".to_string(),
             close_on_launch: false,
             ms_client_id: DEFAULT_MS_CLIENT_ID.to_string(),
             auto_update_sky_client: true,

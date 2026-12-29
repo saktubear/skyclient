@@ -48,70 +48,74 @@ void main() {
 type Mat4 = Float32Array;
 type Mat3 = Float32Array;
 
-function mat4Identity(): Mat4 {
-  const m = new Float32Array(16);
-  m[0] = 1; m[5] = 1; m[10] = 1; m[15] = 1;
-  return m;
+function mat4Identity(out = new Float32Array(16)): Mat4 {
+  out.fill(0);
+  out[0] = 1; out[5] = 1; out[10] = 1; out[15] = 1;
+  return out;
 }
 
-function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
-  const o = new Float32Array(16);
+function mat4Multiply(a: Mat4, b: Mat4, out = new Float32Array(16)): Mat4 {
+  const a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3],
+        a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7],
+        a8 = a[8], a9 = a[9], a10 = a[10], a11 = a[11],
+        a12 = a[12], a13 = a[13], a14 = a[14], a15 = a[15];
   for (let col = 0; col < 4; col++) {
     const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
-    o[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
-    o[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
-    o[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
-    o[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    out[col * 4]     = a0 * b0 + a4 * b1 + a8  * b2 + a12 * b3;
+    out[col * 4 + 1] = a1 * b0 + a5 * b1 + a9  * b2 + a13 * b3;
+    out[col * 4 + 2] = a2 * b0 + a6 * b1 + a10 * b2 + a14 * b3;
+    out[col * 4 + 3] = a3 * b0 + a7 * b1 + a11 * b2 + a15 * b3;
   }
-  return o;
+  return out;
 }
 
-function mat4Translate(x: number, y: number, z: number): Mat4 {
-  const m = mat4Identity();
-  m[12] = x; m[13] = y; m[14] = z;
-  return m;
+function mat4Translate(x: number, y: number, z: number, out = new Float32Array(16)): Mat4 {
+  mat4Identity(out);
+  out[12] = x; out[13] = y; out[14] = z;
+  return out;
 }
 
-function mat4RotateX(rad: number): Mat4 {
+function mat4RotateX(rad: number, out = new Float32Array(16)): Mat4 {
   const c = Math.cos(rad), s = Math.sin(rad);
-  const m = mat4Identity();
-  m[5] = c; m[6] = s; m[9] = -s; m[10] = c;
-  return m;
+  mat4Identity(out);
+  out[5] = c; out[6] = s; out[9] = -s; out[10] = c;
+  return out;
 }
 
-function mat4RotateY(rad: number): Mat4 {
+function mat4RotateY(rad: number, out = new Float32Array(16)): Mat4 {
   const c = Math.cos(rad), s = Math.sin(rad);
-  const m = mat4Identity();
-  m[0] = c; m[2] = -s; m[8] = s; m[10] = c;
-  return m;
+  mat4Identity(out);
+  out[0] = c; out[2] = -s; out[8] = s; out[10] = c;
+  return out;
 }
 
-function mat4RotateZ(rad: number): Mat4 {
+function mat4RotateZ(rad: number, out = new Float32Array(16)): Mat4 {
   const c = Math.cos(rad), s = Math.sin(rad);
-  const m = mat4Identity();
-  m[0] = c; m[1] = s; m[4] = -s; m[5] = c;
-  return m;
+  mat4Identity(out);
+  out[0] = c; out[1] = s; out[4] = -s; out[5] = c;
+  return out;
 }
 
-function mat4Perspective(fovRad: number, aspect: number, near: number, far: number): Mat4 {
+function mat4Perspective(fovRad: number, aspect: number, near: number, far: number, out = new Float32Array(16)): Mat4 {
   const f = 1 / Math.tan(fovRad / 2);
   const nf = 1 / (near - far);
-  const m = new Float32Array(16);
-  m[0] = f / aspect;
-  m[5] = f;
-  m[10] = (far + near) * nf;
-  m[11] = -1;
-  m[14] = 2 * far * near * nf;
-  return m;
+  out.fill(0);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
 }
 
+const SCRATCH_NORMAL = new Float32Array(9);
+const SCRATCH_MVP = new Float32Array(16);
+
 function normalMatFromMat4(m: Mat4): Mat3 {
-  // Valid for pure rotation/translation (rigid transforms)
-  return new Float32Array([
-    m[0], m[1], m[2],
-    m[4], m[5], m[6],
-    m[8], m[9], m[10],
-  ]);
+  SCRATCH_NORMAL[0] = m[0]; SCRATCH_NORMAL[1] = m[1]; SCRATCH_NORMAL[2] = m[2];
+  SCRATCH_NORMAL[3] = m[4]; SCRATCH_NORMAL[4] = m[5]; SCRATCH_NORMAL[5] = m[6];
+  SCRATCH_NORMAL[6] = m[8]; SCRATCH_NORMAL[7] = m[9]; SCRATCH_NORMAL[8] = m[10];
+  return SCRATCH_NORMAL;
 }
 
 function buildBoxGeometry(
@@ -252,12 +256,13 @@ export class NameMcGlRenderer {
   private lastCapeSrc = '';
   private meshCache = new Map<string, { data: Float32Array; count: number }>();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, preserveDrawingBuffer = false) {
     const gl = canvas.getContext('webgl', {
       alpha: true,
       antialias: true,
       premultipliedAlpha: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer,
+      powerPreference: 'low-power',
     });
     if (!gl) {
       throw new Error('WebGL unavailable');
@@ -347,7 +352,7 @@ export class NameMcGlRenderer {
 
   private drawMesh(mesh: { data: Float32Array; count: number }, model: Mat4, vp: Mat4) {
     const gl = this.gl;
-    const mvp = mat4Multiply(vp, model);
+    const mvp = mat4Multiply(vp, model, SCRATCH_MVP);
     gl.uniformMatrix4fv(this.uMvp, false, mvp);
     gl.uniformMatrix3fv(this.uNormalMat, false, normalMatFromMat4(model));
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
@@ -527,15 +532,15 @@ let sharedRenderer: NameMcGlRenderer | null = null;
 
 export function renderNameMcSnapshot(
   params: NameMcRenderParams,
-  width = 240,
-  height = 320,
+  width = 200,
+  height = 266,
 ): string | null {
   try {
     if (!sharedCanvas) {
       sharedCanvas = document.createElement('canvas');
       sharedCanvas.width = width;
       sharedCanvas.height = height;
-      sharedRenderer = new NameMcGlRenderer(sharedCanvas);
+      sharedRenderer = new NameMcGlRenderer(sharedCanvas, true);
     }
     if (!sharedRenderer) return null;
     sharedRenderer.render(width, height, params);
@@ -543,4 +548,16 @@ export function renderNameMcSnapshot(
   } catch {
     return null;
   }
+}
+
+export function disposeSharedNameMcRenderer() {
+  if (sharedRenderer) {
+    try {
+      sharedRenderer.dispose();
+    } catch {
+      // ignore
+    }
+    sharedRenderer = null;
+  }
+  sharedCanvas = null;
 }

@@ -241,6 +241,7 @@ struct RpcInner {
     icon_url: String,
     start_timestamp: u64,
     in_game: bool,
+    suppressed_until: u64,
     last_sent: Option<SentActivityKey>,
     last_sent_at: u64,
 }
@@ -414,6 +415,7 @@ impl DiscordRpcManager {
                 icon_url: DEFAULT_ICON_URL.to_string(),
                 start_timestamp: crate::config::now_secs(),
                 in_game: false,
+                suppressed_until: 0,
                 last_sent: None,
                 last_sent_at: 0,
             })),
@@ -462,13 +464,15 @@ impl DiscordRpcManager {
         self.spawn_flush();
     }
 
-    pub fn set_in_game(&self, _instance_name: String, mc_version: String, _has_sky_client: bool) {
+    pub fn set_in_game(&self, _instance_name: String, mc_version: String, has_sky_client: bool) {
+        let now = crate::config::now_secs();
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.in_game = true;
-                guard.start_timestamp = crate::config::now_secs();
+                guard.start_timestamp = now;
                 guard.desired.details = "Sky Launcher".to_string();
                 guard.desired.state_text = format_in_game_state(&mc_version);
+                guard.suppressed_until = if has_sky_client { now + 20 } else { 0 };
                 guard.last_sent = None;
             }
         }
@@ -479,6 +483,7 @@ impl DiscordRpcManager {
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.in_game = false;
+                guard.suppressed_until = 0;
                 guard.start_timestamp = crate::config::now_secs();
                 guard.desired.details = "Sky Launcher".to_string();
                 guard.desired.state_text = "In Launcher".to_string();
@@ -504,9 +509,10 @@ impl DiscordRpcManager {
             return;
         };
 
+        let now = crate::config::now_secs();
         let enabled = guard.desired.enabled;
         let app_id = guard.desired.app_id.clone();
-        let overridden_by_client = is_client_rpc_override_active();
+        let overridden_by_client = is_client_rpc_override_active() || now < guard.suppressed_until;
 
         // Client RPC always takes priority over Launcher RPC.
         if !enabled || app_id.is_empty() || overridden_by_client {
