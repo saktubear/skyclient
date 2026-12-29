@@ -131,6 +131,7 @@ async fn save_launcher_settings(
             prev_discord_id
         };
     }
+    cfg.settings.client_discord_app_id = cfg.settings.client_discord_app_id.trim().to_string();
     save_config(&cfg)?;
 
     let active_inst = cfg

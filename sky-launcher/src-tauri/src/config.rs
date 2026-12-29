@@ -7,6 +7,7 @@ pub const DEFAULT_MC_VERSION: &str = "1.21.11";
 pub const DEFAULT_MS_CLIENT_ID: &str = "00000000402b5328";
 pub const DEFAULT_INSTANCE_ID: &str = "sky-client-1.21.11";
 pub const DEFAULT_DISCORD_APP_ID: &str = "1582252277366915170";
+pub const DEFAULT_CLIENT_DISCORD_APP_ID: &str = "1582252277366915170";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +71,10 @@ fn default_discord_app_id() -> String {
     DEFAULT_DISCORD_APP_ID.to_string()
 }
 
+fn default_client_discord_app_id() -> String {
+    String::new()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherSettings {
@@ -90,6 +95,8 @@ pub struct LauncherSettings {
     pub discord_rpc_enabled: bool,
     #[serde(default = "default_discord_app_id", skip_serializing)]
     pub discord_app_id: String,
+    #[serde(default = "default_client_discord_app_id")]
+    pub client_discord_app_id: String,
 }
 
 impl Default for LauncherSettings {
@@ -107,6 +114,7 @@ impl Default for LauncherSettings {
             auto_fix_crashes: true,
             discord_rpc_enabled: true,
             discord_app_id: DEFAULT_DISCORD_APP_ID.to_string(),
+            client_discord_app_id: String::new(),
         }
     }
 }
@@ -191,6 +199,10 @@ pub fn runtimes_dir() -> Result<PathBuf, String> {
 
 pub fn config_file_path() -> Result<PathBuf, String> {
     Ok(launcher_root_dir()?.join("launcher_config.json"))
+}
+
+pub fn client_rpc_override_file() -> Result<PathBuf, String> {
+    Ok(launcher_root_dir()?.join("client_rpc_active.json"))
 }
 
 pub fn load_config() -> LauncherConfig {

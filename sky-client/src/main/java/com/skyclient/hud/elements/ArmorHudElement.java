@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 
 public class ArmorHudElement extends HudElement {
+    private static final int MAX_SLOTS = 6;
     private static final EquipmentSlot[] ARMOR_SLOTS = {
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -25,24 +26,26 @@ public class ArmorHudElement extends HudElement {
                 new ItemStack(Items.DIAMOND_CHESTPLATE),
                 new ItemStack(Items.DIAMOND_LEGGINGS),
                 new ItemStack(Items.DIAMOND_BOOTS),
-                new ItemStack(Items.DIAMOND_SWORD)
+                new ItemStack(Items.DIAMOND_SWORD),
+                new ItemStack(Items.SHIELD)
             };
         }
         return previewStacks;
     }
 
     private boolean showHeldItem = true;
+    private boolean showOffhandItem = true;
     private boolean showPercentage = false;
     private boolean horizontal = false;
     private boolean ukuStyle = true;
 
-    private final ItemStack[] cachedStacks = new ItemStack[5];
-    private final String[] cachedLabels = new String[5];
-    private final int[] cachedColors = new int[5];
-    private final float[] cachedRatios = new float[5];
-    private final int[] cachedRemaining = new int[5];
-    private final boolean[] cachedDamageable = new boolean[5];
-    private final boolean[] cachedLow = new boolean[5];
+    private final ItemStack[] cachedStacks = new ItemStack[MAX_SLOTS];
+    private final String[] cachedLabels = new String[MAX_SLOTS];
+    private final int[] cachedColors = new int[MAX_SLOTS];
+    private final float[] cachedRatios = new float[MAX_SLOTS];
+    private final int[] cachedRemaining = new int[MAX_SLOTS];
+    private final boolean[] cachedDamageable = new boolean[MAX_SLOTS];
+    private final boolean[] cachedLow = new boolean[MAX_SLOTS];
     private int activeCount = 0;
 
     public ArmorHudElement() {
@@ -52,6 +55,11 @@ public class ArmorHudElement extends HudElement {
 
     public void setShowHeldItem(boolean showHeldItem) {
         this.showHeldItem = showHeldItem;
+        markDirty();
+    }
+
+    public void setShowOffhandItem(boolean showOffhandItem) {
+        this.showOffhandItem = showOffhandItem;
         markDirty();
     }
 
@@ -97,21 +105,20 @@ public class ArmorHudElement extends HudElement {
         int maxLabelW = 0;
 
         if (editorPreview || mc.player == null) {
-            int count = showHeldItem ? 5 : 4;
             ItemStack[] previews = getPreviewStacks();
-            float[] demoRatios = {1.0f, 0.72f, 0.45f, 0.05f, 0.96f};
-            int[] demoRaw = {363, 380, 223, 22, 1498};
-            for (int i = 0; i < count; i++) {
-                cachedStacks[i] = previews[i];
-                cachedRatios[i] = demoRatios[i];
-                cachedRemaining[i] = demoRaw[i];
-                cachedDamageable[i] = true;
-                boolean low = demoRaw[i] < LOW_DURABILITY_THRESHOLD;
-                cachedLow[i] = low;
-                cachedLabels[i] = showPercentage ? (Math.round(demoRatios[i] * 100f) + "%") : String.valueOf(demoRaw[i]);
-                cachedColors[i] = low ? 0xFFEF4444 : durabilityColor(demoRatios[i]);
+            float[] demoRatios = {1.0f, 0.72f, 0.45f, 0.05f, 0.96f, 0.62f};
+            int[] demoRaw = {363, 380, 223, 22, 1498, 208};
+            for (int i = 0; i < 4; i++) {
+                addPreviewEntry(previews[i], demoRatios[i], demoRaw[i], tr);
+            }
+            if (showHeldItem) {
+                addPreviewEntry(previews[4], demoRatios[4], demoRaw[4], tr);
+            }
+            if (showOffhandItem) {
+                addPreviewEntry(previews[5], demoRatios[5], demoRaw[5], tr);
+            }
+            for (int i = 0; i < activeCount; i++) {
                 maxLabelW = Math.max(maxLabelW, UiWidgets.smoothWidth(tr, cachedLabels[i]));
-                activeCount++;
             }
         } else {
             for (EquipmentSlot slot : ARMOR_SLOTS) {
@@ -121,6 +128,10 @@ public class ArmorHudElement extends HudElement {
             if (showHeldItem) {
                 ItemStack main = mc.player.getMainHandStack();
                 if (!main.isEmpty()) addEntry(main);
+            }
+            if (showOffhandItem) {
+                ItemStack off = mc.player.getOffHandStack();
+                if (!off.isEmpty()) addEntry(off);
             }
             for (int i = 0; i < activeCount; i++) {
                 maxLabelW = Math.max(maxLabelW, UiWidgets.smoothWidth(tr, cachedLabels[i]));
@@ -148,16 +159,30 @@ public class ArmorHudElement extends HudElement {
         }
 
         if (horizontal) {
-            cachedWidth = activeCount * 38 + 6;
-            cachedHeight = 24;
+            cachedWidth = activeCount * 42 + 6;
+            cachedHeight = 28;
         } else {
-            cachedWidth = 22 + maxLabelW + 14;
-            cachedHeight = activeCount * 18 + 6;
+            int textColW = Math.max(maxLabelW, 24);
+            cachedWidth = 22 + textColW + 14;
+            cachedHeight = activeCount * 20 + 6;
         }
     }
 
+    private void addPreviewEntry(ItemStack st, float ratio, int raw, TextRenderer tr) {
+        if (activeCount >= MAX_SLOTS) return;
+        cachedStacks[activeCount] = st;
+        cachedRatios[activeCount] = ratio;
+        cachedRemaining[activeCount] = raw;
+        cachedDamageable[activeCount] = true;
+        boolean low = raw < LOW_DURABILITY_THRESHOLD;
+        cachedLow[activeCount] = low;
+        cachedLabels[activeCount] = showPercentage ? (Math.round(ratio * 100f) + "%") : String.valueOf(raw);
+        cachedColors[activeCount] = low ? 0xFFEF4444 : durabilityColor(ratio);
+        activeCount++;
+    }
+
     private void addEntry(ItemStack st) {
-        if (activeCount >= 5) return;
+        if (activeCount >= MAX_SLOTS) return;
         cachedStacks[activeCount] = st;
         if (st.isDamageable() && st.getMaxDamage() > 0) {
             int max = st.getMaxDamage();
@@ -190,6 +215,12 @@ public class ArmorHudElement extends HudElement {
         int fg = RenderUtils.withAlpha(0xFFFFFFFF, op);
         ctx.fill(x + 3, y + 1, x + 5, y + 5, fg);
         ctx.fill(x + 3, y + 6, x + 5, y + 7, fg);
+    }
+
+    private void drawDurabilityBar(DrawContext ctx, int x, int y, int width, int height, float ratio, int color, float op) {
+        int fillW = Math.max(1, Math.round(width * Math.max(0f, Math.min(1f, ratio))));
+        ctx.fill(x, y, x + width, y + height, RenderUtils.withAlpha(0xFF1A1E26, op * 0.92f));
+        ctx.fill(x, y, x + fillW, y + height, RenderUtils.withAlpha(color, op));
     }
 
     @Override
@@ -225,12 +256,7 @@ public class ArmorHudElement extends HudElement {
                 ctx.drawItem(cachedStacks[i], sx + 5, sy + 1);
 
                 if (cachedDamageable[i]) {
-                    int barX = sx + 4;
-                    int barY = sy + 18;
-                    int barW = 18;
-                    int fillW = Math.max(1, Math.round(barW * cachedRatios[i]));
-                    ctx.fill(barX, barY, barX + barW, barY + 2, RenderUtils.withAlpha(0xFF1A1E26, op * 0.92f));
-                    ctx.fill(barX, barY, barX + fillW, barY + 2, RenderUtils.withAlpha(cachedColors[i], op));
+                    drawDurabilityBar(ctx, sx + 4, sy + 18, 18, 2, cachedRatios[i], cachedColors[i], op);
                 }
 
                 String label = cachedLabels[i];
@@ -260,23 +286,30 @@ public class ArmorHudElement extends HudElement {
         drawElementFrame(ctx);
         if (horizontal) {
             for (int i = 0; i < activeCount; i++) {
-                int ix = 4 + i * 38;
+                int ix = 4 + i * 42;
                 ctx.drawItem(cachedStacks[i], ix, 3);
                 if (!cachedLabels[i].isEmpty()) {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
-                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], ix + 18, 8, col, useDropShadow());
+                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], ix + 18, 7, col, useDropShadow());
+                }
+                if (cachedDamageable[i]) {
+                    drawDurabilityBar(ctx, ix + 1, 21, 36, 2, cachedRatios[i], cachedColors[i], op);
                 }
                 if (cachedLow[i]) {
                     drawWarningIcon(ctx, ix + 10, 0, op, pulse);
                 }
             }
         } else {
+            int barW = Math.max(24, cachedWidth - 36);
             for (int i = 0; i < activeCount; i++) {
-                int iy = 3 + i * 18;
-                ctx.drawItem(cachedStacks[i], 4, iy);
+                int iy = 3 + i * 20;
+                ctx.drawItem(cachedStacks[i], 4, iy + 1);
                 if (!cachedLabels[i].isEmpty()) {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
-                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], 23, iy + 5, col, useDropShadow());
+                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], 23, iy + 2, col, useDropShadow());
+                }
+                if (cachedDamageable[i]) {
+                    drawDurabilityBar(ctx, 23, iy + 13, barW, 2, cachedRatios[i], cachedColors[i], op);
                 }
                 if (cachedLow[i]) {
                     drawWarningIcon(ctx, cachedWidth - 11, iy + 5, op, pulse);

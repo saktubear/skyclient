@@ -2314,88 +2314,91 @@ export default function App() {
             type="button"
             onClick={() => setSection('home')}
             title="Sky Launcher"
-            className="sky-btn w-10 h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center cursor-pointer"
+            className="sky-liquid-rail-btn w-10 h-10 flex items-center justify-center cursor-pointer"
           >
-            <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-6 h-6 rounded" />
+            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-6 h-6 rounded relative z-10" />
           </button>
 
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Launcher navigation">
+          <nav className="flex flex-col items-center gap-2 w-full px-2" aria-label="Launcher navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
                 section === item.id || (item.id === 'instances' && section === 'instance-detail');
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={item.label}
-                  onClick={() => setSection(item.id)}
-                  className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
-                    active
-                      ? 'bg-white text-black border border-white'
-                      : 'text-zinc-400 hover:text-white hover:bg-[#181818] border border-transparent'
-                  }`}
-                >
-                  <Icon className="w-[18px] h-[18px]" />
+                <div key={item.id} className="group relative flex items-center justify-center">
+                  <button
+                    type="button"
+                    title={item.label}
+                    onClick={() => setSection(item.id)}
+                    className={`sky-liquid-rail-btn w-10 h-10 flex items-center justify-center cursor-pointer ${
+                      active ? 'sky-liquid-rail-btn-active' : ''
+                    }`}
+                  >
+                    <Icon className="w-[18px] h-[18px] relative z-10" />
+                  </button>
                   <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
                     {item.label}
                   </span>
-                </button>
+                </div>
               );
             })}
 
-            <button
-              type="button"
-              title="Skin & Account"
-              onClick={() => {
-                setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
-                setAccountModalOpen(true);
-              }}
-              className="sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] border border-transparent cursor-pointer"
-            >
-              <User className="w-[18px] h-[18px]" />
+            <div className="group relative flex items-center justify-center">
+              <button
+                type="button"
+                title="Skin & Account"
+                onClick={() => {
+                  setAuthTab(activeAccount?.accountType === 'msa' ? 'microsoft' : 'offline');
+                  setAccountModalOpen(true);
+                }}
+                className="sky-liquid-rail-btn w-10 h-10 flex items-center justify-center cursor-pointer"
+              >
+                <User className="w-[18px] h-[18px] relative z-10" />
+              </button>
               <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
                 Account &amp; Skin
               </span>
-            </button>
+            </div>
           </nav>
         </div>
 
         <div className="flex flex-col items-center gap-2 w-full px-2">
           {!isTauriRuntime() && !isEmbed && (
-            <a
-              href="/"
-              title="Back to Website"
-              className="sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] border border-transparent"
-            >
-              <ArrowLeft className="w-[18px] h-[18px]" />
+            <div className="group relative flex items-center justify-center">
+              <a
+                href="/"
+                title="Back to Website"
+                className="sky-liquid-rail-btn w-10 h-10 flex items-center justify-center"
+              >
+                <ArrowLeft className="w-[18px] h-[18px] relative z-10" />
+              </a>
               <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
                 Back to Site
               </span>
-            </a>
+            </div>
           )}
 
-          <button
-            type="button"
-            title="Settings"
-            onClick={() => setSection('settings')}
-            className={`sky-btn group relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer ${
-              section === 'settings'
-                ? 'bg-white text-black border border-white'
-                : 'text-zinc-400 hover:text-white hover:bg-[#181818] border border-transparent'
-            }`}
-          >
-            <SettingsIcon className="w-[18px] h-[18px]" />
+          <div className="group relative flex items-center justify-center">
+            <button
+              type="button"
+              title="Settings"
+              onClick={() => setSection('settings')}
+              className={`sky-liquid-rail-btn w-10 h-10 flex items-center justify-center cursor-pointer ${
+                section === 'settings' ? 'sky-liquid-rail-btn-active' : ''
+              }`}
+            >
+              <SettingsIcon className="w-[18px] h-[18px] relative z-10" />
+            </button>
             {updateStatus?.updateAvailable && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D71921] border border-[#0A0A0A]"
+                className="pointer-events-none absolute top-1 right-1 w-2 h-2 rounded-full bg-[#D71921] border border-[#0A0A0A] z-20"
               />
             )}
             <span className="pointer-events-none absolute left-14 px-2.5 py-1 rounded-lg sky-glass-modal border border-white/[0.12] text-[11px] font-medium text-white whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-opacity duration-100 z-40">
               {updateStatus?.updateAvailable ? 'Settings · Update ready' : 'Settings'}
             </span>
-          </button>
+          </div>
 
           <span className="text-[10px] text-zinc-600 tabular-nums pt-0.5">
             v{updateStatus?.currentVersion || '1.0'}
@@ -2415,7 +2418,7 @@ export default function App() {
           className="h-14 shrink-0 px-3 sm:px-6 sky-glass-shell border-b border-white/[0.12] flex items-center justify-between gap-2 sm:gap-3 z-10"
         >
           <div data-tauri-drag-region className="flex items-center gap-2.5 min-w-0">
-            <img src="/sky-crest.png?v=2" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
+            <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-5 h-5 rounded md:hidden shrink-0" />
             <span className="font-display text-sm font-extrabold tracking-tight text-white whitespace-nowrap inline-flex items-center gap-1.5">
               <span>Sky Launcher</span>
               <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#D71921] shrink-0" />
@@ -2599,21 +2602,8 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right Group: Posed Player Skin + Nametag & Launch Actions */}
-                  <div className="relative z-10 flex flex-wrap sm:flex-nowrap items-center gap-4 sm:gap-5 shrink-0">
-                    <button
-                      type="button"
-                      title="Open Skin & Cape changer"
-                      onClick={() => setSection('skins')}
-                      className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/85 hover:bg-black/90 border border-white/[0.12] hover:border-[#FFD400]/60 transition-colors cursor-pointer"
-                    >
-                      <PlayerSkinModel
-                        username={activeAccount?.username || 'Steve'}
-                        uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
-                        refreshNonce={skinRefreshNonce}
-                      />
-                    </button>
-
+                  {/* Right Group: Launch & Profile Actions (left of skin) + Posed Player Skin (far right) */}
+                  <div className="relative z-10 flex flex-wrap sm:flex-nowrap items-center justify-end gap-4 sm:gap-5 shrink-0 sm:ml-auto">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
@@ -2659,6 +2649,19 @@ export default function App() {
                         </button>
                       )}
                     </div>
+
+                    <button
+                      type="button"
+                      title="Open Skin & Cape changer"
+                      onClick={() => setSection('skins')}
+                      className="hidden md:flex flex-col items-center justify-end px-3 pt-2 pb-1 rounded-xl bg-black/85 hover:bg-black/90 border border-white/[0.12] hover:border-[#FFD400]/60 transition-colors cursor-pointer shrink-0"
+                    >
+                      <PlayerSkinModel
+                        username={activeAccount?.username || 'Steve'}
+                        uuid={activeAccount?.accountType === 'msa' ? activeAccount.uuid : undefined}
+                        refreshNonce={skinRefreshNonce}
+                      />
+                    </button>
                   </div>
                 </section>
 
@@ -4667,14 +4670,14 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4">
+                  <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 space-y-3">
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-start gap-2.5">
                         <DiscordLogo className="w-4 h-4 text-zinc-300 mt-0.5 shrink-0" />
                         <div>
-                          <div className="font-semibold text-white">Discord Rich Presence</div>
+                          <div className="font-semibold text-white">Launcher Discord Rich Presence</div>
                           <div className="text-[11px] text-zinc-400">
-                            Show Sky Client icon, game version, and website button on Discord (Windows &amp; Linux)
+                            Shows Sky Launcher status while open. Automatically yields when Sky Client&apos;s Discord RPC module is active in-game.
                           </div>
                         </div>
                       </div>
@@ -4699,6 +4702,23 @@ export default function App() {
                           }`}
                         />
                       </button>
+                    </div>
+                    <div className="pt-2 border-t border-white/[0.08]">
+                      <label className="text-[11px] font-medium text-zinc-300 block mb-1">
+                        Client Discord Application ID <span className="text-zinc-500">(optional separate RPC app)</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Leave blank to use default Sky Client Discord app"
+                        value={draftSettings.clientDiscordAppId ?? ''}
+                        onChange={(e) =>
+                          setDraftSettings({
+                            ...draftSettings,
+                            clientDiscordAppId: e.target.value,
+                          })
+                        }
+                        className="w-full h-8.5 px-3 rounded-lg bg-black border border-white/[0.12] font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/[0.25]"
+                      />
                     </div>
                   </div>
 
@@ -4738,14 +4758,12 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-white text-black'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                className={`sky-liquid-rail-btn h-11 flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
+                  active ? 'sky-liquid-rail-btn-active' : ''
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="truncate max-w-full px-0.5">{item.label}</span>
+                <Icon className="w-4 h-4 relative z-10" />
+                <span className="truncate max-w-full px-0.5 relative z-10">{item.label}</span>
               </button>
             );
           })}
@@ -5384,7 +5402,7 @@ export default function App() {
             <div className="px-5 py-4 border-b border-white/[0.12] flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <img
-                  src="/sky-crest.png?v=2"
+                  src="/sky-crest.png?v=3"
                   alt="Sky Client"
                   className="w-9 h-9 rounded-xl bg-black border border-white/[0.12] shrink-0"
                 />

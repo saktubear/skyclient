@@ -31,6 +31,7 @@ export interface LauncherSettings {
   autoUpdateLauncher: boolean;
   autoFixCrashes: boolean;
   discordRpcEnabled: boolean;
+  clientDiscordAppId?: string;
 }
 
 export interface ProfileSkinInfo {
@@ -304,7 +305,7 @@ const DEFAULT_SKY_MODS: LauncherContentItem[] = [
     summary: 'Core PvP HUD, Keystrokes, Freelook, Zoom, Crosshair Studio & clean performance tweaks.',
     category: 'Client',
     contentType: 'mod',
-    iconUrl: '/sky-crest.png?v=2',
+    iconUrl: '/sky-crest.png?v=3',
     pinned: true,
     enabled: true,
     installedVersion: '1.21.11',
@@ -391,6 +392,7 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
     autoUpdateLauncher: true,
     autoFixCrashes: true,
     discordRpcEnabled: true,
+    clientDiscordAppId: '',
   },
   accounts: [],
   activeAccountId: null,
@@ -400,7 +402,7 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
       name: 'Sky Client',
       mcVersion: '1.21.11',
       loader: 'fabric',
-      icon: '/sky-crest.png?v=2',
+      icon: '/sky-crest.png?v=3',
       pinned: true,
       enabledMods: ['sky-client', 'fabric-api', 'sodium', 'lithium', 'ferrite-core', 'immediatelyfast'],
       createdAt: 0,
@@ -425,12 +427,12 @@ function readPreviewState(): LauncherSnapshot {
       ...(parsed.settings ?? {}),
     };
     const normalizedInstances = parsed.instances.map((inst) =>
-      inst.icon === '/icon.png' ? { ...inst, icon: '/sky-crest.png?v=2' } : inst,
+      inst.icon === '/icon.png' ? { ...inst, icon: '/sky-crest.png?v=3' } : inst,
     );
     const normalizedContent: Record<string, LauncherContentItem[]> = {};
     for (const [key, list] of Object.entries(parsed.contentByInstance ?? {})) {
       normalizedContent[key] = list.map((item) =>
-        item.iconUrl === '/icon.png' ? { ...item, iconUrl: '/sky-crest.png?v=2' } : item,
+        item.iconUrl === '/icon.png' ? { ...item, iconUrl: '/sky-crest.png?v=3' } : item,
       );
     }
     return {
@@ -629,7 +631,7 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         name,
         mcVersion,
         loader: 'fabric',
-        icon: '/sky-crest.png?v=2',
+        icon: '/sky-crest.png?v=3',
         pinned: false,
         includeSkyClient,
         enabledMods: seedSlugs,
@@ -976,7 +978,7 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         name: customName,
         mcVersion: '1.21.11',
         loader: 'fabric',
-        icon: '/sky-crest.png?v=2',
+        icon: '/sky-crest.png?v=3',
         pinned: false,
         includeSkyClient,
         enabledMods: slugs,
@@ -1006,7 +1008,7 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         name: customName,
         mcVersion: '1.21.11',
         loader: 'fabric',
-        icon: '/sky-crest.png?v=2',
+        icon: '/sky-crest.png?v=3',
         pinned: false,
         includeSkyClient,
         enabledMods: slugs,

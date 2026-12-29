@@ -2,6 +2,7 @@ package com.skyclient.modules.general;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.skyclient.core.Module;
 import com.skyclient.core.ModuleCategory;
 import com.skyclient.core.setting.BooleanSetting;
@@ -25,15 +26,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Local Discord Rich Presence module communicating strictly over Discord's local IPC socket/pipe.
- * Presence is only published while this module is enabled and clears immediately when toggled off.
+ * Dedicated Sky Client Discord Rich Presence module communicating over Discord's local IPC socket/pipe.
+ * Presence only publishes while this module is enabled, coordinates with Sky Launcher via a shared
+ * override lock file so Client RPC always overrides Launcher RPC, and clears cleanly on disable/exit.
  */
 public class DiscordRpcModule extends Module {
     private static final Logger LOGGER = LoggerFactory.getLogger("SkyClient");
-    private static final String DISCORD_APP_ID = "1582252277366915170";
+    private static final String DEFAULT_CLIENT_APP_ID = "1582252277366915170";
     private static final String WEBSITE_URL = "https://skyclient.cyou";
+    private static final String DOWNLOAD_URL = "https://github.com/saktubear/skyclient/releases/latest";
     private static final long UPDATE_INTERVAL_MS = 10_000L;
 
     public enum DetailMode {
@@ -58,27 +63,50 @@ public class DiscordRpcModule extends Module {
             new BooleanSetting("showPlayers", "Show Player Count", "Show online player count while in multiplayer", true));
 
     private final long sessionStartEpoch = System.currentTimeMillis() / 1000L;
+    private final String clientAppId = resolveClientAppId();
+    private final Path overrideLockPath = resolveOverrideLockPath();
+    private final long processPid = ProcessHandle.current().pid();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "SkyClient-DiscordRPC");
+        t.setDaemon(true);
+        return t;
+    });
+
     private volatile long lastUpdateMs = 0L;
+    private volatile long lastHeartbeatMs = 0L;
     private volatile String lastSignature = "";
-    private volatile boolean workerRunning = false;
     private SocketChannel unixChannel = null;
     private RandomAccessFile winPipe = null;
     private boolean handshaked = false;
 
     public DiscordRpcModule() {
-        super("discord_rpc", "Discord RPC", "Shows live Sky Client Rich Presence over local Discord IPC when enabled.", ModuleCategory.GENERAL, true, true);
+        super("discord_rpc", "Discord RPC", "Dedicated Sky Client Rich Presence that overrides Launcher RPC when enabled.", ModuleCategory.GENERAL, true, true);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                clearOverrideLock();
+                if (isConnected()) {
+                    sendActivity(null, null, false);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                closeQuietly();
+            }
+        }, "SkyClient-DiscordRPC-Shutdown"));
     }
 
     @Override
     protected void onEnable() {
         lastUpdateMs = 0L;
+        lastHeartbeatMs = 0L;
         lastSignature = "";
+        writeOverrideLock();
         dispatchAsync(true);
     }
 
     @Override
     protected void onDisable() {
         lastSignature = "";
+        clearOverrideLock();
         dispatchAsync(false);
     }
 
@@ -87,11 +115,13 @@ public class DiscordRpcModule extends Module {
         long now = System.currentTimeMillis();
         if (now - lastUpdateMs < UPDATE_INTERVAL_MS) return;
         lastUpdateMs = now;
+        if (isEnabled()) {
+            writeOverrideLock();
+        }
         dispatchAsync(isEnabled());
     }
 
     private void dispatchAsync(boolean active) {
-        if (workerRunning) return;
         Minecraft mc = Minecraft.getInstance();
         String details = "In Main Menu";
         String stateLine = "Sky Client";
@@ -132,12 +162,12 @@ public class DiscordRpcModule extends Module {
         final String finalState = stateLine;
         final boolean includeTimer = showElapsed.getValue();
         final String sig = active + "|" + finalDetails + "|" + finalState + "|" + includeTimer;
-        if (sig.equals(lastSignature) && handshaked) return;
+        if (active && sig.equals(lastSignature) && handshaked) return;
 
-        workerRunning = true;
-        Thread t = new Thread(() -> {
+        executor.execute(() -> {
             try {
                 if (!active) {
+                    clearOverrideLock();
                     if (isConnected()) {
                         sendActivity(null, null, false);
                     }
@@ -145,17 +175,82 @@ public class DiscordRpcModule extends Module {
                     lastSignature = sig;
                     return;
                 }
+                writeOverrideLock();
                 if (!ensureConnected()) return;
                 sendActivity(finalDetails, finalState, includeTimer);
                 lastSignature = sig;
             } catch (Throwable ignored) {
                 closeQuietly();
-            } finally {
-                workerRunning = false;
             }
-        }, "SkyClient-DiscordRPC");
-        t.setDaemon(true);
-        t.start();
+        });
+    }
+
+    private static String resolveClientAppId() {
+        String prop = System.getProperty("skyclient.discordAppId");
+        if (prop != null && !prop.isBlank()) return prop.trim();
+        String env = System.getenv("SKYCLIENT_DISCORD_APP_ID");
+        if (env != null && !env.isBlank()) return env.trim();
+        return DEFAULT_CLIENT_APP_ID;
+    }
+
+    private static Path resolveOverrideLockPath() {
+        String prop = System.getProperty("skyclient.rpcLock");
+        if (prop != null && !prop.isBlank()) return Path.of(prop.trim());
+        String env = System.getenv("SKYCLIENT_RPC_LOCK");
+        if (env != null && !env.isBlank()) return Path.of(env.trim());
+
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String home = System.getProperty("user.home", "");
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+            if (appData != null && !appData.isBlank()) {
+                return Path.of(appData, "SkyLauncher", "client_rpc_active.json");
+            }
+        } else if (os.contains("mac")) {
+            return Path.of(home, "Library", "Application Support", "SkyLauncher", "client_rpc_active.json");
+        } else {
+            String xdg = System.getenv("XDG_DATA_HOME");
+            if (xdg != null && !xdg.isBlank()) {
+                return Path.of(xdg, "SkyLauncher", "client_rpc_active.json");
+            }
+            return Path.of(home, ".local", "share", "SkyLauncher", "client_rpc_active.json");
+        }
+        return null;
+    }
+
+    private void writeOverrideLock() {
+        if (overrideLockPath == null) return;
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastHeartbeatMs < 3_000L) return;
+        lastHeartbeatMs = nowMs;
+        try {
+            Path parent = overrideLockPath.getParent();
+            if (parent != null) Files.createDirectories(parent);
+            JsonObject obj = new JsonObject();
+            obj.addProperty("active", true);
+            obj.addProperty("pid", processPid);
+            obj.addProperty("ts", nowMs / 1000L);
+            obj.addProperty("appId", clientAppId);
+            Files.writeString(overrideLockPath, obj.toString(), StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {
+            // Non-fatal if launcher directory is read-only
+        }
+    }
+
+    private void clearOverrideLock() {
+        lastHeartbeatMs = 0L;
+        if (overrideLockPath == null) return;
+        try {
+            if (!Files.exists(overrideLockPath)) return;
+            String raw = Files.readString(overrideLockPath, StandardCharsets.UTF_8);
+            JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
+            long lockPid = obj.has("pid") ? obj.get("pid").getAsLong() : 0L;
+            if (lockPid == 0L || lockPid == processPid) {
+                Files.deleteIfExists(overrideLockPath);
+            }
+        } catch (Throwable ignored) {
+            try { Files.deleteIfExists(overrideLockPath); } catch (Throwable ignored2) {}
+        }
     }
 
     private String safeVersion(Minecraft mc) {
@@ -180,7 +275,7 @@ public class DiscordRpcModule extends Module {
         try {
             JsonObject handshake = new JsonObject();
             handshake.addProperty("v", 1);
-            handshake.addProperty("client_id", DISCORD_APP_ID);
+            handshake.addProperty("client_id", clientAppId);
             writeFrame(0, handshake.toString());
             handshaked = true;
             return true;
@@ -216,6 +311,7 @@ public class DiscordRpcModule extends Module {
                 "app/com.discordapp.DiscordPTB",
                 "app/com.discordapp.DiscordCanary",
                 "app/dev.vencord.Vesktop",
+                "app/io.github.vencord.Vesktop",
                 "app/org.equicord.equibop",
                 "snap.discord"
         };
@@ -241,9 +337,10 @@ public class DiscordRpcModule extends Module {
 
     private void sendActivity(String details, String stateLine, boolean includeTimer) throws IOException {
         JsonObject args = new JsonObject();
-        args.addProperty("pid", ProcessHandle.current().pid());
+        args.addProperty("pid", processPid);
         if (details != null) {
             JsonObject activity = new JsonObject();
+            activity.addProperty("type", 0);
             activity.addProperty("details", details);
             activity.addProperty("state", stateLine != null ? stateLine : "Sky Client");
             if (includeTimer) {
@@ -252,14 +349,19 @@ public class DiscordRpcModule extends Module {
                 activity.add("timestamps", timestamps);
             }
             JsonObject assets = new JsonObject();
+            assets.addProperty("large_image", "https://skyclient.cyou/sky-crest.png");
             assets.addProperty("large_text", "Sky Client");
             activity.add("assets", assets);
 
             JsonArray buttons = new JsonArray();
-            JsonObject btn = new JsonObject();
-            btn.addProperty("label", "Sky Client");
-            btn.addProperty("url", WEBSITE_URL);
-            buttons.add(btn);
+            JsonObject btnSite = new JsonObject();
+            btnSite.addProperty("label", "Website");
+            btnSite.addProperty("url", WEBSITE_URL);
+            buttons.add(btnSite);
+            JsonObject btnDl = new JsonObject();
+            btnDl.addProperty("label", "Download Sky Client");
+            btnDl.addProperty("url", DOWNLOAD_URL);
+            buttons.add(btnDl);
             activity.add("buttons", buttons);
 
             args.add("activity", activity);
