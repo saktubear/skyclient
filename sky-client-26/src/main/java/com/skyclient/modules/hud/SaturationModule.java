@@ -87,7 +87,6 @@ public class SaturationModule extends Module {
     private int halfTexH = 9;
     private int lastPackSignature = 0;
     private long lastCheckMs = 0L;
-    private boolean wasReloading = false;
     private DynamicTexture fullOutlineTex = null;
     private DynamicTexture fullFillTex = null;
     private DynamicTexture halfOutlineTex = null;
@@ -274,14 +273,8 @@ public class SaturationModule extends Module {
     private void ensureOutlineTextures(Minecraft mc) {
         if (mc.getResourceManager() == null || mc.getTextureManager() == null) return;
 
-        boolean reloading = mc.getOverlay() != null;
-        if (wasReloading && !reloading) {
-            invalidateTextureCache();
-        }
-        wasReloading = reloading;
-
         long now = System.currentTimeMillis();
-        if (texturesReady && now - lastCheckMs < 2000L) {
+        if (texturesReady && now - lastCheckMs < 1500L) {
             return;
         }
         lastCheckMs = now;

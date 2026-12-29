@@ -87,7 +87,6 @@ public class SaturationModule extends Module {
     private int halfTexH = 9;
     private int lastPackSignature = 0;
     private long lastCheckMs = 0L;
-    private boolean wasReloading = false;
     private NativeImageBackedTexture fullOutlineTex = null;
     private NativeImageBackedTexture fullFillTex = null;
     private NativeImageBackedTexture halfOutlineTex = null;
@@ -275,15 +274,8 @@ public class SaturationModule extends Module {
     private void ensureOutlineTextures(MinecraftClient mc) {
         if (mc.getResourceManager() == null || mc.getTextureManager() == null) return;
 
-        // Immediately detect resource pack reloads (F3+T or resource pack screen)
-        boolean reloading = mc.getOverlay() != null;
-        if (wasReloading && !reloading) {
-            invalidateTextureCache();
-        }
-        wasReloading = reloading;
-
         long now = System.currentTimeMillis();
-        if (texturesReady && now - lastCheckMs < 2000L) {
+        if (texturesReady && now - lastCheckMs < 1500L) {
             return;
         }
         lastCheckMs = now;
