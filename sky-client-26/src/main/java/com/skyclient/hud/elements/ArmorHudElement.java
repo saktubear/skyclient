@@ -78,18 +78,36 @@ public class ArmorHudElement extends HudElement {
     }
 
     /**
-     * Smooth durability gradient:
-     * green at full (1.0) -> yellow (0.5) -> orange (0.25) -> bright red (0.0).
+     * Vanilla Minecraft durability color:
+     * HSV(ratio / 3.0, 1.0, 1.0) -> green (#00FF00) at 100%, yellow (#FFFF00) at 50%, red (#FF0000) at 0%.
      */
     private static int durabilityColor(float ratio) {
-        float r = Math.max(0f, Math.min(1f, ratio));
-        if (r >= 0.5f) {
-            return RenderUtils.lerpColor(0xFFFACC15, 0xFF22C55E, (r - 0.5f) / 0.5f);
+        float f = Math.max(0f, Math.min(1f, ratio));
+        float hue = f / 3.0f;
+        float h = hue * 6.0f;
+        int sector = (int) Math.floor(h);
+        float frac = h - sector;
+        float q = 1.0f - frac;
+        float r;
+        float g;
+        float b;
+        switch (sector % 6) {
+            case 0 -> { r = 1f; g = frac; b = 0f; }
+            case 1 -> { r = q; g = 1f; b = 0f; }
+            case 2 -> { r = 0f; g = 1f; b = frac; }
+            case 3 -> { r = 0f; g = q; b = 1f; }
+            case 4 -> { r = frac; g = 0f; b = 1f; }
+            default -> { r = 1f; g = 0f; b = q; }
         }
-        if (r >= 0.25f) {
-            return RenderUtils.lerpColor(0xFFF97316, 0xFFFACC15, (r - 0.25f) / 0.25f);
-        }
-        return RenderUtils.lerpColor(0xFFEF4444, 0xFFF97316, r / 0.25f);
+        return 0xFF000000 | (Math.round(r * 255f) << 16) | (Math.round(g * 255f) << 8) | Math.round(b * 255f);
+    }
+
+    /**
+     * Only include damageable tools/equipment in main-hand and offhand slots
+     * (excludes Totems of Undying, food, blocks, crystals, pearls, potions, etc.).
+     */
+    private static boolean isToolItem(ItemStack st) {
+        return !st.isEmpty() && st.isDamageableItem() && st.getMaxDamage() > 0;
     }
 
     @Override
@@ -121,11 +139,11 @@ public class ArmorHudElement extends HudElement {
             }
             if (showHeldItem) {
                 ItemStack main = mc.player.getMainHandItem();
-                if (!main.isEmpty()) addEntry(main);
+                if (isToolItem(main)) addEntry(main);
             }
             if (showOffhandItem) {
                 ItemStack off = mc.player.getOffhandItem();
-                if (!off.isEmpty()) addEntry(off);
+                if (isToolItem(off)) addEntry(off);
             }
             for (int i = 0; i < activeCount; i++) {
                 maxLabelW = Math.max(maxLabelW, UiWidgets.smoothWidth(tr, cachedLabels[i]));
@@ -139,12 +157,12 @@ public class ArmorHudElement extends HudElement {
         }
 
         if (horizontal) {
-            cachedWidth = activeCount * 42 + 6;
-            cachedHeight = 28;
+            cachedWidth = activeCount * 44 + 6;
+            cachedHeight = 25;
         } else {
-            int textColW = Math.max(maxLabelW, 24);
-            cachedWidth = 22 + textColW + 14;
-            cachedHeight = activeCount * 20 + 6;
+            int textColW = Math.max(maxLabelW, 20);
+            cachedWidth = 24 + textColW + 14;
+            cachedHeight = activeCount * 20 + 4;
         }
     }
 
@@ -196,10 +214,17 @@ public class ArmorHudElement extends HudElement {
         ctx.fill(x + 3, y + 6, x + 5, y + 7, fg);
     }
 
-    private void drawDurabilityBar(GuiGraphicsExtractor ctx, int x, int y, int width, int height, float ratio, int color, float op) {
-        int fillW = Math.max(1, Math.round(width * Math.max(0f, Math.min(1f, ratio))));
-        ctx.fill(x, y, x + width, y + height, RenderUtils.withAlpha(0xFF1A1E26, op * 0.92f));
-        ctx.fill(x, y, x + fillW, y + height, RenderUtils.withAlpha(color, op));
+    /**
+     * Exact vanilla Minecraft durability bar: 13x2 black track with a 1px HSV-colored fill bar on top.
+     */
+    private void drawVanillaDurabilityBar(GuiGraphicsExtractor ctx, int x, int y, float ratio, float op) {
+        int fillW = Math.round(Math.max(0f, Math.min(1f, ratio)) * 13.0f);
+        int bg = RenderUtils.withAlpha(0xFF000000, op);
+        int barCol = RenderUtils.withAlpha(durabilityColor(ratio), op);
+        ctx.fill(x, y, x + 13, y + 2, bg);
+        if (fillW > 0) {
+            ctx.fill(x, y, x + fillW, y + 1, barCol);
+        }
     }
 
     @Override
@@ -212,30 +237,29 @@ public class ArmorHudElement extends HudElement {
         drawElementFrame(ctx);
         if (horizontal) {
             for (int i = 0; i < activeCount; i++) {
-                int ix = 4 + i * 42;
+                int ix = 4 + i * 44;
                 ctx.item(cachedStacks[i], ix, 3);
+                if (cachedDamageable[i]) {
+                    drawVanillaDurabilityBar(ctx, ix + 2, 19, cachedRatios[i], op);
+                }
                 if (!cachedLabels[i].isEmpty()) {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
-                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], ix + 18, 7, col, useDropShadow());
-                }
-                if (cachedDamageable[i]) {
-                    drawDurabilityBar(ctx, ix + 1, 21, 36, 2, cachedRatios[i], cachedColors[i], op);
+                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], ix + 18, 8, col, useDropShadow());
                 }
                 if (cachedLow[i]) {
-                    drawWarningIcon(ctx, ix + 10, 0, op, pulse);
+                    drawWarningIcon(ctx, ix + 11, 0, op, pulse);
                 }
             }
         } else {
-            int barW = Math.max(24, cachedWidth - 36);
             for (int i = 0; i < activeCount; i++) {
                 int iy = 3 + i * 20;
-                ctx.item(cachedStacks[i], 4, iy + 1);
+                ctx.item(cachedStacks[i], 4, iy);
+                if (cachedDamageable[i]) {
+                    drawVanillaDurabilityBar(ctx, 6, iy + 16, cachedRatios[i], op);
+                }
                 if (!cachedLabels[i].isEmpty()) {
                     int col = RenderUtils.withAlpha(cachedColors[i], op);
-                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], 23, iy + 2, col, useDropShadow());
-                }
-                if (cachedDamageable[i]) {
-                    drawDurabilityBar(ctx, 23, iy + 13, barW, 2, cachedRatios[i], cachedColors[i], op);
+                    UiWidgets.drawSmooth(ctx, tr, cachedLabels[i], 24, iy + 5, col, useDropShadow());
                 }
                 if (cachedLow[i]) {
                     drawWarningIcon(ctx, cachedWidth - 11, iy + 5, op, pulse);

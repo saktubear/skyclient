@@ -58,8 +58,8 @@ public final class HudModuleBootstrap {
         ArmorHudElement armorEl = new ArmorHudElement();
         hud.register(armorEl);
         mods.register(new ConfiguredHudModule("armor", "Armor Status", "Displays equipped armor and item durability.", true, false, armorEl) {{
-            addSetting(new BooleanSetting("showHeld", "Show Held Item", "Include main-hand item durability", true).onChange(armorEl::setShowHeldItem));
-            addSetting(new BooleanSetting("showOffhand", "Show Offhand Item", "Include offhand item display and durability", true).onChange(armorEl::setShowOffhandItem));
+            addSetting(new BooleanSetting("showHeld", "Show Held Tool", "Include main-hand tool durability only", true).onChange(armorEl::setShowHeldItem));
+            addSetting(new BooleanSetting("showOffhand", "Show Offhand Tool", "Include offhand tool durability only (ignores totems & items)", true).onChange(armorEl::setShowOffhandItem));
             addSetting(new BooleanSetting("percent", "Percentage Mode", "Show percentage instead of raw durability", false).onChange(armorEl::setShowPercentage));
             addSetting(new BooleanSetting("horizontal", "Horizontal Layout", "Arrange armor slots horizontally", false).onChange(armorEl::setHorizontal));
         }});

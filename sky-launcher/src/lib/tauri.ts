@@ -31,7 +31,6 @@ export interface LauncherSettings {
   autoUpdateLauncher: boolean;
   autoFixCrashes: boolean;
   discordRpcEnabled: boolean;
-  clientDiscordAppId?: string;
 }
 
 export interface ProfileSkinInfo {
@@ -392,7 +391,6 @@ const DEFAULT_PREVIEW_STATE: LauncherSnapshot = {
     autoUpdateLauncher: true,
     autoFixCrashes: true,
     discordRpcEnabled: true,
-    clientDiscordAppId: '',
   },
   accounts: [],
   activeAccountId: null,

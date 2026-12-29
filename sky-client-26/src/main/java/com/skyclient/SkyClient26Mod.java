@@ -71,7 +71,6 @@ public class SkyClient26Mod implements ClientModInitializer {
         mods.register(new TimeWeatherModule());
         mods.register(new ShulkerTooltipModule());
         mods.register(new ScreenshotModule());
-        mods.register(new com.skyclient.modules.general.DiscordRpcModule());
 
         // Settings Module
         mods.register(new ClientThemeModule());
@@ -83,8 +82,6 @@ public class SkyClient26Mod implements ClientModInitializer {
 
         // Load saved configuration & active profile
         ConfigManager.getInstance().load();
-        com.skyclient.modules.general.DiscordRpcModule rpc = mods.get(com.skyclient.modules.general.DiscordRpcModule.class);
-        if (rpc != null) rpc.initializeAfterConfigLoad();
 
         // Register custom HUD layer & custom crosshair replacement via Fabric API
         HudElementRegistry.attachElementAfter(

@@ -1,6 +1,6 @@
-use crate::config::{client_rpc_override_file, instance_dir, now_secs, InstanceProfile, LauncherSettings, MinecraftAccount};
+use crate::config::{instance_dir, now_secs, InstanceProfile, LauncherSettings, MinecraftAccount};
 use crate::crash::{analyze_crash, looks_like_crash};
-use crate::discord_rpc::{clear_stale_client_override_for_pid, DiscordRpcManager};
+use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::PreparedLaunch;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -127,16 +127,6 @@ pub async fn spawn_minecraft(
     ));
     cmd.arg("-Dminecraft.launcher.brand=SkyLauncher");
     cmd.arg("-Dminecraft.launcher.version=1.0.0");
-    if let Ok(lock_path) = client_rpc_override_file() {
-        let lock_str = lock_path.to_string_lossy().to_string();
-        cmd.arg(format!("-Dskyclient.rpcLock={lock_str}"));
-        cmd.env("SKYCLIENT_RPC_LOCK", &lock_str);
-    }
-    let client_app_id = settings.client_discord_app_id.trim();
-    if !client_app_id.is_empty() {
-        cmd.arg(format!("-Dskyclient.discordAppId={client_app_id}"));
-        cmd.env("SKYCLIENT_DISCORD_APP_ID", client_app_id);
-    }
     cmd.arg("-cp");
     cmd.arg(&prepared.classpath);
     cmd.arg(&prepared.main_class);
@@ -156,7 +146,6 @@ pub async fn spawn_minecraft(
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("Failed starting Minecraft JVM: {e}"))?;
-    let child_pid = child.id().unwrap_or(0);
 
     let captured: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
 
@@ -187,9 +176,8 @@ pub async fn spawn_minecraft(
     let mc_version = instance.mc_version.clone();
     let enabled_mods = instance.enabled_mods.clone();
     let current_ram_mb = settings.ram_mb;
-    let has_sky_client = instance.pinned || instance.include_sky_client;
 
-    rpc.set_in_game(instance_name.clone(), mc_version.clone(), has_sky_client);
+    rpc.set_in_game(instance_name.clone(), mc_version.clone());
     let _ = app.emit("game-started", instance_id.clone());
 
     if settings.close_on_launch {
@@ -217,7 +205,6 @@ pub async fn spawn_minecraft(
             guard.iter().cloned().collect()
         };
 
-        clear_stale_client_override_for_pid(child_pid);
         rpc.set_in_launcher(instance_name.clone(), mc_version.clone());
 
         if looks_like_crash(exit_code, &lines) {

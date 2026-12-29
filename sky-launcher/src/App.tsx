@@ -4699,56 +4699,37 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-start gap-2.5">
-                        <DiscordLogo className="w-4 h-4 text-zinc-300 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="font-semibold text-white">Launcher Discord Rich Presence</div>
-                          <div className="text-[11px] text-zinc-400">
-                            Shows Sky Launcher status while open. Automatically yields when Sky Client&apos;s Discord RPC module is active in-game.
-                          </div>
+                  <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-2.5">
+                      <DiscordLogo className="w-4 h-4 text-zinc-300 mt-0.5 shrink-0" />
+                      <div>
+                        <div className="font-semibold text-white">Discord Rich Presence</div>
+                        <div className="text-[11px] text-zinc-400">
+                          Shows Sky Client and your active instance name on Discord
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-label="Toggle Discord Rich Presence"
-                        aria-checked={draftSettings.discordRpcEnabled}
-                        onClick={() =>
-                          setDraftSettings({
-                            ...draftSettings,
-                            discordRpcEnabled: !draftSettings.discordRpcEnabled,
-                          })
-                        }
-                        className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                          draftSettings.discordRpcEnabled ? 'bg-white' : 'bg-[#222222]'
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="Toggle Discord Rich Presence"
+                      aria-checked={draftSettings.discordRpcEnabled}
+                      onClick={() =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          discordRpcEnabled: !draftSettings.discordRpcEnabled,
+                        })
+                      }
+                      className={`w-9 h-5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+                        draftSettings.discordRpcEnabled ? 'bg-white' : 'bg-[#222222]'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
+                          draftSettings.discordRpcEnabled ? 'translate-x-4 bg-black' : 'translate-x-0 bg-white'
                         }`}
-                      >
-                        <span
-                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
-                            draftSettings.discordRpcEnabled ? 'translate-x-4 bg-black' : 'translate-x-0 bg-white'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                    <div className="pt-2 border-t border-white/[0.08]">
-                      <label className="text-[11px] font-medium text-zinc-300 block mb-1">
-                        Client Discord Application ID <span className="text-zinc-500">(optional separate RPC app)</span>
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Leave blank to use default Sky Client Discord app"
-                        value={draftSettings.clientDiscordAppId ?? ''}
-                        onChange={(e) =>
-                          setDraftSettings({
-                            ...draftSettings,
-                            clientDiscordAppId: e.target.value,
-                          })
-                        }
-                        className="w-full h-8.5 px-3 rounded-lg bg-black border border-white/[0.12] font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/[0.25]"
                       />
-                    </div>
+                    </button>
                   </div>
 
                   <div className="sky-glass-panel rounded-xl border border-white/[0.12] p-4 space-y-3">

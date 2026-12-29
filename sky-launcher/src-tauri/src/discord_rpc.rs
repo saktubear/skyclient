@@ -241,7 +241,6 @@ struct RpcInner {
     icon_url: String,
     start_timestamp: u64,
     in_game: bool,
-    suppressed_until: u64,
     last_sent: Option<SentActivityKey>,
     last_sent_at: u64,
 }
@@ -249,44 +248,6 @@ struct RpcInner {
 #[derive(Clone)]
 pub struct DiscordRpcManager {
     inner: Arc<Mutex<RpcInner>>,
-}
-
-pub fn is_client_rpc_override_active() -> bool {
-    let Ok(path) = crate::config::client_rpc_override_file() else {
-        return false;
-    };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return false;
-    };
-    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
-        return false;
-    };
-    let active = val.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
-    if !active {
-        return false;
-    }
-    let ts = val.get("ts").and_then(|v| v.as_u64()).unwrap_or(0);
-    let now = crate::config::now_secs();
-    now.saturating_sub(ts) <= 30
-}
-
-pub fn clear_stale_client_override_for_pid(pid: u32) {
-    let Ok(path) = crate::config::client_rpc_override_file() else {
-        return;
-    };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return;
-    };
-    let remove = match serde_json::from_str::<Value>(&raw) {
-        Ok(val) => {
-            let lock_pid = val.get("pid").and_then(|v| v.as_u64()).unwrap_or(0);
-            lock_pid == pid as u64 || lock_pid == 0
-        }
-        Err(_) => true,
-    };
-    if remove {
-        let _ = std::fs::remove_file(&path);
-    }
 }
 
 fn resolve_app_id(raw: &str) -> String {
@@ -298,12 +259,19 @@ fn resolve_app_id(raw: &str) -> String {
     }
 }
 
-fn format_in_game_state(mc_version: &str) -> String {
-    let clean = mc_version.trim();
-    if clean.is_empty() {
-        "In Game".to_string()
+fn format_instance_detail(instance_name: &str, mc_version: &str) -> String {
+    let clean_name = instance_name.trim();
+    if clean_name.len() >= 2 {
+        clean_name.to_string()
+    } else if !clean_name.is_empty() {
+        format!("{clean_name} ")
     } else {
-        format!("Playing {clean}")
+        let clean_ver = mc_version.trim();
+        if clean_ver.len() >= 2 {
+            clean_ver.to_string()
+        } else {
+            String::new()
+        }
     }
 }
 
@@ -316,16 +284,24 @@ fn build_activity_payload(
     include_buttons: bool,
 ) -> Value {
     let mut activity = json!({
-        "details": details,
-        "state": state_text,
         "timestamps": {
             "start": start_timestamp
         },
         "assets": {
             "large_image": icon_url,
-            "large_text": "Sky Launcher"
+            "large_text": "Sky Client"
         }
     });
+
+    let clean_details = details.trim();
+    if !clean_details.is_empty() {
+        activity["details"] = json!(clean_details);
+    }
+
+    let clean_state = state_text.trim();
+    if !clean_state.is_empty() {
+        activity["state"] = json!(clean_state);
+    }
 
     if include_type {
         // Activity type 0 = "Playing" header across official Discord & arRPC/Vesktop clients.
@@ -400,12 +376,12 @@ fn send_activity_with_fallback(
 }
 
 impl DiscordRpcManager {
-    pub fn new(enabled: bool, app_id: String, _instance_name: &str, _mc_version: &str) -> Self {
+    pub fn new(enabled: bool, app_id: String, instance_name: &str, mc_version: &str) -> Self {
         let initial = PresenceSnapshot {
             enabled,
             app_id: resolve_app_id(&app_id),
-            details: "Sky Launcher".to_string(),
-            state_text: "In Launcher".to_string(),
+            details: format_instance_detail(instance_name, mc_version),
+            state_text: String::new(),
         };
         Self {
             inner: Arc::new(Mutex::new(RpcInner {
@@ -415,7 +391,6 @@ impl DiscordRpcManager {
                 icon_url: DEFAULT_ICON_URL.to_string(),
                 start_timestamp: crate::config::now_secs(),
                 in_game: false,
-                suppressed_until: 0,
                 last_sent: None,
                 last_sent_at: 0,
             })),
@@ -447,46 +422,42 @@ impl DiscordRpcManager {
         &self,
         enabled: bool,
         app_id: String,
-        _instance_name: String,
-        _mc_version: String,
+        instance_name: String,
+        mc_version: String,
     ) {
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.desired.enabled = enabled;
                 guard.desired.app_id = resolve_app_id(&app_id);
-                guard.desired.details = "Sky Launcher".to_string();
-                if !guard.in_game {
-                    guard.desired.state_text = "In Launcher".to_string();
-                }
+                guard.desired.details = format_instance_detail(&instance_name, &mc_version);
+                guard.desired.state_text.clear();
                 guard.last_sent = None;
             }
         }
         self.spawn_flush();
     }
 
-    pub fn set_in_game(&self, _instance_name: String, mc_version: String, has_sky_client: bool) {
+    pub fn set_in_game(&self, instance_name: String, mc_version: String) {
         let now = crate::config::now_secs();
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.in_game = true;
                 guard.start_timestamp = now;
-                guard.desired.details = "Sky Launcher".to_string();
-                guard.desired.state_text = format_in_game_state(&mc_version);
-                guard.suppressed_until = if has_sky_client { now + 20 } else { 0 };
+                guard.desired.details = format_instance_detail(&instance_name, &mc_version);
+                guard.desired.state_text.clear();
                 guard.last_sent = None;
             }
         }
         self.spawn_flush();
     }
 
-    pub fn set_in_launcher(&self, _instance_name: String, _mc_version: String) {
+    pub fn set_in_launcher(&self, instance_name: String, mc_version: String) {
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.in_game = false;
-                guard.suppressed_until = 0;
                 guard.start_timestamp = crate::config::now_secs();
-                guard.desired.details = "Sky Launcher".to_string();
-                guard.desired.state_text = "In Launcher".to_string();
+                guard.desired.details = format_instance_detail(&instance_name, &mc_version);
+                guard.desired.state_text.clear();
                 guard.last_sent = None;
             }
         }
@@ -509,13 +480,10 @@ impl DiscordRpcManager {
             return;
         };
 
-        let now = crate::config::now_secs();
         let enabled = guard.desired.enabled;
         let app_id = guard.desired.app_id.clone();
-        let overridden_by_client = is_client_rpc_override_active() || now < guard.suppressed_until;
 
-        // Client RPC always takes priority over Launcher RPC.
-        if !enabled || app_id.is_empty() || overridden_by_client {
+        if !enabled || app_id.is_empty() {
             if let Some(mut stream) = guard.stream.take() {
                 let clear_payload = json!({
                     "cmd": "SET_ACTIVITY",
