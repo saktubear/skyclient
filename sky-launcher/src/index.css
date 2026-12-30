@@ -63,25 +63,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Obsidian Atmospheric Backdrop (Theme-Matched, Zero Heavy GPU Overlays) */
+/* Obsidian Backdrop (Flat Solid, Zero Gradients) */
 .sky-textured-canvas {
   background-color: #060608;
-  background-image:
-    radial-gradient(ellipse 70% 45% at 10% 6%, rgba(255, 212, 0, 0.045), transparent 60%),
-    radial-gradient(ellipse 55% 45% at 92% 94%, rgba(215, 25, 33, 0.04), transparent 60%),
-    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 20px 20px;
 }
 
 /* Lightweight Smoked Obsidian Shell (Low Memory on Windows WebView2) */
 .sky-glass-shell {
-  background: linear-gradient(180deg, rgba(11, 11, 14, 0.94) 0%, rgba(7, 7, 9, 0.94) 100%);
+  background-color: rgba(9, 9, 12, 0.96);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 /* Elevated Obsidian Panel (No expensive multi-card backdrop-filter tiles) */
 .sky-glass-panel {
-  background: linear-gradient(180deg, rgba(16, 16, 20, 0.92) 0%, rgba(11, 11, 14, 0.92) 100%);
+  background-color: rgba(14, 14, 18, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -104,7 +99,7 @@
 
 /* Modal Surface */
 .sky-glass-modal {
-  background: linear-gradient(180deg, rgba(14, 14, 18, 0.96) 0%, rgba(9, 9, 12, 0.98) 100%);
+  background-color: rgba(12, 12, 16, 0.97);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.16);

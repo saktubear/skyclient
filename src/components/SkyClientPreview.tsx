@@ -178,21 +178,21 @@ const PREVIEW_ONLY_MODULES: SkyModuleDef[] = [
 ];
 
 function buildPreviewModules(): SkyModuleDef[] {
-  const base = INITIAL_MODULES.filter((m) => m.id !== 'client_theme' && m.id !== 'discord_rpc').map((m) => ({
+  const base = INITIAL_MODULES.filter(
+    (m) => m.id !== 'client_theme' && m.id !== 'discord_rpc' && m.id !== 'waypoints'
+  ).map((m) => ({
     ...m,
     options: m.options.map((o) => ({ ...o })),
   }));
-  const custom = PREVIEW_ONLY_MODULES.map((m) => ({
-    ...m,
+  const waypointsCustom = {
+    ...PREVIEW_ONLY_MODULES[0],
     options: [
-      ...m.options.map((o) => ({ ...o })),
+      ...PREVIEW_ONLY_MODULES[0].options.map((o) => ({ ...o })),
       { id: 'keybind', label: 'Toggle Keybind', type: 'keybind' as const, value: 'NONE' },
     ],
-  }));
-  // Insert Waypoints and Discord RPC prominently
+  };
   const result = [...base];
-  result.splice(3, 0, custom[0]); // Waypoints near Coordinates
-  result.push(custom[1]);         // Discord RPC in General
+  result.splice(3, 0, waypointsCustom);
   return result;
 }
 
@@ -520,12 +520,7 @@ export default function SkyClientPreview() {
       {view === 'hud' && gridSnap && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-          }}
+          className="absolute inset-0 pointer-events-none border border-dashed border-white/[0.08]"
         />
       )}
       {view === 'hud' && edgeSnap && (
@@ -569,7 +564,7 @@ export default function SkyClientPreview() {
                     <div
                       className="w-px h-14 opacity-45"
                       style={{
-                        background: `linear-gradient(to bottom, ${wp.color}, transparent)`,
+                        backgroundColor: wp.color,
                       }}
                     />
                   )}

@@ -375,12 +375,14 @@ fn send_activity_with_fallback(
     true
 }
 
+const LAUNCHER_PRESENCE_DETAIL: &str = "In The Launcher";
+
 impl DiscordRpcManager {
-    pub fn new(enabled: bool, app_id: String, instance_name: &str, mc_version: &str) -> Self {
+    pub fn new(enabled: bool, app_id: String, _instance_name: &str, _mc_version: &str) -> Self {
         let initial = PresenceSnapshot {
             enabled,
             app_id: resolve_app_id(&app_id),
-            details: format_instance_detail(instance_name, mc_version),
+            details: LAUNCHER_PRESENCE_DETAIL.to_string(),
             state_text: String::new(),
         };
         Self {
@@ -422,14 +424,16 @@ impl DiscordRpcManager {
         &self,
         enabled: bool,
         app_id: String,
-        instance_name: String,
-        mc_version: String,
+        _instance_name: String,
+        _mc_version: String,
     ) {
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.desired.enabled = enabled;
                 guard.desired.app_id = resolve_app_id(&app_id);
-                guard.desired.details = format_instance_detail(&instance_name, &mc_version);
+                if !guard.in_game {
+                    guard.desired.details = LAUNCHER_PRESENCE_DETAIL.to_string();
+                }
                 guard.desired.state_text.clear();
                 guard.last_sent = None;
             }
@@ -451,12 +455,12 @@ impl DiscordRpcManager {
         self.spawn_flush();
     }
 
-    pub fn set_in_launcher(&self, instance_name: String, mc_version: String) {
+    pub fn set_in_launcher(&self, _instance_name: String, _mc_version: String) {
         {
             if let Ok(mut guard) = self.inner.lock() {
                 guard.in_game = false;
                 guard.start_timestamp = crate::config::now_secs();
-                guard.desired.details = format_instance_detail(&instance_name, &mc_version);
+                guard.desired.details = LAUNCHER_PRESENCE_DETAIL.to_string();
                 guard.desired.state_text.clear();
                 guard.last_sent = None;
             }

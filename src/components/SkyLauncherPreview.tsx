@@ -788,7 +788,7 @@ export default function SkyLauncherPreview() {
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-r from-[#0d1119] via-[#0d1119]/82 to-[#0d1119]/35"
+                    className="absolute inset-0 bg-[#0d1119]/75"
                   />
 
                   <div className="relative z-10 w-full px-5 sm:px-8 py-8 flex flex-col md:flex-row md:items-center justify-between gap-8">
@@ -1391,7 +1391,7 @@ export default function SkyLauncherPreview() {
                                   />
                                   <div
                                     aria-hidden="true"
-                                    className="absolute inset-0 bg-gradient-to-t from-[#141b29] via-transparent to-transparent"
+                                    className="absolute inset-0 bg-[#141b29]/30"
                                   />
                                 </div>
                                 <div className="p-4 space-y-1.5">

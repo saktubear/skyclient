@@ -417,7 +417,7 @@ public final class UiWidgets {
     }
 
     public static void drawModuleGlyphLarge(DrawContext ctx, String moduleId, int cx, int cy, int color) {
-        drawModuleIconSized(ctx, moduleId, cx, cy, 34, color);
+        drawModuleIconSized(ctx, moduleId, cx, cy, 26, color);
     }
 
     /** Crisp anti-aliased symbol for every Sky Client module drawn from module_icons.png (16x16 centered box). */

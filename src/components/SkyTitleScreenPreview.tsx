@@ -789,15 +789,13 @@ export default function SkyTitleScreenPreview() {
           className="w-full h-full object-cover object-center will-change-transform"
         />
 
-        {/* Atmospheric Obsidian Scrim (Preserves Shader Depth + Ensures WCAG Contrast) */}
+        {/* Solid Obsidian Scrim (Zero Gradients, Ensures WCAG Contrast) */}
         <div
           style={{
-            background: `radial-gradient(circle at 50% 44%, rgba(0, 0, 0, ${(scrimDim * 0.42) / 100}) 0%, rgba(0, 0, 0, ${(scrimDim * 0.88) / 100}) 68%, rgba(0, 0, 0, 0.94) 100%)`,
+            backgroundColor: `rgba(0, 0, 0, ${Math.min(0.92, Math.max(0.25, (scrimDim * 0.72) / 100))})`,
           }}
           className="absolute inset-0"
         />
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/75 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/90 to-transparent" />
       </div>
 
       {/* Optional Ambient Rain Canvas */}
@@ -1967,7 +1965,7 @@ export default function SkyTitleScreenPreview() {
                             alt={scene.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent p-2.5 flex flex-col justify-end">
+                          <div className="absolute inset-0 bg-black/55 p-2.5 flex flex-col justify-end">
                             <span className="font-display font-bold text-xs text-white leading-tight">
                               {scene.name}
                             </span>

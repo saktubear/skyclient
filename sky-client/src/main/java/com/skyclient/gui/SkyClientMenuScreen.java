@@ -533,10 +533,10 @@ public class SkyClientMenuScreen extends Screen {
         int gridW = cw - 22;
         int gridH = ch - 38;
 
-        int cols = 3;
-        int gap = 7;
+        int cols = 4;
+        int gap = 5;
         int cardW = (gridW - gap * (cols - 1)) / cols;
-        int cardH = compactView ? 32 : 84;
+        int cardH = compactView ? 26 : 68;
 
         int rows = (int) Math.ceil((double) list.size() / cols);
         int totalContentH = Math.max(0, rows * (cardH + gap) - gap);
@@ -602,15 +602,15 @@ public class SkyClientMenuScreen extends Screen {
         }
 
         // Sleek top-right gear button
-        int gearSize = 16;
-        int gearX = mx + cardW - gearSize - 4;
-        int gearY = my + 4;
+        int gearSize = 14;
+        int gearX = mx + cardW - gearSize - 3;
+        int gearY = my + 3;
         boolean gearHov = UiWidgets.hit(mouseX, mouseY, gearX, gearY, gearSize, gearSize);
         if (gearHov || cardHov) {
-            RenderUtils.drawRoundedRect(ctx, gearX, gearY, gearSize, gearSize, 4,
+            RenderUtils.drawRoundedRect(ctx, gearX, gearY, gearSize, gearSize, 3,
                     gearHov ? 0x38D4F8FF : 0x14FFFFFF);
             if (gearHov) {
-                RenderUtils.drawRoundedOutline(ctx, gearX, gearY, gearSize, gearSize, 4, 0x55D4F8FF);
+                RenderUtils.drawRoundedOutline(ctx, gearX, gearY, gearSize, gearSize, 3, 0x55D4F8FF);
             }
         }
         UiWidgets.drawGearIcon(ctx, gearX + gearSize / 2, gearY + gearSize / 2,
@@ -618,26 +618,26 @@ public class SkyClientMenuScreen extends Screen {
 
         // Subtle clean icon backing on enabled cards
         int icx = mx + cardW / 2;
-        int icy = my + 26;
+        int icy = my + 20;
         if (on && !lowDetail) {
-            RenderUtils.drawRoundedRect(ctx, icx - 13, icy - 11, 26, 22, 6, 0x14FFFFFF);
+            RenderUtils.drawRoundedRect(ctx, icx - 11, icy - 10, 22, 20, 5, 0x14FFFFFF);
         }
-        // Large centered unique module symbol
+        // Centered unique module symbol
         int glyphCol = on ? 0xFFECFEFF : (cardHov ? 0xFFBED2D9 : 0xFF9EB4BD);
         UiWidgets.drawModuleGlyphLarge(ctx, m.getId(), icx, icy, glyphCol);
 
         // Centered module name underneath icon
-        String name = UiWidgets.cachedTrimSmooth(this.textRenderer, m.getName(), cardW - 14);
+        String name = UiWidgets.cachedTrimSmooth(this.textRenderer, m.getName(), cardW - 10);
         int nameW = UiWidgets.smoothWidth(this.textRenderer, name);
         UiWidgets.drawSmoothBold(ctx, this.textRenderer, name,
-                mx + (cardW - nameW) / 2, my + 46,
+                mx + (cardW - nameW) / 2, my + 36,
                 on ? 0xFFFFFFFF : (cardHov ? UiWidgets.TEXT_SECONDARY : UiWidgets.TEXT_MUTED), false);
 
-        // Full-width bottom status bar: vibrant emerald GREEN (ENABLED) / Lunar crimson RED (DISABLED)
-        int btnX = mx + 5;
-        int btnW = cardW - 10;
-        int btnH = 17;
-        int btnY = my + cardH - btnH - 5;
+        // Full-width bottom status bar: vibrant emerald GREEN (ENABLED) / crimson RED (DISABLED)
+        int btnX = mx + 4;
+        int btnW = cardW - 8;
+        int btnH = 14;
+        int btnY = my + cardH - btnH - 4;
         boolean btnHov = UiWidgets.hit(mouseX, mouseY, btnX, btnY, btnW, btnH);
 
         int togTop = on
@@ -649,7 +649,7 @@ public class SkyClientMenuScreen extends Screen {
         int togBorder = on
                 ? (btnHov ? 0xB86EE7B7 : 0x8034D399)
                 : (btnHov ? 0xB8FDA4AF : 0x70FB7185);
-        RenderUtils.drawGlassCard(ctx, btnX, btnY, btnW, btnH, 4, togTop, togBot, 0x1CFFFFFF, togBorder, lowDetail);
+        RenderUtils.drawGlassCard(ctx, btnX, btnY, btnW, btnH, 3, togTop, togBot, 0x1CFFFFFF, togBorder, lowDetail);
 
         String stLbl = on ? "ENABLED" : "DISABLED";
         int sw = UiWidgets.smoothWidth(this.textRenderer, stLbl);
@@ -662,22 +662,22 @@ public class SkyClientMenuScreen extends Screen {
                                    int mouseX, int mouseY, int accent, boolean lowDetail) {
         boolean on = m.isEnabled();
         boolean cardHov = UiWidgets.hit(mouseX, mouseY, mx, my, cardW, cardH);
-        int gearW = 24;
+        int gearW = 22;
         int divX = mx + cardW - gearW;
         boolean gearHov = UiWidgets.hit(mouseX, mouseY, divX, my, gearW, cardH);
 
         int topBg = on ? (cardHov ? 0xBC18464E : 0xAC12373E) : (cardHov ? 0xA8162833 : 0x8E101D26);
         int botBg = on ? (cardHov ? 0xC4102F35 : 0xB60C252B) : (cardHov ? 0xB2101D26 : 0x980B141B);
         int border = on ? (cardHov ? 0xDD6EE7B7 : 0x9934D399) : (cardHov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE);
-        RenderUtils.drawGlassCard(ctx, mx, my, cardW, cardH, 5, topBg, botBg, on ? 0x24E0FFFF : 0x10FFFFFF, border, lowDetail);
+        RenderUtils.drawGlassCard(ctx, mx, my, cardW, cardH, 4, topBg, botBg, on ? 0x24E0FFFF : 0x10FFFFFF, border, lowDetail);
 
-        RenderUtils.drawRoundedRect(ctx, mx + 8, my + cardH / 2 - 2, 5, 5, 2,
+        RenderUtils.drawRoundedRect(ctx, mx + 6, my + cardH / 2 - 2, 4, 4, 2,
                 on ? 0xFF34D399 : UiWidgets.BTN_DISABLED);
-        String name = UiWidgets.cachedTrimSmooth(this.textRenderer, m.getName(), cardW - 46);
-        UiWidgets.drawSmoothBold(ctx, this.textRenderer, name, mx + 18, my + (cardH - this.textRenderer.fontHeight) / 2 + 1,
+        String name = UiWidgets.cachedTrimSmooth(this.textRenderer, m.getName(), cardW - 38);
+        UiWidgets.drawSmoothBold(ctx, this.textRenderer, name, mx + 14, my + (cardH - this.textRenderer.fontHeight) / 2 + 1,
                 on ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_SECONDARY, false);
 
-        ctx.fill(divX, my + 6, divX + 1, my + cardH - 6, UiWidgets.BORDER_SUBTLE);
+        ctx.fill(divX, my + 5, divX + 1, my + cardH - 5, UiWidgets.BORDER_SUBTLE);
         UiWidgets.drawGearIcon(ctx, divX + gearW / 2, my + cardH / 2,
                 gearHov ? UiWidgets.TEXT_PRIMARY : UiWidgets.TEXT_SECONDARY);
     }
@@ -1480,10 +1480,10 @@ public class SkyClientMenuScreen extends Screen {
         int gridH = ch - 38;
         if (!UiWidgets.hit(mx, my, cx, gridY, cw, gridH)) return false;
 
-        int cols = 3;
-        int gap = 7;
+        int cols = 4;
+        int gap = 5;
         int cardW = (gridW - gap * (cols - 1)) / cols;
-        int cardH = compactView ? 32 : 84;
+        int cardH = compactView ? 26 : 68;
 
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
@@ -1498,15 +1498,15 @@ public class SkyClientMenuScreen extends Screen {
                 return true;
             }
             if (compactView) {
-                if (mx >= cardX + cardW - 24) {
+                if (mx >= cardX + cardW - 22) {
                     openModuleOptions(m, OptionsTab.OPTIONS);
                 } else {
                     m.toggle();
                 }
             } else {
-                int gearSize = 16;
-                int gearX = cardX + cardW - gearSize - 4;
-                int gearY = cardY + 4;
+                int gearSize = 14;
+                int gearX = cardX + cardW - gearSize - 3;
+                int gearY = cardY + 3;
                 if (UiWidgets.hit(mx, my, gearX - 2, gearY - 2, gearSize + 4, gearSize + 4)) {
                     openModuleOptions(m, OptionsTab.OPTIONS);
                 } else {

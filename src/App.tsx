@@ -184,20 +184,28 @@ interface ReleaseAssets {
 
 const FAQS = [
   {
-    q: 'What does Sky Launcher include?',
-    a: 'Microsoft/offline login, isolated Fabric profiles across versions, and Prism .zip / .mrpack import.',
+    q: 'Which Minecraft versions are supported?',
+    a: 'Sky Client natively supports Fabric 1.21.11 and 26.3, while Sky Launcher lets you create and play isolated Fabric profiles across versions with automatic Java management.',
   },
   {
-    q: 'Is Sky Client server-safe?',
-    a: 'Yes — purely client-side HUD, visual, and QoL modules with zero combat or packet tweaks.',
+    q: 'Can I get banned for using Sky Client on multiplayer servers?',
+    a: 'No. Every module is strictly client-side HUD, visual, or quality-of-life (FPS, Keystrokes, Freelook, Zoom, Shulker previews, Waypoints) with zero combat advantages or packet modifications. Always check individual server rules for mods like Freelook.',
   },
   {
-    q: 'Does it work with Sodium & Iris?',
-    a: 'Yes, runs alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders.',
+    q: 'How do I open the module menu or rearrange my HUD?',
+    a: 'Press Right Shift in-game to open the Sky Client menu, toggle modules, tweak settings, or launch the snap-grid HUD editor to drag and scale elements freely.',
   },
   {
-    q: 'How do I open the client menu or copy screenshots?',
-    a: 'Press Right Shift in-game for the menu, and click [Copy] in chat after pressing F2.',
+    q: 'Does Sky Client work with Sodium, Lithium, Iris, and FerriteCore?',
+    a: 'Yes. Sky Client is built around Fabric and designed to run alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders without rendering conflicts.',
+  },
+  {
+    q: 'Can I import my existing Prism Launcher or Modrinth modpacks?',
+    a: 'Yes. Sky Launcher supports importing both .mrpack files and Prism Launcher .zip instances, and lets you export profiles back to .mrpack anytime.',
+  },
+  {
+    q: 'How do Microsoft login, offline accounts, and screenshots work?',
+    a: 'Sign in with Microsoft OAuth for official servers and skin/cape management, or add an offline profile for local play. Press F2 in-game and click [Copy] in chat to copy screenshots straight to your clipboard.',
   },
 ];
 
@@ -471,8 +479,7 @@ export default function App() {
     <div className="relative min-h-screen bg-black text-white">
       {/* Fixed Minecraft Shader Render Backdrop + Ambient Rain */}
       <div
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
-        style={{ background: 'linear-gradient(180deg, #0b1116 0%, #101b1d 56%, #070b0d 100%)' }}
+        className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#090d10]"
         aria-hidden="true"
       >
         {!bgFailed && (
@@ -484,20 +491,7 @@ export default function App() {
             style={{ filter: 'blur(2.5px) brightness(0.56) contrast(1.08) saturate(1.06)', transform: 'scale(1.03)' }}
           />
         )}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 90% 78% at 50% 42%, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.62) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(4,7,12,0.52) 0%, rgba(4,7,12,0.34) 48%, rgba(4,7,12,0.66) 100%)',
-          }}
-        />
+        <div className="absolute inset-0 bg-black/52" />
       </div>
       <AmbientRainCanvas />
 

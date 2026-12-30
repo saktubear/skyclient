@@ -308,12 +308,10 @@ public class WaypointsModule extends Module {
                 if (botY > clampedTop + 4) {
                     int beamCoreW = Math.max(1, Math.round(2 * scale));
                     int beamGlowW = beamCoreW + 4;
-                    int glowTop = RenderUtils.withAlpha(wpColor, 0.0f);
-                    int glowMid = RenderUtils.withAlpha(wpColor, 0.24f * opacity);
-                    int coreTop = RenderUtils.withAlpha(wpColor, 0.04f * opacity);
-                    int coreBot = RenderUtils.withAlpha(wpColor, 0.62f * opacity);
-                    ctx.fillGradient(px - beamGlowW / 2, clampedTop, px + (beamGlowW + 1) / 2, botY, glowTop, glowMid);
-                    ctx.fillGradient(px - beamCoreW / 2, clampedTop, px + (beamCoreW + 1) / 2, botY, coreTop, coreBot);
+                    int beamGlow = RenderUtils.withAlpha(wpColor, 0.16f * opacity);
+                    int beamCore = RenderUtils.withAlpha(wpColor, 0.48f * opacity);
+                    ctx.fill(px - beamGlowW / 2, clampedTop, px + (beamGlowW + 1) / 2, botY, beamGlow);
+                    ctx.fill(px - beamCoreW / 2, clampedTop, px + (beamCoreW + 1) / 2, botY, beamCore);
                 }
             }
 

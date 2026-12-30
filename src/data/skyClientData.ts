@@ -90,13 +90,13 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
   {
     id: 'armor',
     name: 'Armor Status',
-    description: 'Equipped armor and held item icons with durability indicators.',
+    description: 'Equipped armor and tool durability with vanilla-styled durability bars and numeric readouts.',
     category: 'HUD',
     enabled: true,
     hudId: 'armor',
     options: [
-      { id: 'ukuStyle', label: "Uku's Armor Style", type: 'boolean', value: true },
-      { id: 'showHeld', label: 'Show Held Item', type: 'boolean', value: true },
+      { id: 'showHeld', label: 'Show Held Tool', type: 'boolean', value: true },
+      { id: 'showOffhand', label: 'Show Offhand Tool', type: 'boolean', value: true },
       { id: 'percent', label: 'Percentage Mode', type: 'boolean', value: false },
       { id: 'horizontal', label: 'Horizontal Layout', type: 'boolean', value: false },
     ],
@@ -212,7 +212,7 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
   {
     id: 'media_player',
     name: 'Media Player',
-    description: 'Clean Spotify & Now Playing overlay for Linux, Windows, and macOS with album art.',
+    description: 'Clean Spotify & Now Playing overlay with album art. Stays completely empty when nothing is playing.',
     category: 'HUD',
     enabled: false,
     isNew: true,
@@ -220,7 +220,6 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     options: [
       { id: 'showProgressBar', label: 'Progress Bar', type: 'boolean', value: true },
       { id: 'showWhenPaused', label: 'Show When Paused', type: 'boolean', value: true },
-      { id: 'hideWhenIdle', label: 'Hide When Idle', type: 'boolean', value: true },
       { id: 'compact', label: 'Compact Mode', type: 'boolean', value: false },
       { id: 'accentProgress', label: 'Use Theme Accent', type: 'boolean', value: false },
     ],
@@ -334,6 +333,19 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     ],
   },
   {
+    id: 'waypoints',
+    name: 'Waypoints',
+    description: 'Server-isolated world markers with optional beacon beams and distance tags.',
+    category: 'VISUALS',
+    enabled: true,
+    isNew: true,
+    options: [
+      { id: 'showDistance', label: 'Show Distance Tags', type: 'boolean', value: true },
+      { id: 'showBeam', label: 'Show World Pillar', type: 'boolean', value: true },
+      { id: 'waypointKey', label: 'Quick Add Keybind', type: 'keybind', value: 'B' },
+    ],
+  },
+  {
     id: 'performance_mode',
     name: 'Performance Mode',
     description: 'Disables nonessential animations, extends HUD cache interval, trims shadows.',
@@ -413,21 +425,6 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
       { id: 'copyButton', label: 'Show [Copy] Button', type: 'boolean', value: true },
       { id: 'openButton', label: 'Show [Open] Button', type: 'boolean', value: false },
       { id: 'autoCopy', label: 'Auto-Copy Screenshots', type: 'boolean', value: false },
-    ],
-  },
-  {
-    id: 'discord_rpc',
-    name: 'Discord RPC',
-    description: 'Shows live Sky Client Rich Presence over local Discord IPC when enabled.',
-    category: 'GENERAL',
-    enabled: true,
-    isNew: true,
-    options: [
-      { id: 'displayMode', label: 'Presence Detail', type: 'enum', value: 'Server & Mode', choices: ['Server & Mode', 'Server Only', 'Minimal'] },
-      { id: 'showServerIp', label: 'Show Server IP', type: 'boolean', value: true },
-      { id: 'showMcVersion', label: 'Show MC Version', type: 'boolean', value: true },
-      { id: 'showElapsed', label: 'Show Elapsed Timer', type: 'boolean', value: true },
-      { id: 'showPlayers', label: 'Show Player Count', type: 'boolean', value: true },
     ],
   },
   {

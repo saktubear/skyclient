@@ -421,14 +421,14 @@ public class MediaPlayerHudElement extends HudElement {
         }
         TrackSnapshot cur = editorPreview ? PREVIEW : snapshot;
         boolean visibleState = cur.active && (cur.playing || showWhenPaused);
-        if (!editorPreview && !visibleState && hideWhenIdle) {
+        if (!editorPreview && !visibleState) {
             if (!lastRenderedKey.equals("HIDDEN")) {
                 lastRenderedKey = "HIDDEN";
                 cachedTitle = "";
                 cachedArtist = "";
                 cachedTime = "";
-                cachedWidth = 142;
-                cachedHeight = compact ? 22 : 36;
+                cachedWidth = 0;
+                cachedHeight = 0;
             }
             return;
         }
@@ -468,7 +468,7 @@ public class MediaPlayerHudElement extends HudElement {
 
         TrackSnapshot cur = editorPreview ? PREVIEW : snapshot;
         boolean visibleState = cur.active && (cur.playing || showWhenPaused);
-        if (!editorPreview && !visibleState && hideWhenIdle) {
+        if (!editorPreview && !visibleState) {
             return;
         }
 

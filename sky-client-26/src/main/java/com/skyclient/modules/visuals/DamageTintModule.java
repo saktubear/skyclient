@@ -28,10 +28,9 @@ public class DamageTintModule extends Module {
         int w = ctx.guiWidth();
         int h = ctx.guiHeight();
         int edge = Math.max(16, Math.round(Math.min(w, h) / 10f * edgeWidth.getFloatValue()));
-        int solid = RenderUtils.withAlpha(tintColor.getValue(), alpha);
-        int clear = RenderUtils.withAlpha(tintColor.getValue(), 0f);
+        int solid = RenderUtils.withAlpha(tintColor.getValue(), alpha * 0.65f);
 
-        ctx.fillGradient(0, 0, w, edge, solid, clear);
-        ctx.fillGradient(0, h - edge, w, h, clear, solid);
+        ctx.fill(0, 0, w, edge, solid);
+        ctx.fill(0, h - edge, w, h, solid);
     }
 }

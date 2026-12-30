@@ -454,6 +454,7 @@ function writePreviewState(next: LauncherSnapshot): LauncherSnapshot {
 }
 
 const previewListeners = new Map<string, Set<(payload: unknown) => void>>();
+const previewGameTimers = new Map<string, number>();
 
 function emitPreviewEvent<T>(event: string, payload: T) {
   previewListeners.get(event)?.forEach((fn) => fn(payload));
@@ -1269,9 +1270,23 @@ export async function invokeCommand<T>(cmd: string, args?: Record<string, unknow
         await new Promise((r) => setTimeout(r, 320));
       }
       emitPreviewEvent('game-started', instanceId);
-      window.setTimeout(() => {
+      const prevTimer = previewGameTimers.get(instanceId);
+      if (prevTimer) window.clearTimeout(prevTimer);
+      const timer = window.setTimeout(() => {
+        previewGameTimers.delete(instanceId);
         emitPreviewEvent<GameExitEvent>('game-exited', { instanceId, exitCode: 0 });
-      }, 4500);
+      }, 15000);
+      previewGameTimers.set(instanceId, timer);
+      return undefined as T;
+    }
+    case 'stop_game': {
+      const instanceId = String(args?.instanceId ?? state.activeInstanceId);
+      const timer = previewGameTimers.get(instanceId);
+      if (timer) {
+        window.clearTimeout(timer);
+        previewGameTimers.delete(instanceId);
+      }
+      emitPreviewEvent<GameExitEvent>('game-exited', { instanceId, exitCode: 0 });
       return undefined as T;
     }
     case 'refresh_instance_mod_icons': {

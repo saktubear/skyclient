@@ -35,6 +35,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -70,6 +71,7 @@ pub struct AppState {
     pub http: Client,
     pub config: Mutex<LauncherConfig>,
     pub discord_rpc: DiscordRpcManager,
+    pub running_pids: Arc<StdMutex<HashMap<String, u32>>>,
     pub update_in_progress: AtomicBool,
 }
 
@@ -1065,8 +1067,30 @@ async fn launch_game(
         instance,
         refreshed_account,
         state.discord_rpc.clone(),
+        Arc::clone(&state.running_pids),
     )
     .await
+}
+
+#[tauri::command]
+async fn stop_game(state: State<'_, AppState>, instance_id: String) -> Result<(), String> {
+    let pid = {
+        let pids = state
+            .running_pids
+            .lock()
+            .map_err(|_| "Failed to access running game state.".to_string())?;
+        pids.get(&instance_id).copied()
+    };
+
+    let Some(pid) = pid else {
+        return Ok(());
+    };
+
+    tokio::task::spawn_blocking(move || launcher::kill_game_process(pid))
+        .await
+        .map_err(|e| format!("Failed stopping game task: {e}"))??;
+
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1104,6 +1128,7 @@ pub fn run() {
             http,
             config: Mutex::new(initial_config),
             discord_rpc,
+            running_pids: Arc::new(StdMutex::new(HashMap::new())),
             update_in_progress: AtomicBool::new(false),
         })
         .setup(move |app| {
@@ -1260,7 +1285,8 @@ pub fn run() {
             open_instance_folder,
             open_external_url,
             apply_crash_fix,
-            launch_game
+            launch_game,
+            stop_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sky Launcher");

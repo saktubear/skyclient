@@ -3,9 +3,9 @@ use crate::crash::{analyze_crash, looks_like_crash};
 use crate::discord_rpc::DiscordRpcManager;
 use crate::minecraft::PreparedLaunch;
 use serde::Serialize;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
@@ -27,6 +27,59 @@ fn push_line(buf: &mut VecDeque<String>, line: String) {
     buf.push_back(line);
 }
 
+pub fn kill_game_process(pid: u32) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let status = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .creation_flags(0x0800_0000)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| format!("Failed to stop Minecraft process: {e}"))?;
+        if !status.success() {
+            return Err("Process may have already exited.".to_string());
+        }
+        return Ok(());
+    }
+    #[cfg(unix)]
+    {
+        let pid_str = pid.to_string();
+        let _ = std::process::Command::new("kill")
+            .args(["-TERM", &pid_str])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+
+        for _ in 0..8 {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            let alive = std::process::Command::new("kill")
+                .args(["-0", &pid_str])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !alive {
+                return Ok(());
+            }
+        }
+
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", &pid_str])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        return Ok(());
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = pid;
+        Err("Stopping games is not supported on this platform.".to_string())
+    }
+}
+
 pub async fn spawn_minecraft(
     app: AppHandle,
     prepared: PreparedLaunch,
@@ -34,6 +87,7 @@ pub async fn spawn_minecraft(
     instance: InstanceProfile,
     account: MinecraftAccount,
     rpc: DiscordRpcManager,
+    running_pids: Arc<StdMutex<HashMap<String, u32>>>,
 ) -> Result<(), String> {
     let game_dir = instance_dir(&instance.id)?;
     let launch_started_secs = now_secs();
@@ -147,6 +201,13 @@ pub async fn spawn_minecraft(
         .spawn()
         .map_err(|e| format!("Failed starting Minecraft JVM: {e}"))?;
 
+    let child_pid = child.id();
+    if let Some(pid) = child_pid {
+        if let Ok(mut pids) = running_pids.lock() {
+            pids.insert(instance.id.clone(), pid);
+        }
+    }
+
     let captured: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
 
     let stdout_task = child.stdout.take().map(|stdout| {
@@ -205,7 +266,22 @@ pub async fn spawn_minecraft(
             guard.iter().cloned().collect()
         };
 
-        rpc.set_in_launcher(instance_name.clone(), mc_version.clone());
+        let any_still_running = if let Ok(mut pids) = running_pids.lock() {
+            if let Some(pid) = child_pid {
+                if pids.get(&instance_id).copied() == Some(pid) {
+                    pids.remove(&instance_id);
+                }
+            } else {
+                pids.remove(&instance_id);
+            }
+            !pids.is_empty()
+        } else {
+            false
+        };
+
+        if !any_still_running {
+            rpc.set_in_launcher(instance_name.clone(), mc_version.clone());
+        }
 
         if looks_like_crash(exit_code, &lines) {
             let report = analyze_crash(

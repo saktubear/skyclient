@@ -26,7 +26,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/paper_crumpled_obsidian_1798040239054.jpg',
     cropScale: 1,
-    fallbackGradient: 'radial-gradient(ellipse at 50% 35%, #161618 0%, #050506 100%)',
+    fallbackGradient: '#0b0b0d',
     description: 'True neutral near-black crumpled paper matching your reference',
   },
   {
@@ -36,7 +36,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/paper_crumpled_dark_hd_1798040240704.jpg',
     cropScale: 1,
-    fallbackGradient: 'radial-gradient(ellipse at 50% 35%, #1d2228 0%, #080a0c 100%)',
+    fallbackGradient: '#111418',
     description: 'Cool slate-charcoal crumpled paper with crisp crease highlights',
   },
   {
@@ -47,7 +47,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     src: '/assets/aistudio/image_d02a0fd1.png',
     cropScale: 1.08,
     imageFilter: 'invert(1) brightness(0.42) contrast(1.18)',
-    fallbackGradient: 'radial-gradient(ellipse at 50% 35%, #141416 0%, #060608 100%)',
+    fallbackGradient: '#0b0b0d',
     description: 'Your uploaded texture directly converted to dark mode',
   },
   {
@@ -57,7 +57,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/paper_obsidian_grain_1798040008702.jpg',
     cropScale: 1.85,
-    fallbackGradient: 'radial-gradient(ellipse at 50% 35%, #1d1e22 0%, #0d0e11 100%)',
+    fallbackGradient: '#141518',
     description: 'Flat matte obsidian cotton paper fiber grain',
   },
   {
@@ -65,7 +65,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     group: 'paper',
     label: 'Dot Sketch',
     kind: 'procedural-dots',
-    fallbackGradient: 'radial-gradient(ellipse at 50% 30%, #16181e 0%, #0a0b0e 100%)',
+    fallbackGradient: '#0e1014',
     description: 'Graphite drafting paper with subtle dot grid',
   },
   {
@@ -75,7 +75,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/scenery_voxel_dusk_1798039862026.jpg',
     cropScale: 1,
-    fallbackGradient: 'linear-gradient(180deg, #0b1018 0%, #1c222e 55%, #3a2e1f 100%)',
+    fallbackGradient: '#141922',
     description: 'Minecraft-style misty valley at dusk',
   },
   {
@@ -85,7 +85,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/scenery_alpine_night_1798039861838.jpg',
     cropScale: 1,
-    fallbackGradient: 'linear-gradient(180deg, #06070c 0%, #141923 62%, #3a2c18 100%)',
+    fallbackGradient: '#0c1018',
     description: 'Starry mountain peaks above clouds',
   },
   {
@@ -95,7 +95,7 @@ const BACKGROUNDS: BackgroundOption[] = [
     kind: 'image',
     src: '/src/assets/images/scenery_cloud_horizon_1798039862601.jpg',
     cropScale: 1,
-    fallbackGradient: 'linear-gradient(180deg, #040509 0%, #101622 60%, #443118 100%)',
+    fallbackGradient: '#0b1019',
     description: 'Minimalist ocean of dusk clouds',
   },
   {
@@ -203,32 +203,18 @@ function SceneryPreviewShell() {
           )}
 
           {activeBg.kind === 'procedural-dots' && (
-            <>
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px)',
-                  backgroundSize: '24px 24px',
-                }}
-              />
-              <div
-                className="absolute inset-0 opacity-35 mix-blend-overlay"
-                style={{
-                  backgroundImage: PAPER_NOISE_SVG,
-                  backgroundSize: '220px 220px',
-                }}
-              />
-            </>
+            <div
+              className="absolute inset-0 opacity-35 mix-blend-overlay"
+              style={{
+                backgroundImage: PAPER_NOISE_SVG,
+                backgroundSize: '220px 220px',
+              }}
+            />
           )}
 
-          {/* Soft vignette so hero/headline pop sharply */}
+          {/* Solid dark tint so hero/headline pop sharply */}
           <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                'radial-gradient(ellipse 92% 78% at 50% 38%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.46) 100%)',
-            }}
+            className="absolute inset-0 pointer-events-none bg-black/25"
           />
 
           {/* Adjustable contrast scrim */}

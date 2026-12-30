@@ -34,6 +34,7 @@ import {
   Shield,
   Shirt,
   Sparkles,
+  Square,
   Trash2,
   Upload,
   User,
@@ -118,22 +119,43 @@ const SHOWCASE_ITEMS: ShowcaseItem[] = [
     id: 'client-menu',
     kicker: 'In-Game Client',
     title: 'Modular Client Menu',
-    caption: 'Category filters, instant search, Default profile, and per-module settings.',
-    image: '/assets/showcase/image_f30790e8_clean.png',
+    caption: 'Category filters, instant search, compact layout, and per-module settings.',
+    image: '/assets/showcase/sky-client-module-menu.png',
   },
   {
     id: 'client-hud',
     kicker: 'In-Game Client',
     title: 'Drag & Drop HUD Editor',
-    caption: 'Snap-grid customization for Keystrokes, FPS, Ping, Potion Effects, and Armor.',
-    image: '/assets/showcase/image_f309348d.png',
+    caption: 'Snap-grid customization for Media Player, Armor Status, Keystrokes, FPS, and CPS.',
+    image: '/assets/showcase/sky-client-hud-editor.png',
   },
   {
-    id: 'client-hitboxes',
+    id: 'client-ingame',
     kicker: 'In-Game Client',
-    title: 'Clean Entity Hitboxes',
-    caption: 'Crisp custom-colored Gizmo hitboxes with distracting eye lines off by default.',
-    image: '/assets/showcase/image_8884be0d.png',
+    title: 'Live In-Game HUD',
+    caption: 'Clean armor durability bars, Spotify overlay, potion timers, and coordinates.',
+    image: '/assets/showcase/sky-client-ingame-hud.png',
+  },
+  {
+    id: 'client-shulker',
+    kicker: 'Quality of Life',
+    title: 'Shulker Box Previews',
+    caption: 'Hover any Shulker Box to inspect its full 9×3 grid directly inside tooltips.',
+    image: '/assets/showcase/sky-client-shulker-tooltips.png',
+  },
+  {
+    id: 'client-nametags',
+    kicker: 'Visuals',
+    title: 'Nametags & Hitboxes',
+    caption: 'Sky Client crest badges, clear nametags, and customizable entity hitboxes.',
+    image: '/assets/showcase/sky-client-nametags.png',
+  },
+  {
+    id: 'client-media',
+    kicker: 'In-Game Client',
+    title: 'Media Player Overlay',
+    caption: 'Live album art, track info, and playback progress synced directly in-game.',
+    image: '/assets/showcase/sky-client-spotify-overlay.png',
   },
 ];
 
@@ -763,9 +785,8 @@ function Cape3DCard({
             transform: `translateZ(${d / 2}px)`,
             imageRendering: 'pixelated',
             backgroundSize: '100% 100%',
-            backgroundImage: faces?.front
-              ? `url(${faces.front})`
-              : 'linear-gradient(160deg, #1f2937 0%, #09090b 100%)',
+            backgroundImage: faces?.front ? `url(${faces.front})` : undefined,
+            backgroundColor: faces?.front ? undefined : '#121318',
             border: faces?.front ? 'none' : '1px solid rgba(255,255,255,0.16)',
             boxShadow: '0 10px 24px rgba(0,0,0,0.45)',
           }}
@@ -777,9 +798,8 @@ function Cape3DCard({
             transform: `rotateY(180deg) translateZ(${d / 2}px)`,
             imageRendering: 'pixelated',
             backgroundSize: '100% 100%',
-            backgroundImage: faces?.back
-              ? `url(${faces.back})`
-              : 'linear-gradient(160deg, #18181b 0%, #09090b 100%)',
+            backgroundImage: faces?.back ? `url(${faces.back})` : undefined,
+            backgroundColor: faces?.back ? undefined : '#0d0e12',
             border: faces?.back ? 'none' : '1px solid rgba(255,255,255,0.12)',
           }}
         />
@@ -1066,7 +1086,7 @@ function Minecraft3DSkinRig({
           width: Math.round(boxW * 0.42),
           height: Math.round(boxW * 0.1),
           borderRadius: '9999px',
-          background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.58) 0%, rgba(0,0,0,0) 72%)',
+          backgroundColor: 'rgba(0,0,0,0.45)',
         }}
       />
       <canvas
@@ -1627,6 +1647,18 @@ export default function App() {
       setLaunchingInstanceId((curr) => (curr === instId ? null : curr));
       setRunningInstanceIds((prev) => prev.filter((id) => id !== instId));
       setProgress(null);
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleStop = async (targetInstanceId?: string) => {
+    const instId = targetInstanceId ?? activeInstance?.id;
+    if (!instId) return;
+    setErrorMsg(null);
+    try {
+      await invokeCommand('stop_game', { instanceId: instId });
+      setRunningInstanceIds((prev) => prev.filter((id) => id !== instId));
+    } catch (err) {
       setErrorMsg(String(err));
     }
   };
@@ -2607,7 +2639,7 @@ export default function App() {
                     alt={activeInstance.name}
                     className="absolute inset-0 w-full h-full object-cover opacity-60 "
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#000000]/95 via-[#000000]/75 to-[#000000]/45" />
+                  <div className="absolute inset-0 bg-black/65" />
 
                   {/* Left: Profile Metadata */}
                   <div className="relative z-10 min-w-0 max-w-md space-y-1.5">
@@ -2660,11 +2692,11 @@ export default function App() {
                       ) : isActiveRunning ? (
                         <button
                           type="button"
-                          disabled
-                          className="h-10 px-5 rounded-xl bg-[#160506]/90 border border-[#D71921]/60 text-xs font-bold text-[#EF4444] flex items-center gap-2 cursor-default whitespace-nowrap"
+                          onClick={() => handleStop(activeInstance.id)}
+                          className="sky-btn h-10 px-5 rounded-xl bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] font-display text-xs font-bold text-white flex items-center gap-2 cursor-pointer whitespace-nowrap"
                         >
-                          <Check className="w-4 h-4" />
-                          <span>Running</span>
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                          <span>Stop</span>
                         </button>
                       ) : (
                         <button
@@ -2765,12 +2797,12 @@ export default function App() {
                             {isInstRunning ? (
                               <button
                                 type="button"
-                                disabled
-                                title={`${inst.name} is running`}
-                                className="h-8 px-2.5 rounded-lg bg-[#160506] border border-[#D71921]/55 text-[#EF4444] text-[11px] font-semibold flex items-center gap-1 cursor-default"
+                                title={`Stop ${inst.name}`}
+                                onClick={() => handleStop(inst.id)}
+                                className="sky-btn h-8 px-2.5 rounded-lg bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
-                                <Check className="w-3 h-3" />
-                                <span>Running</span>
+                                <Square className="w-2.5 h-2.5 fill-current" />
+                                <span>Stop</span>
                               </button>
                             ) : (
                               <button
@@ -2835,7 +2867,7 @@ export default function App() {
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover "
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                          <div className="absolute inset-0 bg-black/15 group-hover:bg-black/25 transition-colors" />
                           <span className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/60 border border-white/[0.12] flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-150">
                             <Maximize2 className="w-3.5 h-3.5" />
                           </span>
@@ -3004,11 +3036,11 @@ export default function App() {
                           {isInstRunning ? (
                             <button
                               type="button"
-                              disabled
-                              className="h-8.5 px-4 rounded-lg bg-[#160506] border border-[#D71921]/55 text-[#EF4444] text-xs font-bold flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                              onClick={() => handleStop(inst.id)}
+                              className="sky-btn h-8.5 px-4 rounded-lg bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] font-display text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Running</span>
+                              <Square className="w-3 h-3 fill-current" />
+                              <span>Stop</span>
                             </button>
                           ) : (
                             <button
@@ -3105,11 +3137,11 @@ export default function App() {
                     {runningInstanceIds.includes(viewedInstance.id) ? (
                       <button
                         type="button"
-                        disabled
-                        className="h-9 px-4 rounded-lg bg-[#160506] border border-[#D71921]/55 text-xs font-bold text-[#EF4444] flex items-center gap-1.5 cursor-default whitespace-nowrap"
+                        onClick={() => handleStop(viewedInstance.id)}
+                        className="sky-btn h-9 px-4 rounded-lg bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] font-display text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Running</span>
+                        <Square className="w-3 h-3 fill-current" />
+                        <span>Stop</span>
                       </button>
                     ) : (
                       <button
@@ -3915,13 +3947,6 @@ export default function App() {
                         </div>
 
                         <div className="relative flex-1 rounded-xl bg-[#060608] border border-white/[0.08] flex flex-col items-center justify-center p-6 overflow-hidden">
-                          <div
-                            className="absolute inset-0 opacity-25 pointer-events-none"
-                            style={{
-                              backgroundImage:
-                                'radial-gradient(circle at 50% 62%, rgba(0,175,92,0.22), transparent 60%)',
-                            }}
-                          />
                           <div className="relative z-10 flex flex-col items-center gap-2">
                             {skinFileBase64 ? (
                               <Minecraft3DSkinRig
