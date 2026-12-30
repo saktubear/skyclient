@@ -44,6 +44,7 @@ type ActiveScreen =
 
 type AccentThemeId = 'yellow' | 'red' | 'white';
 type ModCategory = 'ALL' | 'HUD' | 'PVP' | 'VISUALS';
+type TitleScreenStyle = 'skyclient' | 'vanilla';
 
 interface PanoramaScene {
   id: string;
@@ -251,10 +252,10 @@ const INITIAL_MODS: QuickMod[] = [
     enabled: false,
   },
   {
-    id: 'discordrpc',
-    name: 'Client Discord RPC',
-    category: 'VISUALS',
-    summary: 'Broadcasts active server or world and overrides launcher presence.',
+    id: 'coordinates',
+    name: 'Coordinates',
+    category: 'HUD',
+    summary: 'Compact XYZ position, facing direction, and chunk coordinates overlay.',
     enabled: true,
   },
   {
@@ -424,6 +425,7 @@ function PingSignalBars({ pingMs }: { pingMs: number }) {
 
 export default function SkyTitleScreenPreview() {
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('title');
+  const [screenStyle, setScreenStyle] = useState<TitleScreenStyle>('skyclient');
   const [sceneIndex, setSceneIndex] = useState<number>(0);
   const [splashIndex, setSplashIndex] = useState<number>(0);
   const [accentTheme, setAccentTheme] = useState<AccentThemeId>('yellow');
@@ -431,6 +433,7 @@ export default function SkyTitleScreenPreview() {
   const [rainEnabled, setRainEnabled] = useState<boolean>(true);
   const [cleanShowcase, setCleanShowcase] = useState<boolean>(false);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [vanillaNotice, setVanillaNotice] = useState<string | null>(null);
 
   // Panorama subtle parallax & continuous horizontal drift
   const [pointerOffset, setPointerOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -588,7 +591,7 @@ export default function SkyTitleScreenPreview() {
         } else if (next >= 75 && next < 100) {
           stage =
             prev.kind === 'world'
-              ? 'Initializing 34 Sky Client HUD modules...'
+              ? 'Initializing 33 Sky Client HUD modules...'
               : 'Downloading world state & ping telemetry...';
         } else if (next >= 100) {
           stage =
@@ -789,17 +792,22 @@ export default function SkyTitleScreenPreview() {
           className="w-full h-full object-cover object-center will-change-transform"
         />
 
-        {/* Solid Obsidian Scrim (Zero Gradients, Ensures WCAG Contrast) */}
+        {/* Solid Scrim (Lighter & softly blurred in Vanilla mode, dark obsidian in Sky Client mode) */}
         <div
           style={{
-            backgroundColor: `rgba(0, 0, 0, ${Math.min(0.92, Math.max(0.25, (scrimDim * 0.72) / 100))})`,
+            backgroundColor:
+              screenStyle === 'vanilla'
+                ? 'rgba(0, 0, 0, 0.18)'
+                : `rgba(0, 0, 0, ${Math.min(0.92, Math.max(0.25, (scrimDim * 0.72) / 100))})`,
           }}
-          className="absolute inset-0"
+          className={`absolute inset-0 transition-colors duration-200 ${
+            screenStyle === 'vanilla' ? 'backdrop-blur-[2px]' : ''
+          }`}
         />
       </div>
 
-      {/* Optional Ambient Rain Canvas */}
-      {rainEnabled && <AmbientRainCanvas />}
+      {/* Optional Ambient Rain Canvas (Sky Client mode only) */}
+      {rainEnabled && screenStyle === 'skyclient' && <AmbientRainCanvas />}
 
       {/* Minimal Architectural Corner Frame when in Clean Showcase Mode */}
       {cleanShowcase && (
@@ -821,28 +829,80 @@ export default function SkyTitleScreenPreview() {
         <div className="relative z-10 w-full h-full flex flex-col justify-between p-4 sm:p-6 lg:p-8">
           {/* Top Corner Controls */}
           <header className="flex items-start justify-between gap-4">
-            {/* Top-Left: Active Profile Switcher */}
-            <button
-              type="button"
-              onClick={() => openScreen('wardrobe')}
-              className="group flex items-center gap-3 px-3 py-2 rounded-xl bg-[#09090C]/85 border border-white/15 hover:border-white/35 transition-all cursor-pointer shadow-lg"
-            >
-              <BlockyPlayerAvatar profile={activeProfile} size={34} />
-              <div className="text-left pr-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-sm font-bold text-white leading-none">
-                    {activeProfile.username}
+            {/* Top-Left: Active Profile Switcher (Sky Client mode) or Preview Label (Vanilla mode) */}
+            {screenStyle === 'skyclient' ? (
+              <button
+                type="button"
+                onClick={() => openScreen('wardrobe')}
+                className="group flex items-center gap-3 px-3 py-2 rounded-xl bg-[#09090C]/85 border border-white/15 hover:border-white/35 transition-all cursor-pointer shadow-lg"
+              >
+                <BlockyPlayerAvatar profile={activeProfile} size={34} />
+                <div className="text-left pr-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-sm font-bold text-white leading-none">
+                      {activeProfile.username}
+                    </span>
+                  </div>
+                  <span className="block mt-1 text-[11px] text-zinc-400 leading-none">
+                    {activeProfile.accountType} · {activeCloak.name}
                   </span>
                 </div>
-                <span className="block mt-1 text-[11px] text-zinc-400 leading-none">
-                  {activeProfile.accountType} · {activeCloak.name}
-                </span>
+                <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
+              </button>
+            ) : (
+              <div className="h-9 px-3 bg-black/55 border border-white/25 inline-flex items-center gap-2 text-xs font-mono text-zinc-200 whitespace-nowrap">
+                <span>Vanilla Title Screen</span>
+                <span className="text-zinc-400">·</span>
+                <span className="text-zinc-300">Preview Only</span>
               </div>
-              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
-            </button>
+            )}
 
-            {/* Top-Right: Panorama, Accent Preview, Rain, Sound & Hide UI */}
+            {/* Top-Right: Style Toggle (Sky Client / Vanilla), Panorama, Accent, Rain, Sound & Hide UI */}
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <div
+                role="group"
+                aria-label="Title screen style"
+                className="h-9 p-1 rounded-lg bg-[#09090C]/90 border border-white/20 inline-flex items-center gap-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSfx(1.08);
+                    setScreenStyle('skyclient');
+                    setVanillaNotice(null);
+                  }}
+                  style={
+                    screenStyle === 'skyclient'
+                      ? {
+                          backgroundColor: theme.primaryBg,
+                          color: theme.primaryText,
+                        }
+                      : undefined
+                  }
+                  className={`h-full px-2.5 rounded-md text-xs font-display font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                    screenStyle === 'skyclient'
+                      ? ''
+                      : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  Sky Client
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSfx(0.95);
+                    setScreenStyle('vanilla');
+                    setVanillaNotice(null);
+                  }}
+                  className={`h-full px-2.5 rounded-md text-xs font-display font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                    screenStyle === 'vanilla'
+                      ? 'bg-[#E5E5E5] text-[#111111]'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  Vanilla
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={cycleScene}
@@ -853,35 +913,39 @@ export default function SkyTitleScreenPreview() {
                 <span className="hidden sm:inline">{currentScene.name}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={cycleAccent}
-                title="Cycle Theme Accent (Yellow / Red / White)"
-                className="h-9 px-3 rounded-lg bg-[#09090C]/85 border border-white/15 hover:border-white/35 text-xs font-medium text-zinc-200 inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
-              >
-                <span
-                  style={{ backgroundColor: theme.accentHex }}
-                  className="w-2.5 h-2.5 rounded-sm border border-black/40 shrink-0"
-                />
-                <span className="hidden md:inline">{theme.label}</span>
-              </button>
+              {screenStyle === 'skyclient' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={cycleAccent}
+                    title="Cycle Theme Accent (Yellow / Red / White)"
+                    className="h-9 px-3 rounded-lg bg-[#09090C]/85 border border-white/15 hover:border-white/35 text-xs font-medium text-zinc-200 inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <span
+                      style={{ backgroundColor: theme.accentHex }}
+                      className="w-2.5 h-2.5 rounded-sm border border-black/40 shrink-0"
+                    />
+                    <span className="hidden md:inline">{theme.label}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  playClickSfx(1.05);
-                  setRainEnabled((r) => !r);
-                }}
-                aria-label="Toggle Ambient Rain"
-                title={rainEnabled ? 'Disable Rain Atmosphere' : 'Enable Rain Atmosphere'}
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
-                  rainEnabled
-                    ? 'bg-[#09090C]/90 border-white/30 text-white'
-                    : 'bg-[#09090C]/70 border-white/12 text-zinc-500 hover:text-zinc-300'
-                }`}
-              >
-                <CloudRain className="w-4 h-4" />
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClickSfx(1.05);
+                      setRainEnabled((r) => !r);
+                    }}
+                    aria-label="Toggle Ambient Rain"
+                    title={rainEnabled ? 'Disable Rain Atmosphere' : 'Enable Rain Atmosphere'}
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                      rainEnabled
+                        ? 'bg-[#09090C]/90 border-white/30 text-white'
+                        : 'bg-[#09090C]/70 border-white/12 text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    <CloudRain className="w-4 h-4" />
+                  </button>
+                </>
+              )}
 
               <button
                 type="button"
@@ -913,173 +977,307 @@ export default function SkyTitleScreenPreview() {
           </header>
 
           {/* Center Minecraft Title Lockup & Menu Buttons */}
-          <main className="flex-1 flex flex-col items-center justify-center my-auto py-4">
-            {/* Title Emblem + Splash Text */}
-            <div className="relative flex flex-col items-center text-center mb-8 sm:mb-10">
-              <div className="relative inline-flex items-center gap-4 sm:gap-5 px-5 py-3">
-                {/* Architectural Obsidian Crest Frame */}
-                <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#09090C] border border-white/20 flex items-center justify-center shadow-2xl shrink-0">
-                  <span
-                    style={{ backgroundColor: theme.accentHex }}
-                    className="absolute -top-px left-3 right-3 h-[2px] rounded-full"
-                  />
-                  <img
-                    src="/sky-crest.png"
-                    alt="Sky Client Crest"
-                    className="w-9 h-9 sm:w-11 sm:h-11 object-contain"
-                  />
-                </div>
-
-                {/* Bold Architectural Title Wordmark */}
-                <div className="text-left">
-                  <h1 className="font-display font-black uppercase tracking-[0.07em] text-3xl sm:text-5xl md:text-[54px] leading-none text-white drop-shadow-[0_6px_18px_rgba(0,0,0,0.9)]">
-                    SKY <span style={{ color: theme.accentHex }}>CLIENT</span>
+          {screenStyle === 'vanilla' ? (
+            <main className="flex-1 flex flex-col items-center justify-center my-auto py-4">
+              {/* Classic Vanilla Blocky Wordmark + Splash Text */}
+              <div className="relative flex flex-col items-center text-center mb-10 sm:mb-12">
+                <div className="relative px-4">
+                  <h1
+                    style={{
+                      textShadow: '0 4px 0 #3F3F3F, 0 8px 0 rgba(0,0,0,0.65)',
+                    }}
+                    className="font-mono font-black uppercase tracking-[0.14em] text-4xl sm:text-6xl md:text-[64px] leading-none text-[#E4E4E4]"
+                  >
+                    MINECRAFT
                   </h1>
-                  <p className="mt-2 font-mono text-[11px] sm:text-xs tracking-[0.14em] uppercase text-zinc-300/90 tabular-nums">
-                    Minecraft 1.21.11 · Fabric Loader · {enabledModCount}/{mods.length} Modules
+                  <p
+                    style={{ textShadow: '0 2px 0 rgba(0,0,0,0.85)' }}
+                    className="mt-1.5 font-mono font-bold uppercase tracking-[0.38em] text-xs sm:text-sm text-[#CFCFCF]"
+                  >
+                    Java Edition
                   </p>
+                  <button
+                    type="button"
+                    onClick={cycleSplash}
+                    title="Click to cycle splash text"
+                    style={{ textShadow: '2px 2px 0 #3F3F00' }}
+                    className="hidden sm:block absolute -bottom-1 -right-8 md:-right-16 -rotate-[18deg] font-mono font-bold text-sm md:text-[15px] text-[#FFFF55] hover:scale-105 active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+                  >
+                    {SPLASH_LINES[splashIndex]}
+                  </button>
                 </div>
-
-                {/* Classic Tilted Minecraft Splash Text (Clickable) */}
                 <button
                   type="button"
                   onClick={cycleSplash}
-                  title="Click to cycle splash text"
-                  className="hidden sm:block absolute -top-3 -right-8 md:-right-14 -rotate-6 px-2 py-0.5 font-display font-extrabold text-xs md:text-sm tracking-tight text-[#FACC15] drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] hover:scale-105 active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+                  style={{ textShadow: '2px 2px 0 #3F3F00' }}
+                  className="sm:hidden mt-3 font-mono font-bold text-xs text-[#FFFF55] cursor-pointer whitespace-nowrap"
                 >
                   {SPLASH_LINES[splashIndex]}
                 </button>
               </div>
 
-              {/* Mobile Splash Text Fallback */}
-              <button
-                type="button"
-                onClick={cycleSplash}
-                className="sm:hidden mt-1 font-display font-extrabold text-xs text-[#FACC15] drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] cursor-pointer whitespace-nowrap"
+              {/* Authentic Vanilla Beveled Stone Button Stack */}
+              <nav
+                aria-label="Vanilla Minecraft Title Screen Navigation"
+                className="w-full max-w-[400px] flex flex-col gap-2"
               >
-                {SPLASH_LINES[splashIndex]}
-              </button>
-            </div>
-
-            {/* Tactile Minecraft Title Menu Stack */}
-            <nav
-              aria-label="Minecraft Title Screen Navigation"
-              className="w-full max-w-[380px] flex flex-col gap-2.5"
-            >
-              {/* Primary CTA: Singleplayer */}
-              <button
-                type="button"
-                onClick={() => openScreen('singleplayer')}
-                style={{
-                  backgroundColor: theme.primaryBg,
-                  color: theme.primaryText,
-                  borderColor: theme.primaryBorder,
-                }}
-                className="group relative w-full h-12 px-4 rounded-xl border font-display font-extrabold text-[15px] tracking-tight flex items-center justify-between shadow-[0_14px_30px_-10px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Gamepad2 className="w-4.5 h-4.5 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => openScreen('singleplayer')}
+                  className="w-full h-10 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white font-mono text-sm [text-shadow:2px_2px_0_#383838] cursor-pointer transition-colors whitespace-nowrap"
+                >
                   Singleplayer
-                </span>
-                <span className="text-[11px] font-mono font-bold opacity-75 tabular-nums">
-                  {worlds.length} Worlds
-                </span>
-              </button>
+                </button>
 
-              {/* Secondary High-Contrast CTA: Multiplayer */}
-              <button
-                type="button"
-                onClick={() => openScreen('multiplayer')}
-                className="group w-full h-12 px-4 rounded-xl bg-[#09090C]/92 border border-white/25 hover:border-white/55 hover:bg-[#121218] text-white font-display font-bold text-[15px] tracking-tight flex items-center justify-between shadow-[0_12px_28px_-12px_rgba(0,0,0,0.9)] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Globe className="w-4.5 h-4.5 text-white shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => openScreen('multiplayer')}
+                  className="w-full h-10 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white font-mono text-sm [text-shadow:2px_2px_0_#383838] cursor-pointer transition-colors whitespace-nowrap"
+                >
                   Multiplayer
-                </span>
-                <span className="text-[11px] font-mono text-zinc-400 group-hover:text-zinc-200 tabular-nums">
-                  {totalPlayersOnline.toLocaleString()} Online
-                </span>
-              </button>
+                </button>
 
-              {/* Sky Client Mods Quick Access */}
-              <button
-                type="button"
-                onClick={() => openScreen('mods')}
-                className="group w-full h-11 px-4 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-white font-display font-semibold text-sm flex items-center justify-between transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSfx(0.95);
+                    setVanillaNotice('Minecraft Realms preview is disabled in offline mode.');
+                  }}
+                  className="w-full h-10 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white font-mono text-sm [text-shadow:2px_2px_0_#383838] cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Minecraft Realms
+                </button>
+
+                <div className="pt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openScreen('options')}
+                    aria-label="Language"
+                    title="Language & Display Options"
+                    className="w-10 h-10 shrink-0 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <Globe className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openScreen('options')}
+                    className="flex-1 h-10 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white font-mono text-sm [text-shadow:2px_2px_0_#383838] cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    Options...
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openScreen('quit')}
+                    className="flex-1 h-10 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white font-mono text-sm [text-shadow:2px_2px_0_#383838] cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    Quit Game
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClickSfx(1.1);
+                      setScreenStyle('skyclient');
+                      setVanillaNotice(null);
+                    }}
+                    aria-label="Switch to Sky Client Title Screen"
+                    title="Switch to Sky Client Title Screen"
+                    className="w-10 h-10 shrink-0 bg-[#737373] hover:bg-[#5E709E] border-2 border-t-[#A8A8A8] border-l-[#A8A8A8] border-r-[#3A3A3A] border-b-[#3A3A3A] hover:border-t-[#8DA4DC] hover:border-l-[#8DA4DC] hover:border-r-[#2B3754] hover:border-b-[#2B3754] outline outline-2 outline-black text-white flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <Layers className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {vanillaNotice && (
+                  <p className="mt-2 text-center text-xs font-mono text-white bg-black/65 border border-white/20 px-3 py-1.5">
+                    {vanillaNotice}
+                  </p>
+                )}
+              </nav>
+            </main>
+          ) : (
+            <main className="flex-1 flex flex-col items-center justify-center my-auto py-4">
+              {/* Title Emblem + Splash Text */}
+              <div className="relative flex flex-col items-center text-center mb-8 sm:mb-10">
+                <div className="relative inline-flex items-center gap-4 sm:gap-5 px-5 py-3">
+                  {/* Architectural Obsidian Crest Frame */}
+                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#09090C] border border-white/20 flex items-center justify-center shadow-2xl shrink-0">
+                    <span
+                      style={{ backgroundColor: theme.accentHex }}
+                      className="absolute -top-px left-3 right-3 h-[2px] rounded-full"
+                    />
+                    <img
+                      src="/sky-crest.png"
+                      alt="Sky Client Crest"
+                      className="w-9 h-9 sm:w-11 sm:h-11 object-contain"
+                    />
+                  </div>
+
+                  {/* Bold Architectural Title Wordmark */}
+                  <div className="text-left">
+                    <h1 className="font-display font-black uppercase tracking-[0.07em] text-3xl sm:text-5xl md:text-[54px] leading-none text-white drop-shadow-[0_6px_18px_rgba(0,0,0,0.9)]">
+                      SKY <span style={{ color: theme.accentHex }}>CLIENT</span>
+                    </h1>
+                    <p className="mt-2 font-mono text-[11px] sm:text-xs tracking-[0.14em] uppercase text-zinc-300/90 tabular-nums">
+                      Minecraft 1.21.11 · Fabric Loader · {enabledModCount}/{mods.length} Modules
+                    </p>
+                  </div>
+
+                  {/* Classic Tilted Minecraft Splash Text (Clickable) */}
+                  <button
+                    type="button"
+                    onClick={cycleSplash}
+                    title="Click to cycle splash text"
+                    className="hidden sm:block absolute -top-3 -right-8 md:-right-14 -rotate-6 px-2 py-0.5 font-display font-extrabold text-xs md:text-sm tracking-tight text-[#FACC15] drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)] hover:scale-105 active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+                  >
+                    {SPLASH_LINES[splashIndex]}
+                  </button>
+                </div>
+
+                {/* Mobile Splash Text Fallback */}
+                <button
+                  type="button"
+                  onClick={cycleSplash}
+                  className="sm:hidden mt-1 font-display font-extrabold text-xs text-[#FACC15] drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] cursor-pointer whitespace-nowrap"
+                >
+                  {SPLASH_LINES[splashIndex]}
+                </button>
+              </div>
+
+              {/* Tactile Minecraft Title Menu Stack */}
+              <nav
+                aria-label="Minecraft Title Screen Navigation"
+                className="w-full max-w-[380px] flex flex-col gap-2.5"
               >
-                <span className="inline-flex items-center gap-3">
-                  <Layers className="w-4 h-4 shrink-0" style={{ color: theme.accentHex }} />
-                  Sky Client Mods
-                </span>
-                <span
-                  style={{ color: theme.accentHex }}
-                  className="text-[11px] font-mono font-semibold tabular-nums"
-                >
-                  {enabledModCount} Enabled
-                </span>
-              </button>
-
-              {/* Two-Column Action Row: Wardrobe & Options */}
-              <div className="grid grid-cols-2 gap-2.5">
+                {/* Primary CTA: Singleplayer */}
                 <button
                   type="button"
-                  onClick={() => openScreen('wardrobe')}
-                  className="h-11 px-3.5 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-zinc-100 font-display font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                  onClick={() => openScreen('singleplayer')}
+                  style={{
+                    backgroundColor: theme.primaryBg,
+                    color: theme.primaryText,
+                    borderColor: theme.primaryBorder,
+                  }}
+                  className="group relative w-full h-12 px-4 rounded-xl border font-display font-extrabold text-[15px] tracking-tight flex items-center justify-between shadow-[0_14px_30px_-10px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
                 >
-                  <Shirt className="w-4 h-4 text-zinc-300 shrink-0" />
-                  Wardrobe
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openScreen('options')}
-                  className="h-11 px-3.5 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-zinc-100 font-display font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="w-4 h-4 text-zinc-300 shrink-0" />
-                  Options...
-                </button>
-              </div>
-
-              {/* Bottom Utility Row: Quick Reconnect + Crimson Quit Game */}
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    startLaunchSimulation(
-                      'server',
-                      'Sky Client Official Network',
-                      'play.skyclient.cyou',
-                    )
-                  }
-                  className="flex-1 h-10 px-3.5 rounded-xl bg-[#09090C]/82 border border-white/14 hover:border-white/35 hover:bg-[#14141A] text-xs font-medium text-zinc-200 inline-flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <Wifi className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accentHex }} />
-                    <span className="truncate">Quick Join: play.skyclient.cyou</span>
+                  <span className="inline-flex items-center gap-3">
+                    <Gamepad2 className="w-4.5 h-4.5 shrink-0" />
+                    Singleplayer
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <span className="text-[11px] font-mono font-bold opacity-75 tabular-nums">
+                    {worlds.length} Worlds
+                  </span>
                 </button>
 
+                {/* Secondary High-Contrast CTA: Multiplayer */}
                 <button
                   type="button"
-                  onClick={() => openScreen('quit')}
-                  className="h-10 px-4 rounded-xl bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] text-white font-display font-bold text-xs inline-flex items-center justify-center gap-2 transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap shrink-0"
+                  onClick={() => openScreen('multiplayer')}
+                  className="group w-full h-12 px-4 rounded-xl bg-[#09090C]/92 border border-white/25 hover:border-white/55 hover:bg-[#121218] text-white font-display font-bold text-[15px] tracking-tight flex items-center justify-between shadow-[0_12px_28px_-12px_rgba(0,0,0,0.9)] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
                 >
-                  <Power className="w-3.5 h-3.5 shrink-0" />
-                  Quit Game
+                  <span className="inline-flex items-center gap-3">
+                    <Globe className="w-4.5 h-4.5 text-white shrink-0" />
+                    Multiplayer
+                  </span>
+                  <span className="text-[11px] font-mono text-zinc-400 group-hover:text-zinc-200 tabular-nums">
+                    {totalPlayersOnline.toLocaleString()} Online
+                  </span>
                 </button>
-              </div>
-            </nav>
-          </main>
+
+                {/* Sky Client Mods Quick Access */}
+                <button
+                  type="button"
+                  onClick={() => openScreen('mods')}
+                  className="group w-full h-11 px-4 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-white font-display font-semibold text-sm flex items-center justify-between transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Layers className="w-4 h-4 shrink-0" style={{ color: theme.accentHex }} />
+                    Sky Client Mods
+                  </span>
+                  <span
+                    style={{ color: theme.accentHex }}
+                    className="text-[11px] font-mono font-semibold tabular-nums"
+                  >
+                    {enabledModCount} Enabled
+                  </span>
+                </button>
+
+                {/* Two-Column Action Row: Wardrobe & Options */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openScreen('wardrobe')}
+                    className="h-11 px-3.5 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-zinc-100 font-display font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                  >
+                    <Shirt className="w-4 h-4 text-zinc-300 shrink-0" />
+                    Wardrobe
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openScreen('options')}
+                    className="h-11 px-3.5 rounded-xl bg-[#09090C]/88 border border-white/15 hover:border-white/40 hover:bg-[#121218] text-zinc-100 font-display font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 text-zinc-300 shrink-0" />
+                    Options...
+                  </button>
+                </div>
+
+                {/* Bottom Utility Row: Quick Reconnect + Crimson Quit Game */}
+                <div className="flex items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startLaunchSimulation(
+                        'server',
+                        'Sky Client Official Network',
+                        'play.skyclient.cyou',
+                      )
+                    }
+                    className="flex-1 h-10 px-3.5 rounded-xl bg-[#09090C]/82 border border-white/14 hover:border-white/35 hover:bg-[#14141A] text-xs font-medium text-zinc-200 inline-flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <Wifi className="w-3.5 h-3.5 shrink-0" style={{ color: theme.accentHex }} />
+                      <span className="truncate">Quick Join: play.skyclient.cyou</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openScreen('quit')}
+                    className="h-10 px-4 rounded-xl bg-[#DC2626] hover:bg-[#EF4444] border border-[#B91C1C] text-white font-display font-bold text-xs inline-flex items-center justify-center gap-2 transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Power className="w-3.5 h-3.5 shrink-0" />
+                    Quit Game
+                  </button>
+                </div>
+              </nav>
+            </main>
+          )}
 
           {/* Bottom Authentic Minecraft Footer (Unboxed Plain Text) */}
-          <footer className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] sm:text-xs text-zinc-400/90 font-mono">
-            <div className="flex items-center gap-2 tabular-nums">
-              <span className="text-zinc-200 font-semibold">Sky Client 2.4.0</span>
-              <span>·</span>
-              <span>Minecraft 1.21.11 / Fabric 0.16.10</span>
-            </div>
-            <div className="text-zinc-400">
+          <footer className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] sm:text-xs font-mono">
+            {screenStyle === 'vanilla' ? (
+              <div className="text-white [text-shadow:1px_1px_0_#383838] tabular-nums">
+                Minecraft 1.21.11 / Fabric (Modded)
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-zinc-400/90 tabular-nums">
+                <span className="text-zinc-200 font-semibold">Sky Client 1.0.15</span>
+                <span>·</span>
+                <span>Minecraft 1.21.11 / Fabric</span>
+              </div>
+            )}
+            <div
+              className={
+                screenStyle === 'vanilla'
+                  ? 'text-white [text-shadow:1px_1px_0_#383838]'
+                  : 'text-zinc-400'
+              }
+            >
               Copyright Mojang AB. Do not distribute!
             </div>
           </footer>
@@ -1901,6 +2099,53 @@ export default function SkyTitleScreenPreview() {
                       onChange={(e) => setScrimDim(Number(e.target.value))}
                       className="w-full accent-[#FACC15] cursor-pointer"
                     />
+                  </div>
+                </div>
+
+                {/* Title Screen Style Toggle */}
+                <div className="p-4 rounded-xl bg-[#0E0E13] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-display font-bold text-white">
+                      Title Screen Style
+                    </h3>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Switch between the custom Sky Client layout and the vanilla Minecraft menu
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-black border border-white/15 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSfx(1.08);
+                        setScreenStyle('skyclient');
+                        setVanillaNotice(null);
+                      }}
+                      style={
+                        screenStyle === 'skyclient'
+                          ? { backgroundColor: theme.primaryBg, color: theme.primaryText }
+                          : undefined
+                      }
+                      className={`h-8 px-3 rounded-md text-xs font-display font-bold cursor-pointer whitespace-nowrap ${
+                        screenStyle === 'skyclient' ? '' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      Sky Client
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSfx(0.95);
+                        setScreenStyle('vanilla');
+                        setVanillaNotice(null);
+                      }}
+                      className={`h-8 px-3 rounded-md text-xs font-display font-bold cursor-pointer whitespace-nowrap ${
+                        screenStyle === 'vanilla'
+                          ? 'bg-[#E5E5E5] text-[#111111]'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      Vanilla
+                    </button>
                   </div>
                 </div>
 
