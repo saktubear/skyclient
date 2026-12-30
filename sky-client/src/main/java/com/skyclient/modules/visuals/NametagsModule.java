@@ -22,14 +22,12 @@ import java.util.UUID;
  */
 public class NametagsModule extends Module {
     public static final String BADGE_CHAR = "\uE001";
+    public static final String BADGE_CHAR_OWNER = "\uE002";
+    public static final String BADGE_CHAR_BETA = "\uE003";
     private static final StyleSpriteSource BADGE_FONT =
             new StyleSpriteSource.Font(Identifier.of("skyclient", "badge"));
-    private static final Style BADGE_STYLE_NORMAL =
-            Style.EMPTY.withFont(BADGE_FONT).withColor(SkyRoleService.Role.NORMAL.getColor());
-    private static final Style BADGE_STYLE_BETA =
-            Style.EMPTY.withFont(BADGE_FONT).withColor(SkyRoleService.Role.BETA.getColor());
-    private static final Style BADGE_STYLE_OWNER =
-            Style.EMPTY.withFont(BADGE_FONT).withColor(SkyRoleService.Role.OWNER.getColor());
+    private static final Style BADGE_STYLE =
+            Style.EMPTY.withFont(BADGE_FONT).withColor(0xFFFFFF);
 
     public final BooleanSetting showLogo = addSetting(new BooleanSetting(
             "showLogo",
@@ -52,12 +50,18 @@ public class NametagsModule extends Module {
         return isEnabled() && showSelf.getValue();
     }
 
-    private static Style styleForRole(SkyRoleService.Role role) {
+    private static String badgeCharForRole(SkyRoleService.Role role) {
         return switch (role) {
-            case OWNER -> BADGE_STYLE_OWNER;
-            case BETA -> BADGE_STYLE_BETA;
-            default -> BADGE_STYLE_NORMAL;
+            case OWNER -> BADGE_CHAR_OWNER;
+            case BETA -> BADGE_CHAR_BETA;
+            default -> BADGE_CHAR;
         };
+    }
+
+    private static boolean containsAnyBadge(String raw) {
+        return raw.contains(BADGE_CHAR)
+                || raw.contains(BADGE_CHAR_OWNER)
+                || raw.contains(BADGE_CHAR_BETA);
     }
 
     public Text decorateNametag(AbstractClientPlayerEntity target, Text original) {
@@ -65,7 +69,7 @@ public class NametagsModule extends Module {
             return original;
         }
         String raw = original.getString();
-        if (raw == null || raw.isEmpty() || raw.contains(BADGE_CHAR)) {
+        if (raw == null || raw.isEmpty() || containsAnyBadge(raw)) {
             return original;
         }
 
@@ -90,7 +94,7 @@ public class NametagsModule extends Module {
         }
 
         return Text.empty()
-                .append(Text.literal(BADGE_CHAR).setStyle(styleForRole(role)))
+                .append(Text.literal(badgeCharForRole(role)).setStyle(BADGE_STYLE))
                 .append(Text.literal(" "))
                 .append(original);
     }

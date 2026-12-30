@@ -73,6 +73,7 @@ import {
   type ScreenshotItem,
   type SkinPreset,
 } from './lib/tauri';
+import { getSkyRole, getSkyRoleBadgeClass, getSkyRoleLabel } from './lib/roles';
 
 type MainSection = 'home' | 'instances' | 'instance-detail' | 'discover' | 'skins' | 'settings';
 type ProfileDetailTab = ContentType | 'screenshots' | 'settings';
@@ -2519,6 +2520,17 @@ export default function App() {
                   <span className="text-xs font-semibold text-white max-w-[110px] truncate">
                     {activeAccount.username}
                   </span>
+                  {(() => {
+                    const role = getSkyRole(activeAccount);
+                    const label = getSkyRoleLabel(role, true);
+                    return label ? (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-[4px] text-[9px] font-bold tracking-wide leading-none ${getSkyRoleBadgeClass(role)}`}
+                      >
+                        {label}
+                      </span>
+                    ) : null;
+                  })()}
                   <span className="text-[10px] text-zinc-400 hidden sm:inline">
                     · {activeAccount.accountType === 'msa' ? 'Microsoft' : 'Offline'}
                   </span>
@@ -3850,8 +3862,19 @@ export default function App() {
                       </div>
 
                       {activeAccount?.accountType === 'msa' ? (
-                        <span className="hidden sm:inline text-xs text-zinc-300 font-medium whitespace-nowrap">
-                          {activeAccount.username}
+                        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-300 font-medium whitespace-nowrap">
+                          <span>{activeAccount.username}</span>
+                          {(() => {
+                            const role = getSkyRole(activeAccount);
+                            const label = getSkyRoleLabel(role, false);
+                            return label ? (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold leading-none ${getSkyRoleBadgeClass(role)}`}
+                              >
+                                {label}
+                              </span>
+                            ) : null;
+                          })()}
                         </span>
                       ) : (
                         <button
@@ -4980,8 +5003,21 @@ export default function App() {
                           refreshNonce={skinRefreshNonce}
                         />
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-white truncate">
-                            {acc.username}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-semibold text-white truncate">
+                              {acc.username}
+                            </span>
+                            {(() => {
+                              const role = getSkyRole(acc);
+                              const label = getSkyRoleLabel(role, false);
+                              return label ? (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold leading-none shrink-0 ${getSkyRoleBadgeClass(role)}`}
+                                >
+                                  {label}
+                                </span>
+                              ) : null;
+                            })()}
                           </div>
                           <div className="text-[11px] text-zinc-400">
                             {acc.accountType === 'msa' ? 'Microsoft Account' : 'Offline Account'}

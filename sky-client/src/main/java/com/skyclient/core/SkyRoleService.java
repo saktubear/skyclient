@@ -13,14 +13,14 @@ import java.util.UUID;
 public final class SkyRoleService {
     // RED icon (#E53935)
     // Add Owner usernames or UUIDs in quotes, separated by commas:
-    //   "SkyInSilence"
     public static final Set<String> OWNERS = Set.of(
+            "SkyInSilence"
     );
 
     // BLUE icon (#3B82F6)
     // Add Beta Tester usernames or UUIDs in quotes, separated by commas:
-    //   "Lynokis"
     public static final Set<String> BETA_TESTERS = Set.of(
+            "Lynokis"
     );
 
     public enum Role {
