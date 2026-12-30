@@ -40,7 +40,11 @@ public class SkyClientMenuScreen extends Screen {
         FilterTab(String label) { this.label = label; }
     }
     private enum SortMode { DEFAULT, AZ, ENABLED }
-    private enum OptionsTab { OPTIONS, APPEARANCE }
+    private enum OptionsTab {
+        OPTIONS("SETTINGS"), APPEARANCE("STYLE");
+        final String label;
+        OptionsTab(String label) { this.label = label; }
+    }
 
     private final Screen returnScreen;
     private final boolean openedDirectToElement;
@@ -55,6 +59,7 @@ public class SkyClientMenuScreen extends Screen {
     private Module optionsModule = null;
     private HudElement optionsHudElement = null;
     private OptionsTab optionsTab = OptionsTab.OPTIONS;
+    private String hoveredSettingDesc = null;
 
     // Cached filtered module list (zero per-frame allocations)
     private List<Module> cachedFiltered = new ArrayList<>();
@@ -711,66 +716,123 @@ public class SkyClientMenuScreen extends Screen {
         if (optionsHudElement != null) {
             int tx = cx + 10;
             for (OptionsTab ot : OptionsTab.values()) {
-                int tw = 88;
+                int tw = 82;
                 boolean act = optionsTab == ot;
                 UiWidgets.drawButton(ctx, this.font, tx, cy + 46, tw, 18,
-                        ot.name(), act ? accent : 0xD8202328, act ? accent : UiWidgets.BORDER_SUBTLE,
+                        ot.label, act ? accent : 0xD8202328, act ? accent : UiWidgets.BORDER_SUBTLE,
                         act ? UiWidgets.contrastInk(accent) : UiWidgets.TEXT_MUTED);
                 tx += tw + 6;
             }
-            UiWidgets.drawButton(ctx, this.font, cx + cw - 128, cy + 46, 118, 18,
-                    "COPY STYLE TO ALL", 0xD8202328, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
-            listY = cy + 70;
+            if (optionsTab == OptionsTab.APPEARANCE) {
+                UiWidgets.drawButton(ctx, this.font, cx + cw - 128, cy + 46, 118, 18,
+                        "COPY STYLE TO ALL", 0xD8202328, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
+            }
+            ctx.fill(cx + 10, cy + 67, cx + cw - 10, cy + 68, UiWidgets.BORDER_SUBTLE);
+            listY = cy + 72;
         } else {
             ctx.fill(cx + 10, cy + 46, cx + cw - 10, cy + 47, UiWidgets.BORDER_SUBTLE);
             listY = cy + 52;
         }
 
-        int listH = cy + ch - listY - 8;
+        boolean showModuleOpts = optionsHudElement == null || optionsTab == OptionsTab.OPTIONS;
+        int listH = cy + ch - listY - (showModuleOpts ? 22 : 8);
         int totalH = computeOptionsHeight();
         maxScroll = Math.max(0, totalH - listH);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
+
+        hoveredSettingDesc = null;
 
         ctx.enableScissor(cx, listY, cx + cw, listY + listH);
         int y = listY - (int) Math.round(scrollOffset);
         int rowW = cw - 24;
         int rowX = cx + 10;
 
-        boolean showModuleOpts = optionsHudElement == null || optionsTab == OptionsTab.OPTIONS;
-
         if (showModuleOpts) {
-            boolean hasModSettings = optionsModule != null && !optionsModule.getSettings().isEmpty();
-            if (hasModSettings) {
-                UiWidgets.drawSmoothBold(ctx, this.font, "MODULE SETTINGS", rowX, y + 2, accent, false);
-                y += 16;
+            List<KeybindSetting> keys = new ArrayList<>();
+            List<BooleanSetting> bools = new ArrayList<>();
+            List<EnumSetting<?>> enums = new ArrayList<>();
+            List<NumberSetting> nums = new ArrayList<>();
+            List<ColorSetting> cols = new ArrayList<>();
+            collectGroupedSettings(optionsModule, keys, bools, enums, nums, cols);
 
-                for (Setting<?> s : optionsModule.getSettings()) {
-                    if (y + 30 >= listY && y <= listY + listH) {
-                        renderSingleSetting(ctx, s, rowX, y, rowW, mouseX, mouseY, accent, lowDetail);
+            boolean anyVisible = !keys.isEmpty() || !bools.isEmpty() || !enums.isEmpty() || !nums.isEmpty() || !cols.isEmpty();
+            if (!anyVisible) {
+                String emptyMsg = optionsHudElement != null
+                        ? "No extra behavior settings. Customize look in the STYLE tab."
+                        : "No extra settings for this module.";
+                UiWidgets.drawSmooth(ctx, this.font, emptyMsg, rowX, y + 10, UiWidgets.TEXT_MUTED, false);
+            } else {
+                boolean hasPrev = false;
+                if (!keys.isEmpty()) {
+                    if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "KEYBINDS", rowX, y, rowW, accent);
+                    y += 16;
+                    for (KeybindSetting ks : keys) {
+                        if (rowVisible(y, listY, listH)) {
+                            if (UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24)) hoveredSettingDesc = ks.getDescription();
+                            renderSingleSetting(ctx, ks, rowX, y, rowW, mouseX, mouseY, accent, lowDetail);
+                        }
+                        y += 28;
                     }
-                    y += 30;
+                    hasPrev = true;
                 }
-            }
-            if (optionsHudElement != null) {
-                if (hasModSettings) y += 6;
-                if (y + 16 >= listY && y <= listY + listH) {
-                    UiWidgets.drawSmoothBold(ctx, this.font, "HUD TEXT & COLOR", rowX, y + 2, accent, false);
+                if (!bools.isEmpty() || !enums.isEmpty()) {
+                    if (hasPrev) y += 6;
+                    if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "OPTIONS", rowX, y, rowW, accent);
+                    y += 16;
+                    int halfW = (rowW - 8) / 2;
+                    for (int i = 0; i < bools.size(); i += 2) {
+                        BooleanSetting left = bools.get(i);
+                        BooleanSetting right = (i + 1 < bools.size()) ? bools.get(i + 1) : null;
+                        int lw = (right != null) ? halfW : rowW;
+                        if (rowVisible(y, listY, listH)) {
+                            boolean hovL = UiWidgets.hit(mouseX, mouseY, rowX, y, lw, 24);
+                            if (hovL) hoveredSettingDesc = left.getDescription();
+                            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, lw, 24,
+                                    left.getName(), left.getValue(), hovL, accent);
+                            if (right != null) {
+                                int rx = rowX + halfW + 8;
+                                boolean hovR = UiWidgets.hit(mouseX, mouseY, rx, y, halfW, 24);
+                                if (hovR) hoveredSettingDesc = right.getDescription();
+                                UiWidgets.drawToggleRow(ctx, this.font, rx, y, halfW, 24,
+                                        right.getName(), right.getValue(), hovR, accent);
+                            }
+                        }
+                        y += 28;
+                    }
+                    for (EnumSetting<?> es : enums) {
+                        if (rowVisible(y, listY, listH)) {
+                            if (UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24)) hoveredSettingDesc = es.getDescription();
+                            renderSingleSetting(ctx, es, rowX, y, rowW, mouseX, mouseY, accent, lowDetail);
+                        }
+                        y += 28;
+                    }
+                    hasPrev = true;
                 }
-                y += 16;
-                if (rowVisible(y, listY, listH)) {
-                    UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
-                            "Text Drop Shadow", optionsHudElement.isTextShadow(),
-                            UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
+                if (!nums.isEmpty()) {
+                    if (hasPrev) y += 6;
+                    if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "VALUES", rowX, y, rowW, accent);
+                    y += 16;
+                    for (NumberSetting ns : nums) {
+                        if (rowVisible(y, listY, listH)) {
+                            if (UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24)) hoveredSettingDesc = ns.getDescription();
+                            renderSingleSetting(ctx, ns, rowX, y, rowW, mouseX, mouseY, accent, lowDetail);
+                        }
+                        y += 28;
+                    }
+                    hasPrev = true;
                 }
-                y += 28;
-                if (rowVisible(y, listY, listH)) {
-                    drawSwatchRow(ctx, rowX, y, rowW, "Text Color", optionsHudElement.getTextColor(),
-                            ColorSetting.PALETTE_PRESETS, true, optionsHudElement.isUseThemeColor(), accent, lowDetail);
+                if (!cols.isEmpty()) {
+                    if (hasPrev) y += 6;
+                    if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "COLORS", rowX, y, rowW, accent);
+                    y += 16;
+                    for (ColorSetting cs : cols) {
+                        if (rowVisible(y, listY, listH)) {
+                            if (UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24)) hoveredSettingDesc = cs.getDescription();
+                            renderSingleSetting(ctx, cs, rowX, y, rowW, mouseX, mouseY, accent, lowDetail);
+                        }
+                        y += 28;
+                    }
                 }
-                y += 28;
-            } else if (!hasModSettings) {
-                UiWidgets.drawSmooth(ctx, this.font, "No extra options for this module.",
-                        rowX, y + 8, UiWidgets.TEXT_MUTED, false);
             }
         } else {
             renderAppearanceSettings(ctx, rowX, y, rowW, listY, listH, mouseX, mouseY, accent, lowDetail);
@@ -778,6 +840,120 @@ public class SkyClientMenuScreen extends Screen {
 
         ctx.disableScissor();
         drawScrollbar(ctx, cx + cw - 6, listY, listH);
+
+        if (showModuleOpts) {
+            int hintY = cy + ch - 18;
+            ctx.fill(cx + 10, hintY - 2, cx + cw - 10, hintY - 1, UiWidgets.BORDER_SUBTLE);
+            String hintText = (hoveredSettingDesc != null && !hoveredSettingDesc.isEmpty())
+                    ? hoveredSettingDesc
+                    : "Hover any setting for details.";
+            int hintCol = (hoveredSettingDesc != null && !hoveredSettingDesc.isEmpty())
+                    ? UiWidgets.TEXT_SECONDARY
+                    : UiWidgets.TEXT_MUTED;
+            UiWidgets.drawSmooth(ctx, this.font,
+                    UiWidgets.cachedTrimSmooth(this.font, hintText, cw - 24),
+                    cx + 10, hintY + 3, hintCol, false);
+        }
+    }
+
+    private void drawSectionHeader(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int accent) {
+        UiWidgets.drawSmoothBold(ctx, this.font, label, x, y + 2, accent, false);
+        int lw = UiWidgets.smoothWidth(this.font, label);
+        if (x + lw + 8 < x + w) {
+            ctx.fill(x + lw + 8, y + 6, x + w, y + 7, UiWidgets.BORDER_SUBTLE);
+        }
+    }
+
+    private void collectGroupedSettings(Module m,
+                                        List<KeybindSetting> keys,
+                                        List<BooleanSetting> bools,
+                                        List<EnumSetting<?>> enums,
+                                        List<NumberSetting> nums,
+                                        List<ColorSetting> cols) {
+        if (m == null) return;
+        for (Setting<?> s : m.getSettings()) {
+            if (!isSettingVisible(m, s)) continue;
+            if (s instanceof KeybindSetting ks) keys.add(ks);
+            else if (s instanceof BooleanSetting bs) bools.add(bs);
+            else if (s instanceof EnumSetting<?> es) enums.add(es);
+            else if (s instanceof NumberSetting ns) nums.add(ns);
+            else if (s instanceof ColorSetting cs) cols.add(cs);
+        }
+    }
+
+    private boolean getBoolSetting(Module m, String id, boolean fallback) {
+        if (m == null) return fallback;
+        for (Setting<?> s : m.getSettings()) {
+            if (s instanceof BooleanSetting bs && s.getId().equals(id)) {
+                return bs.getValue();
+            }
+        }
+        return fallback;
+    }
+
+    private boolean isSettingVisible(Module m, Setting<?> s) {
+        if (m == null || s == null) return true;
+        String mid = m.getId();
+        String sid = s.getId();
+        switch (mid) {
+            case "fps":
+                if ("lowFpsThreshold".equals(sid)) return getBoolSetting(m, "dynamicColor", false);
+                break;
+            case "saturation":
+                if ("outlineOnly".equals(sid) || "saturationColor".equals(sid)) return getBoolSetting(m, "showOverlay", true);
+                if ("previewColor".equals(sid)) return getBoolSetting(m, "showFoodPreview", true);
+                if ("exhaustionColor".equals(sid)) return getBoolSetting(m, "showExhaustion", true);
+                if ("overlayOpacity".equals(sid)) {
+                    return getBoolSetting(m, "showOverlay", true)
+                            || getBoolSetting(m, "showFoodPreview", true)
+                            || getBoolSetting(m, "showExhaustion", true);
+                }
+                break;
+            case "hitboxes":
+                if ("eyeColor".equals(sid)) return getBoolSetting(m, "eyeLine", false);
+                if ("lookColor".equals(sid)) return getBoolSetting(m, "lookVector", false);
+                break;
+            case "crosshair":
+                if ("color".equals(sid)) return !getBoolSetting(m, "keepVanillaColor", true);
+                break;
+            case "zoom":
+                if ("zoomSpeed".equals(sid)) return getBoolSetting(m, "smooth", true);
+                if ("rememberScroll".equals(sid)) return getBoolSetting(m, "scrollAdjust", false);
+                break;
+            case "toggle_sprint":
+                if ("sprintKey".equals(sid)) return !getBoolSetting(m, "alwaysAutoSprint", true);
+                break;
+            case "shulker_tooltips":
+                if ("requireHoldKey".equals(sid) || "tintByColor".equals(sid)
+                        || "showTitle".equals(sid) || "showEmpty".equals(sid)) {
+                    return getBoolSetting(m, "visualGrid", true);
+                }
+                if ("previewKey".equals(sid)) {
+                    return getBoolSetting(m, "visualGrid", true) && getBoolSetting(m, "requireHoldKey", true);
+                }
+                break;
+            case "waypoints":
+                if ("showName".equals(sid) || "showDistance".equals(sid) || "showBeaconBeam".equals(sid)
+                        || "edgeClamp".equals(sid) || "maxDistance".equals(sid)
+                        || "markerScale".equals(sid) || "markerOpacity".equals(sid)) {
+                    return getBoolSetting(m, "showInWorld", true);
+                }
+                break;
+            case "media_player":
+                if ("accentProgress".equals(sid)) return getBoolSetting(m, "showProgressBar", true);
+                break;
+            case "scoreboard_pos":
+                if ("offsetX".equals(sid) || "offsetY".equals(sid) || "scale".equals(sid)) {
+                    return !getBoolSetting(m, "hide", false);
+                }
+                break;
+            case "client_theme":
+                if ("gridSize".equals(sid)) return getBoolSetting(m, "snapGrid", true);
+                break;
+            default:
+                break;
+        }
+        return true;
     }
 
     private void renderSingleSetting(GuiGraphicsExtractor ctx, Setting<?> s, int rowX, int y, int rowW,
@@ -787,14 +963,21 @@ public class SkyClientMenuScreen extends Screen {
                     bs.getName(), bs.getValue(), UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
         } else if (s instanceof NumberSetting ns) {
             double norm = (ns.getValue() - ns.getMin()) / Math.max(0.0001, ns.getMax() - ns.getMin());
+            boolean hov = draggingSlider == ns || UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24);
             UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    ns.getName(), ns.formatValue(), norm, draggingSlider == ns, accent);
+                    ns.getName(), ns.formatValue(), norm, hov, accent);
         } else if (s instanceof EnumSetting<?> es) {
-            RenderUtils.drawCardBox(ctx, rowX, y, rowW, 24, 4, UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, lowDetail);
-            UiWidgets.drawSmooth(ctx, this.font, es.getName(), rowX + 9, y + 8, UiWidgets.TEXT_PRIMARY, false);
-            String val = es.getValue().name();
-            int bw = Math.max(76, UiWidgets.smoothWidth(this.font, val) + 18);
-            UiWidgets.drawButton(ctx, this.font, rowX + rowW - bw - 4, y + 3, bw, 18, val,
+            boolean hov = UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24);
+            RenderUtils.drawCardBox(ctx, rowX, y, rowW, 24, 4,
+                    hov ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD,
+                    hov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, lowDetail);
+            String val = "< " + es.getValue().name() + " >";
+            int bw = Math.max(84, UiWidgets.smoothWidth(this.font, val) + 16);
+            int bx = rowX + rowW - bw - 4;
+            UiWidgets.drawSmooth(ctx, this.font,
+                    UiWidgets.cachedTrimSmooth(this.font, es.getName(), Math.max(40, bx - rowX - 16)),
+                    rowX + 9, y + 8, UiWidgets.TEXT_PRIMARY, false);
+            UiWidgets.drawButton(ctx, this.font, bx, y + 3, bw, 18, val,
                     0xE6252930, UiWidgets.BORDER_STRONG, UiWidgets.TEXT_PRIMARY);
         } else if (s instanceof ColorSetting cs) {
             drawSwatchRow(ctx, rowX, y, rowW, cs.getName(), cs.getValue(), ColorSetting.PALETTE_PRESETS, false, false, accent, lowDetail);
@@ -805,150 +988,144 @@ public class SkyClientMenuScreen extends Screen {
 
     private void renderAppearanceSettings(GuiGraphicsExtractor ctx, int rowX, int y, int rowW, int listY, int listH,
                                           int mouseX, int mouseY, int accent, boolean lowDetail) {
-        // Quick Style Preset bar
-        UiWidgets.drawSmoothBold(ctx, this.font, "QUICK STYLE PRESETS", rowX, y + 2, accent, false);
-        y += 15;
-        int pw = (rowW - 18) / 4;
-        for (int i = 0; i < QUICK_STYLE_KEYS.length; i++) {
-            int px = rowX + i * (pw + 6);
-            boolean hov = UiWidgets.hit(mouseX, mouseY, px, y, pw, 20);
-            UiWidgets.drawButton(ctx, this.font, px, y, pw, 20, QUICK_STYLE_KEYS[i],
-                    hov ? 0xE8323640 : UiWidgets.BG_CARD, hov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+        int halfW = (rowW - 8) / 2;
+        int rightX = rowX + halfW + 8;
+
+        // PRESETS
+        if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "PRESETS", rowX, y, rowW, accent);
+        y += 16;
+        if (rowVisible(y, listY, listH)) {
+            int pw = (rowW - 18) / 4;
+            for (int i = 0; i < QUICK_STYLE_KEYS.length; i++) {
+                int px = rowX + i * (pw + 6);
+                boolean hov = UiWidgets.hit(mouseX, mouseY, px, y, pw, 20);
+                UiWidgets.drawButton(ctx, this.font, px, y, pw, 20, QUICK_STYLE_KEYS[i],
+                        hov ? 0xE8323640 : UiWidgets.BG_CARD, hov ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+            }
         }
         y += 28;
 
-        // Visible on HUD
+        // TEXT
+        y += 6;
+        if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "TEXT", rowX, y, rowW, accent);
+        y += 16;
         if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
-                    "Visible on HUD", optionsHudElement.isVisible(),
-                    UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
-        }
-        y += 28;
-
-        // Show Background
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
-                    "Show Background", optionsHudElement.isShowBackground(),
-                    UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
-        }
-        y += 28;
-
-        // Background Color
-        if (rowVisible(y, listY, listH)) {
-            drawSwatchRow(ctx, rowX, y, rowW, "Background Color", optionsHudElement.getBackgroundColor(),
-                    ColorSetting.BG_PALETTE_PRESETS, true, optionsHudElement.isUseThemeBackground(), accent, lowDetail);
-        }
-        y += 28;
-
-        // Background Opacity
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Background Opacity", Math.round(optionsHudElement.getBackgroundOpacity() * 100) + "%",
-                    optionsHudElement.getBackgroundOpacity(), activeHudSlider == 0, accent);
-        }
-        y += 28;
-
-        // Show Border
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
-                    "Show Border", optionsHudElement.isShowBorder(),
-                    UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
-        }
-        y += 28;
-
-        // Border Color
-        if (rowVisible(y, listY, listH)) {
-            drawSwatchRow(ctx, rowX, y, rowW, "Border Color", optionsHudElement.getBorderColor(),
-                    ColorSetting.PALETTE_PRESETS, false, false, accent, lowDetail);
-        }
-        y += 28;
-
-        // Border Opacity
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Border Opacity", Math.round(optionsHudElement.getBorderOpacity() * 100) + "%",
-                    (optionsHudElement.getBorderOpacity() - 0.1) / 0.9, activeHudSlider == 4, accent);
-        }
-        y += 28;
-
-        // Corner Radius
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Corner Radius", optionsHudElement.getCornerRadius() + " px",
-                    optionsHudElement.getCornerRadius() / 8.0, activeHudSlider == 3, accent);
-        }
-        y += 28;
-
-        // Padding X
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Horizontal Padding", optionsHudElement.getPaddingX() + " px",
-                    (optionsHudElement.getPaddingX() - 2) / 12.0, activeHudSlider == 5, accent);
-        }
-        y += 28;
-
-        // Padding Y
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Vertical Padding", optionsHudElement.getPaddingY() + " px",
-                    (optionsHudElement.getPaddingY() - 1) / 9.0, activeHudSlider == 6, accent);
-        }
-        y += 28;
-
-        // Scale X
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Scale X", String.format(Locale.ROOT, "%.2fx", optionsHudElement.getScaleX()),
-                    (optionsHudElement.getScaleX() - 0.5) / 2.0, activeHudSlider == 7, accent);
-        }
-        y += 28;
-
-        // Scale Y
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Scale Y", String.format(Locale.ROOT, "%.2fx", optionsHudElement.getScaleY()),
-                    (optionsHudElement.getScaleY() - 0.5) / 2.0, activeHudSlider == 8, accent);
-        }
-        y += 28;
-
-        // Overall Opacity
-        if (rowVisible(y, listY, listH)) {
-            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
-                    "Element Opacity", Math.round(optionsHudElement.getOpacity() * 100) + "%",
-                    (optionsHudElement.getOpacity() - 0.1) / 0.9, activeHudSlider == 1, accent);
-        }
-        y += 28;
-
-        // Text Size
-        if (rowVisible(y, listY, listH)) {
+            boolean hov = activeHudSlider == 2 || UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24);
             UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
                     "Text Size", String.format(Locale.ROOT, "%.2fx", optionsHudElement.getTextSize()),
-                    (optionsHudElement.getTextSize() - 0.6) / 1.4, activeHudSlider == 2, accent);
+                    (optionsHudElement.getTextSize() - 0.6) / 1.4, hov, accent);
         }
         y += 28;
-
-        // Text Shadow toggle
+        if (rowVisible(y, listY, listH)) {
+            drawSwatchRow(ctx, rowX, y, rowW, "Text Color", optionsHudElement.getTextColor(),
+                    ColorSetting.PALETTE_PRESETS, true, optionsHudElement.isUseThemeColor(), accent, lowDetail);
+        }
+        y += 28;
         if (rowVisible(y, listY, listH)) {
             UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
                     "Text Drop Shadow", optionsHudElement.isTextShadow(),
                     UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
         }
         y += 28;
-
-        // Text Color
         if (rowVisible(y, listY, listH)) {
-            drawSwatchRow(ctx, rowX, y, rowW, "Text Color", optionsHudElement.getTextColor(),
-                    ColorSetting.PALETTE_PRESETS, true, optionsHudElement.isUseThemeColor(), accent, lowDetail);
+            boolean hovAlign = UiWidgets.hit(mouseX, mouseY, rowX, y, halfW, 22);
+            boolean hovFont = UiWidgets.hit(mouseX, mouseY, rightX, y, halfW, 22);
+            UiWidgets.drawButton(ctx, this.font, rowX, y, halfW, 22,
+                    "Align: " + optionsHudElement.getAlignment().getLabel(),
+                    hovAlign ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD,
+                    hovAlign ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+            UiWidgets.drawButton(ctx, this.font, rightX, y, halfW, 22,
+                    "Font: " + optionsHudElement.getFontStyle().getLabel(),
+                    hovFont ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD,
+                    hovFont ? UiWidgets.BORDER_STRONG : UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+        }
+        y += 30;
+
+        // BACKGROUND
+        y += 6;
+        if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "BACKGROUND", rowX, y, rowW, accent);
+        y += 16;
+        if (rowVisible(y, listY, listH)) {
+            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
+                    "Show Background", optionsHudElement.isShowBackground(),
+                    UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
         }
         y += 28;
+        if (optionsHudElement.isShowBackground()) {
+            if (rowVisible(y, listY, listH)) {
+                drawSwatchRow(ctx, rowX, y, rowW, "Background Color", optionsHudElement.getBackgroundColor(),
+                        ColorSetting.BG_PALETTE_PRESETS, true, optionsHudElement.isUseThemeBackground(), accent, lowDetail);
+            }
+            y += 28;
+            if (rowVisible(y, listY, listH)) {
+                boolean hov = activeHudSlider == 0 || UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24);
+                UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
+                        "Background Opacity", Math.round(optionsHudElement.getBackgroundOpacity() * 100) + "%",
+                        optionsHudElement.getBackgroundOpacity(), hov, accent);
+            }
+            y += 28;
+        }
 
-        // Alignment + Font Style
+        // BORDER
+        y += 6;
+        if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "BORDER", rowX, y, rowW, accent);
+        y += 16;
         if (rowVisible(y, listY, listH)) {
-            int halfW = (rowW - 8) / 2;
-            UiWidgets.drawButton(ctx, this.font, rowX, y, halfW, 22,
-                    "Align: " + optionsHudElement.getAlignment().getLabel(), UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
-            UiWidgets.drawButton(ctx, this.font, rowX + halfW + 8, y, halfW, 22,
-                    "Font: " + optionsHudElement.getFontStyle().getLabel(), UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
+            UiWidgets.drawToggleRow(ctx, this.font, rowX, y, rowW, 24,
+                    "Show Border", optionsHudElement.isShowBorder(),
+                    UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24), accent);
+        }
+        y += 28;
+        if (optionsHudElement.isShowBorder()) {
+            if (rowVisible(y, listY, listH)) {
+                drawSwatchRow(ctx, rowX, y, rowW, "Border Color", optionsHudElement.getBorderColor(),
+                        ColorSetting.PALETTE_PRESETS, false, false, accent, lowDetail);
+            }
+            y += 28;
+            if (rowVisible(y, listY, listH)) {
+                boolean hov = activeHudSlider == 4 || UiWidgets.hit(mouseX, mouseY, rowX, y, rowW, 24);
+                UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, rowW, 22,
+                        "Border Opacity", Math.round(optionsHudElement.getBorderOpacity() * 100) + "%",
+                        (optionsHudElement.getBorderOpacity() - 0.1) / 0.9, hov, accent);
+            }
+            y += 28;
+        }
+
+        // LAYOUT (paired 2-column sliders)
+        y += 6;
+        if (rowVisible(y, listY, listH)) drawSectionHeader(ctx, "LAYOUT", rowX, y, rowW, accent);
+        y += 16;
+        if (rowVisible(y, listY, listH)) {
+            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, halfW, 22,
+                    "Element Opacity", Math.round(optionsHudElement.getOpacity() * 100) + "%",
+                    (optionsHudElement.getOpacity() - 0.1) / 0.9,
+                    activeHudSlider == 1 || UiWidgets.hit(mouseX, mouseY, rowX, y, halfW, 24), accent);
+            UiWidgets.drawSlider(ctx, this.font, rightX, y + 2, halfW, 22,
+                    "Corner Radius", optionsHudElement.getCornerRadius() + " px",
+                    optionsHudElement.getCornerRadius() / 8.0,
+                    activeHudSlider == 3 || UiWidgets.hit(mouseX, mouseY, rightX, y, halfW, 24), accent);
+        }
+        y += 28;
+        if (rowVisible(y, listY, listH)) {
+            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, halfW, 22,
+                    "Padding X", optionsHudElement.getPaddingX() + " px",
+                    (optionsHudElement.getPaddingX() - 2) / 12.0,
+                    activeHudSlider == 5 || UiWidgets.hit(mouseX, mouseY, rowX, y, halfW, 24), accent);
+            UiWidgets.drawSlider(ctx, this.font, rightX, y + 2, halfW, 22,
+                    "Padding Y", optionsHudElement.getPaddingY() + " px",
+                    (optionsHudElement.getPaddingY() - 1) / 9.0,
+                    activeHudSlider == 6 || UiWidgets.hit(mouseX, mouseY, rightX, y, halfW, 24), accent);
+        }
+        y += 28;
+        if (rowVisible(y, listY, listH)) {
+            UiWidgets.drawSlider(ctx, this.font, rowX, y + 2, halfW, 22,
+                    "Scale X", String.format(Locale.ROOT, "%.2fx", optionsHudElement.getScaleX()),
+                    (optionsHudElement.getScaleX() - 0.5) / 2.0,
+                    activeHudSlider == 7 || UiWidgets.hit(mouseX, mouseY, rowX, y, halfW, 24), accent);
+            UiWidgets.drawSlider(ctx, this.font, rightX, y + 2, halfW, 22,
+                    "Scale Y", String.format(Locale.ROOT, "%.2fx", optionsHudElement.getScaleY()),
+                    (optionsHudElement.getScaleY() - 0.5) / 2.0,
+                    activeHudSlider == 8 || UiWidgets.hit(mouseX, mouseY, rightX, y, halfW, 24), accent);
         }
     }
 
@@ -958,15 +1135,42 @@ public class SkyClientMenuScreen extends Screen {
 
     private int computeOptionsHeight() {
         if (optionsHudElement == null || optionsTab == OptionsTab.OPTIONS) {
-            int count = (optionsModule != null) ? optionsModule.getSettings().size() : 0;
-            int h = count > 0 ? (16 + count * 30) : 0;
-            if (optionsHudElement != null) {
-                if (count > 0) h += 6;
-                h += 16 + 28 * 2;
+            List<KeybindSetting> keys = new ArrayList<>();
+            List<BooleanSetting> bools = new ArrayList<>();
+            List<EnumSetting<?>> enums = new ArrayList<>();
+            List<NumberSetting> nums = new ArrayList<>();
+            List<ColorSetting> cols = new ArrayList<>();
+            collectGroupedSettings(optionsModule, keys, bools, enums, nums, cols);
+
+            int h = 0;
+            boolean hasPrev = false;
+            if (!keys.isEmpty()) {
+                h += 16 + keys.size() * 28;
+                hasPrev = true;
             }
-            return Math.max(40, h + 14);
+            if (!bools.isEmpty() || !enums.isEmpty()) {
+                if (hasPrev) h += 6;
+                int boolRows = (bools.size() + 1) / 2;
+                h += 16 + boolRows * 28 + enums.size() * 28;
+                hasPrev = true;
+            }
+            if (!nums.isEmpty()) {
+                if (hasPrev) h += 6;
+                h += 16 + nums.size() * 28;
+                hasPrev = true;
+            }
+            if (!cols.isEmpty()) {
+                if (hasPrev) h += 6;
+                h += 16 + cols.size() * 28;
+            }
+            return Math.max(40, h + 10);
         }
-        return 15 + 28 + 17 * 28 + 12;
+        int h = 16 + 28; // PRESETS
+        h += 6 + 16 + 28 * 3 + 30; // TEXT
+        h += 6 + 16 + 28 + (optionsHudElement.isShowBackground() ? 56 : 0); // BACKGROUND
+        h += 6 + 16 + 28 + (optionsHudElement.isShowBorder() ? 56 : 0); // BORDER
+        h += 6 + 16 + 28 * 3; // LAYOUT
+        return h + 10;
     }
 
     private void renderWaypointsTab(GuiGraphicsExtractor ctx, int mouseX, int mouseY, int cx, int cy, int cw, int ch, int accent, boolean lowDetail) {
@@ -1243,11 +1447,12 @@ public class SkyClientMenuScreen extends Screen {
         boolean hovered = UiWidgets.hit(mouseX, mouseY, x, y, w, 24);
         RenderUtils.drawCardBox(ctx, x, y, w, 24, 4, hovered ? UiWidgets.BG_CARD_HOVER : UiWidgets.BG_CARD,
                 listening ? 0xAAFFFFFF : UiWidgets.BORDER_SUBTLE, lowDetail);
-        UiWidgets.drawSmooth(ctx, this.font, ks.getName(), x + 9, y + 8, UiWidgets.TEXT_PRIMARY, false);
-
         String btnLabel = listening ? "Press key..." : ks.getDisplayName();
         int bw = Math.max(76, UiWidgets.smoothWidth(this.font, btnLabel) + 18);
         int bx = x + w - bw - 4;
+        UiWidgets.drawSmooth(ctx, this.font,
+                UiWidgets.cachedTrimSmooth(this.font, ks.getName(), Math.max(40, bx - x - 16)),
+                x + 9, y + 8, UiWidgets.TEXT_PRIMARY, false);
         int btnBg = listening ? 0xE6303540 : (ks.isUnbound() ? 0xD81B1E24 : 0xE6252930);
         int btnBorder = listening ? 0xAAFFFFFF : (ks.isUnbound() ? UiWidgets.BORDER_SUBTLE : UiWidgets.BORDER_STRONG);
         int btnText = listening ? UiWidgets.TEXT_PRIMARY : (ks.isUnbound() ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY);
@@ -1548,14 +1753,14 @@ public class SkyClientMenuScreen extends Screen {
             if (optionsHudElement != null) {
                 int tx = cx + 10;
                 for (OptionsTab ot : OptionsTab.values()) {
-                    if (UiWidgets.hit(mx, my, tx, cy + 46, 88, 18)) {
+                    if (UiWidgets.hit(mx, my, tx, cy + 46, 82, 18)) {
                         optionsTab = ot;
                         scrollOffset = 0;
                         return true;
                     }
-                    tx += 94;
+                    tx += 88;
                 }
-                if (UiWidgets.hit(mx, my, cx + cw - 128, cy + 46, 118, 18)) {
+                if (optionsTab == OptionsTab.APPEARANCE && UiWidgets.hit(mx, my, cx + cw - 128, cy + 46, 118, 18)) {
                     for (HudElement el : HudManager.getInstance().getElements()) {
                         el.copyStyleFrom(optionsHudElement);
                     }
@@ -1566,100 +1771,113 @@ public class SkyClientMenuScreen extends Screen {
             }
         }
 
-        int listY = (optionsHudElement != null) ? (cy + 70) : (cy + 52);
-        int listH = cy + ch - listY - 8;
+        boolean showModuleOpts = optionsHudElement == null || optionsTab == OptionsTab.OPTIONS;
+        int listY = (optionsHudElement != null) ? (cy + 72) : (cy + 52);
+        int listH = cy + ch - listY - (showModuleOpts ? 22 : 8);
         if (!UiWidgets.hit(mx, my, cx, listY, cw, listH)) return false;
 
         int y = listY - (int) Math.round(scrollOffset);
         int rowW = cw - 24;
         int rowX = cx + 10;
+        int halfW = (rowW - 8) / 2;
+        int rightX = rowX + halfW + 8;
 
-        boolean showModuleOpts = optionsHudElement == null || optionsTab == OptionsTab.OPTIONS;
         if (showModuleOpts) {
-            boolean hasModSettings = optionsModule != null && !optionsModule.getSettings().isEmpty();
-            if (hasModSettings) {
+            List<KeybindSetting> keys = new ArrayList<>();
+            List<BooleanSetting> bools = new ArrayList<>();
+            List<EnumSetting<?>> enums = new ArrayList<>();
+            List<NumberSetting> nums = new ArrayList<>();
+            List<ColorSetting> cols = new ArrayList<>();
+            collectGroupedSettings(optionsModule, keys, bools, enums, nums, cols);
+
+            boolean hasPrev = false;
+            if (!keys.isEmpty()) {
                 y += 16;
-                for (Setting<?> s : optionsModule.getSettings()) {
-                    if (UiWidgets.hit(mx, my, rowX, y, rowW, 26)) {
-                        if (s instanceof KeybindSetting ks) {
-                            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-                                commitKeybind(ks, InputConstants.UNKNOWN.getValue());
-                            } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-                                listeningKeybind = ks;
-                            }
-                            return true;
+                for (KeybindSetting ks : keys) {
+                    if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+                            commitKeybind(ks, InputConstants.UNKNOWN.getValue());
+                        } else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+                            listeningKeybind = ks;
                         }
-                        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
-                        if (s instanceof BooleanSetting bs) {
-                            bs.toggle();
-                            ConfigManager.getInstance().markDirty();
-                            return true;
-                        } else if (s instanceof NumberSetting ns) {
-                            draggingSlider = ns;
-                            sliderDragX = rowX;
-                            sliderDragW = rowW;
-                            applyNumberSlider(ns, mx);
-                            return true;
-                        } else if (s instanceof EnumSetting<?> es) {
-                            es.cycle();
-                            ConfigManager.getInstance().markDirty();
-                            return true;
-                        } else if (s instanceof ColorSetting cs) {
-                            if (hitCustomColorButton(mx, my, rowX, y, rowW, false)) {
-                                openColorPicker(cs.getName(), cs.getValue(), col -> {
-                                    cs.setValue(col);
-                                    if (optionsModule instanceof CrosshairModule cm && cs == cm.color) {
-                                        cm.keepVanillaColor.setValue(false);
-                                    }
-                                    HudManager.getInstance().markAllDirty();
-                                    ConfigManager.getInstance().markDirty();
-                                });
-                                return true;
-                            }
-                            int clicked = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, false);
-                            if (clicked >= 0) {
-                                cs.setValue(ColorSetting.PALETTE_PRESETS[clicked]);
+                        return true;
+                    }
+                    y += 28;
+                }
+                hasPrev = true;
+            }
+            if (!bools.isEmpty() || !enums.isEmpty()) {
+                if (hasPrev) y += 6;
+                y += 16;
+                for (int i = 0; i < bools.size(); i += 2) {
+                    BooleanSetting left = bools.get(i);
+                    BooleanSetting right = (i + 1 < bools.size()) ? bools.get(i + 1) : null;
+                    int lw = (right != null) ? halfW : rowW;
+                    if (button == InputConstants.MOUSE_BUTTON_LEFT && UiWidgets.hit(mx, my, rowX, y, lw, 24)) {
+                        left.toggle();
+                        ConfigManager.getInstance().markDirty();
+                        return true;
+                    }
+                    if (right != null && button == InputConstants.MOUSE_BUTTON_LEFT && UiWidgets.hit(mx, my, rightX, y, halfW, 24)) {
+                        right.toggle();
+                        ConfigManager.getInstance().markDirty();
+                        return true;
+                    }
+                    y += 28;
+                }
+                for (EnumSetting<?> es : enums) {
+                    if (button == InputConstants.MOUSE_BUTTON_LEFT && UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                        es.cycle();
+                        ConfigManager.getInstance().markDirty();
+                        return true;
+                    }
+                    y += 28;
+                }
+                hasPrev = true;
+            }
+            if (!nums.isEmpty()) {
+                if (hasPrev) y += 6;
+                y += 16;
+                for (NumberSetting ns : nums) {
+                    if (button == InputConstants.MOUSE_BUTTON_LEFT && UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                        draggingSlider = ns;
+                        sliderDragX = rowX;
+                        sliderDragW = rowW;
+                        applyNumberSlider(ns, mx);
+                        return true;
+                    }
+                    y += 28;
+                }
+                hasPrev = true;
+            }
+            if (!cols.isEmpty()) {
+                if (hasPrev) y += 6;
+                y += 16;
+                for (ColorSetting cs : cols) {
+                    if (button == InputConstants.MOUSE_BUTTON_LEFT && UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                        if (hitCustomColorButton(mx, my, rowX, y, rowW, false)) {
+                            openColorPicker(cs.getName(), cs.getValue(), col -> {
+                                cs.setValue(col);
                                 if (optionsModule instanceof CrosshairModule cm && cs == cm.color) {
                                     cm.keepVanillaColor.setValue(false);
                                 }
                                 HudManager.getInstance().markAllDirty();
                                 ConfigManager.getInstance().markDirty();
-                                return true;
+                            });
+                            return true;
+                        }
+                        int clicked = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, false);
+                        if (clicked >= 0) {
+                            cs.setValue(ColorSetting.PALETTE_PRESETS[clicked]);
+                            if (optionsModule instanceof CrosshairModule cm && cs == cm.color) {
+                                cm.keepVanillaColor.setValue(false);
                             }
+                            HudManager.getInstance().markAllDirty();
+                            ConfigManager.getInstance().markDirty();
+                            return true;
                         }
                     }
-                    y += 30;
-                }
-            }
-            if (button == InputConstants.MOUSE_BUTTON_LEFT && optionsHudElement != null) {
-                if (hasModSettings) y += 6;
-                y += 16;
-                if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
-                    optionsHudElement.setTextShadow(!optionsHudElement.isTextShadow());
-                    ConfigManager.getInstance().markDirty();
-                    return true;
-                }
-                y += 28;
-                if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
-                    if (hitThemeToggle(mx, my, rowX, y, rowW)) {
-                        optionsHudElement.setUseThemeColor(!optionsHudElement.isUseThemeColor());
-                        ConfigManager.getInstance().markDirty();
-                        return true;
-                    }
-                    if (hitCustomColorButton(mx, my, rowX, y, rowW, true)) {
-                        openColorPicker("Text Color", optionsHudElement.getTextColor(), col -> {
-                            optionsHudElement.setTextColor(col);
-                            optionsHudElement.setUseThemeColor(false);
-                            ConfigManager.getInstance().markDirty();
-                        });
-                        return true;
-                    }
-                    int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, true);
-                    if (idx >= 0) {
-                        optionsHudElement.setTextColor(ColorSetting.PALETTE_PRESETS[idx]);
-                        ConfigManager.getInstance().markDirty();
-                        return true;
-                    }
+                    y += 28;
                 }
             }
             return false;
@@ -1667,8 +1885,8 @@ public class SkyClientMenuScreen extends Screen {
 
         if (button != InputConstants.MOUSE_BUTTON_LEFT || optionsHudElement == null) return false;
 
-        // Quick style presets
-        y += 15;
+        // PRESETS
+        y += 16;
         int pw = (rowW - 18) / 4;
         for (int i = 0; i < QUICK_STYLE_KEYS.length; i++) {
             int px = rowX + i * (pw + 6);
@@ -1680,45 +1898,10 @@ public class SkyClientMenuScreen extends Screen {
         }
         y += 28;
 
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setVisible(!optionsHudElement.isVisible()); return true; } y += 28;
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setShowBackground(!optionsHudElement.isShowBackground()); return true; } y += 28;
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
-            if (hitThemeToggle(mx, my, rowX, y, rowW)) { optionsHudElement.setUseThemeBackground(!optionsHudElement.isUseThemeBackground()); return true; }
-            if (hitCustomColorButton(mx, my, rowX, y, rowW, true)) {
-                openColorPicker("Background Color", optionsHudElement.getBackgroundColor(), col -> {
-                    optionsHudElement.setBackgroundColor(col);
-                    optionsHudElement.setShowBackground(true);
-                    optionsHudElement.setUseThemeBackground(false);
-                    ConfigManager.getInstance().markDirty();
-                });
-                return true;
-            }
-            int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.BG_PALETTE_PRESETS, true);
-            if (idx >= 0) { optionsHudElement.setBackgroundColor(ColorSetting.BG_PALETTE_PRESETS[idx]); optionsHudElement.setShowBackground(true); return true; }
-        } y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 0)) return true; y += 28;
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setShowBorder(!optionsHudElement.isShowBorder()); return true; } y += 28;
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
-            if (hitCustomColorButton(mx, my, rowX, y, rowW, false)) {
-                openColorPicker("Border Color", optionsHudElement.getBorderColor(), col -> {
-                    optionsHudElement.setBorderColor(col);
-                    optionsHudElement.setShowBorder(true);
-                    ConfigManager.getInstance().markDirty();
-                });
-                return true;
-            }
-            int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, false);
-            if (idx >= 0) { optionsHudElement.setBorderColor(ColorSetting.PALETTE_PRESETS[idx]); optionsHudElement.setShowBorder(true); return true; }
-        } y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 4)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 3)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 5)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 6)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 7)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 8)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 1)) return true; y += 28;
-        if (startHudSlider(mx, my, rowX, y, rowW, 2)) return true; y += 28;
-        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setTextShadow(!optionsHudElement.isTextShadow()); ConfigManager.getInstance().markDirty(); return true; } y += 28;
+        // TEXT
+        y += 6 + 16;
+        if (startHudSlider(mx, my, rowX, y, rowW, 2)) return true;
+        y += 28;
         if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
             if (hitThemeToggle(mx, my, rowX, y, rowW)) { optionsHudElement.setUseThemeColor(!optionsHudElement.isUseThemeColor()); return true; }
             if (hitCustomColorButton(mx, my, rowX, y, rowW, true)) {
@@ -1731,19 +1914,78 @@ public class SkyClientMenuScreen extends Screen {
             }
             int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, true);
             if (idx >= 0) { optionsHudElement.setTextColor(ColorSetting.PALETTE_PRESETS[idx]); return true; }
-        } y += 28;
-
-        int halfW = (rowW - 8) / 2;
+        }
+        y += 28;
+        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setTextShadow(!optionsHudElement.isTextShadow()); ConfigManager.getInstance().markDirty(); return true; }
+        y += 28;
         if (UiWidgets.hit(mx, my, rowX, y, halfW, 22)) {
             HudAlignment[] vals = HudAlignment.values();
             optionsHudElement.setAlignment(vals[(optionsHudElement.getAlignment().ordinal() + 1) % vals.length]);
             return true;
         }
-        if (UiWidgets.hit(mx, my, rowX + halfW + 8, y, halfW, 22)) {
+        if (UiWidgets.hit(mx, my, rightX, y, halfW, 22)) {
             HudFontStyle[] vals = HudFontStyle.values();
             optionsHudElement.setFontStyle(vals[(optionsHudElement.getFontStyle().ordinal() + 1) % vals.length]);
             return true;
         }
+        y += 30;
+
+        // BACKGROUND
+        y += 6 + 16;
+        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setShowBackground(!optionsHudElement.isShowBackground()); return true; }
+        y += 28;
+        if (optionsHudElement.isShowBackground()) {
+            if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                if (hitThemeToggle(mx, my, rowX, y, rowW)) { optionsHudElement.setUseThemeBackground(!optionsHudElement.isUseThemeBackground()); return true; }
+                if (hitCustomColorButton(mx, my, rowX, y, rowW, true)) {
+                    openColorPicker("Background Color", optionsHudElement.getBackgroundColor(), col -> {
+                        optionsHudElement.setBackgroundColor(col);
+                        optionsHudElement.setShowBackground(true);
+                        optionsHudElement.setUseThemeBackground(false);
+                        ConfigManager.getInstance().markDirty();
+                    });
+                    return true;
+                }
+                int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.BG_PALETTE_PRESETS, true);
+                if (idx >= 0) { optionsHudElement.setBackgroundColor(ColorSetting.BG_PALETTE_PRESETS[idx]); optionsHudElement.setShowBackground(true); return true; }
+            }
+            y += 28;
+            if (startHudSlider(mx, my, rowX, y, rowW, 0)) return true;
+            y += 28;
+        }
+
+        // BORDER
+        y += 6 + 16;
+        if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) { optionsHudElement.setShowBorder(!optionsHudElement.isShowBorder()); return true; }
+        y += 28;
+        if (optionsHudElement.isShowBorder()) {
+            if (UiWidgets.hit(mx, my, rowX, y, rowW, 24)) {
+                if (hitCustomColorButton(mx, my, rowX, y, rowW, false)) {
+                    openColorPicker("Border Color", optionsHudElement.getBorderColor(), col -> {
+                        optionsHudElement.setBorderColor(col);
+                        optionsHudElement.setShowBorder(true);
+                        ConfigManager.getInstance().markDirty();
+                    });
+                    return true;
+                }
+                int idx = hitSwatch(mx, my, rowX, y, rowW, ColorSetting.PALETTE_PRESETS, false);
+                if (idx >= 0) { optionsHudElement.setBorderColor(ColorSetting.PALETTE_PRESETS[idx]); optionsHudElement.setShowBorder(true); return true; }
+            }
+            y += 28;
+            if (startHudSlider(mx, my, rowX, y, rowW, 4)) return true;
+            y += 28;
+        }
+
+        // LAYOUT (paired 2-column sliders)
+        y += 6 + 16;
+        if (startHudSlider(mx, my, rowX, y, halfW, 1)) return true;
+        if (startHudSlider(mx, my, rightX, y, halfW, 3)) return true;
+        y += 28;
+        if (startHudSlider(mx, my, rowX, y, halfW, 5)) return true;
+        if (startHudSlider(mx, my, rightX, y, halfW, 6)) return true;
+        y += 28;
+        if (startHudSlider(mx, my, rowX, y, halfW, 7)) return true;
+        if (startHudSlider(mx, my, rightX, y, halfW, 8)) return true;
         return false;
     }
 

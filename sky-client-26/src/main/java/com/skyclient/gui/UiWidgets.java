@@ -203,8 +203,9 @@ public final class UiWidgets {
     public static void drawSlider(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
                                   String label, String valueText, double normalized, boolean hovered, int accent) {
         normalized = Math.max(0.0, Math.min(1.0, normalized));
-        drawSmooth(ctx, tr, label, x, y, TEXT_SECONDARY, false);
         int vw = smoothWidth(tr, valueText);
+        String trimmedLabel = cachedTrimSmooth(tr, label, Math.max(20, w - vw - 8));
+        drawSmooth(ctx, tr, trimmedLabel, x, y, TEXT_SECONDARY, false);
         drawSmooth(ctx, tr, valueText, x + w - vw, y, hovered ? TEXT_PRIMARY : ACCENT_ICE_SOFT, false);
 
         int barY = y + 11;
@@ -228,7 +229,8 @@ public final class UiWidgets {
             ctx.fill(x + 5, y + 1, x + w - 5, y + 2, hovered ? 0x22E8FFFF : 0x12D4F4FA);
         }
         RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, hovered ? BORDER_STRONG : BORDER_SUBTLE);
-        drawSmooth(ctx, tr, label, x + 10, y + (h - tr.lineHeight) / 2 + 1, hovered ? TEXT_PRIMARY : TEXT_SECONDARY, false);
+        String trimmedLabel = cachedTrimSmooth(tr, label, Math.max(20, w - 54));
+        drawSmooth(ctx, tr, trimmedLabel, x + 10, y + (h - tr.lineHeight) / 2 + 1, hovered ? TEXT_PRIMARY : TEXT_SECONDARY, false);
 
         int pillW = 30;
         int pillH = 14;

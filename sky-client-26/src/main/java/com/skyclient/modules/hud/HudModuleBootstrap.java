@@ -135,7 +135,6 @@ public final class HudModuleBootstrap {
             addSetting(new BooleanSetting("showProgressBar", "Progress Bar", "Display playback progress bar and elapsed time", true).onChange(mediaEl::setShowProgressBar));
             addSetting(new BooleanSetting("showStatus", "Show Status", "Display Playing/Paused label when length is unavailable", true).onChange(mediaEl::setShowStatus));
             addSetting(new BooleanSetting("showWhenPaused", "Show When Paused", "Keep overlay visible while music is paused", true).onChange(mediaEl::setShowWhenPaused));
-            addSetting(new BooleanSetting("hideWhenIdle", "Hide When Idle", "Hide overlay when no media player is active", true).onChange(mediaEl::setHideWhenIdle));
             addSetting(new BooleanSetting("compact", "Compact Mode", "Single-line minimal track title overlay", false).onChange(mediaEl::setCompact));
             addSetting(new BooleanSetting("accentProgress", "Use Theme Accent", "Use client accent color instead of Spotify green", false).onChange(mediaEl::setAccentProgress));
         }});
