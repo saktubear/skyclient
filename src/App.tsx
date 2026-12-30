@@ -171,7 +171,6 @@ const COMPACT_SUMMARY: Record<string, string> = {
   time_changer: 'Visual time & weather',
   shulker_tooltips: 'Hold Shift 9×3 shulker preview',
   screenshot: 'In-chat [Copy] PNG',
-  client_theme: 'Menu key & grid snap',
 };
 
 interface ReleaseAssets {

@@ -267,16 +267,10 @@ export function ArchitecturalFooter({
                     to the interface.
                   </p>
                   <p className="text-zinc-400">
-                    <strong className="text-zinc-200">Profile share API:</strong> Short 6–7
-                    character share codes store only non-personal module toggles and HUD layout
-                    settings (<code className="text-xs text-zinc-200">SKY1:</code> format) — never
-                    emails, tokens, passwords, or IP addresses. Codes expire automatically after 90
-                    days. Rate-limiting uses salted one-way hashes held only in temporary memory.
-                  </p>
-                  <p className="text-zinc-400">
                     <strong className="text-zinc-200">Discord Rich Presence:</strong> Runs strictly
-                    over Discord&rsquo;s local IPC socket on your machine when the Discord RPC mod
-                    is toggled on, with an option to hide server IPs at any time.
+                    over Discord&rsquo;s local IPC socket on your machine when enabled in the
+                    launcher. It shares only launcher status or the active instance name &mdash;
+                    never server IPs or account details.
                   </p>
                   <p className="text-xs text-zinc-500">
                     {analyticsActive
@@ -291,11 +285,6 @@ export function ArchitecturalFooter({
                     Sky Client and Sky Launcher are provided free of charge and &ldquo;as is&rdquo;
                     without warranties of any kind. You remain responsible for following the rules
                     and Terms of Service of any Minecraft server you join.
-                  </p>
-                  <p className="text-zinc-400">
-                    <strong className="text-zinc-200">Fair use of the share API:</strong> Do not
-                    submit automated spam, malformed payloads, or personal information through the
-                    profile sharing endpoint.
                   </p>
                   <p className="text-zinc-400">
                     <strong className="text-zinc-200">Minecraft ownership:</strong> Online
@@ -321,8 +310,8 @@ export function ArchitecturalFooter({
                   </p>
                   <p className="text-zinc-400">
                     Installer releases are hosted on GitHub Releases, optional mods/packs/shaders
-                    are fetched from Modrinth&rsquo;s public API, and web fonts are served via
-                    Google Fonts under their respective privacy policies and licenses.
+                    are fetched from Modrinth&rsquo;s public API, and web fonts are self-hosted
+                    locally (no requests are sent to Google Fonts).
                   </p>
                 </>
               )}

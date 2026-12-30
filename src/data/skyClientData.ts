@@ -427,19 +427,6 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
       { id: 'autoCopy', label: 'Auto-Copy Screenshots', type: 'boolean', value: false },
     ],
   },
-  {
-    id: 'client_theme',
-    name: 'Sky Client Theme',
-    description: 'Translucent black & grey UI palette, accents, and editor grid snapping.',
-    category: 'SETTINGS',
-    enabled: true,
-    options: [
-      { id: 'menuKey', label: 'HUD Editor / Menu Key', type: 'keybind', value: 'RSHIFT' },
-      { id: 'theme', label: 'Theme', type: 'enum', value: 'DARK_GLASS', choices: ['DARK_GLASS', 'OBSIDIAN', 'SMOKE_GREY', 'PURE_MINIMAL'] },
-      { id: 'accent', label: 'Accent Color', type: 'color', value: '#D4D4D8' },
-      { id: 'snapGrid', label: 'Grid Snap', type: 'boolean', value: true },
-    ],
-  },
 ];
 
 export const INITIAL_MODULES: SkyModuleDef[] = RAW_INITIAL_MODULES.map((mod) =>

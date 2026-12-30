@@ -77,10 +77,6 @@ public class SkyClientMenuScreen extends Screen {
     private String renamingProfile = null;
     private String renameBuffer = "";
     private KeybindSetting listeningKeybind = null;
-    private String shareCodeInput = "";
-    private boolean shareCodeFocused = false;
-    private boolean shareBusy = false;
-    private boolean importBusy = false;
 
     // Custom HSV + Hex Color Picker modal state
     private boolean colorPickerOpen = false;
@@ -192,6 +188,7 @@ public class SkyClientMenuScreen extends Screen {
         List<Module> out = new ArrayList<>();
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
         for (Module m : ModuleManager.getInstance().getAll()) {
+            if ("client_theme".equals(m.getId())) continue;
             if (!q.isEmpty()) {
                 boolean match = m.getName().toLowerCase(Locale.ROOT).contains(q)
                         || m.getDescription().toLowerCase(Locale.ROOT).contains(q)
@@ -538,7 +535,7 @@ public class SkyClientMenuScreen extends Screen {
         int gridW = cw - 22;
         int gridH = ch - 38;
 
-        int cols = 4;
+        int cols = 3;
         int gap = 5;
         int cardW = (gridW - gap * (cols - 1)) / cols;
         int cardH = compactView ? 26 : 68;
@@ -1257,7 +1254,7 @@ public class SkyClientMenuScreen extends Screen {
 
         int listY = cy + 10;
         int listH = ch - 18;
-        int totalH = 382;
+        int totalH = 286;
         maxScroll = Math.max(0, totalH - listH);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
@@ -1266,7 +1263,7 @@ public class SkyClientMenuScreen extends Screen {
         int w = cw - 24;
         int x = cx + 12;
 
-        UiWidgets.drawSmoothBold(ctx, this.textRenderer, "Glass, Performance & Editor Settings", x, y + 2, UiWidgets.TEXT_PRIMARY, false);
+        UiWidgets.drawSmoothBold(ctx, this.textRenderer, "Client, Performance & Editor Settings", x, y + 2, UiWidgets.TEXT_PRIMARY, false);
         y += 18;
 
         UiWidgets.drawToggleRow(ctx, this.textRenderer, x, y, w, 24,
@@ -1306,44 +1303,10 @@ public class SkyClientMenuScreen extends Screen {
                 UiWidgets.hit(mouseX, mouseY, x, y, w, 24), accent);
         y += 32;
 
-        UiWidgets.drawButton(ctx, this.textRenderer, x, y, 126, 22,
-                "All Glass Options", 0x9C122630, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_PRIMARY);
-        UiWidgets.drawButton(ctx, this.textRenderer, x + 134, y, 122, 22,
+        UiWidgets.drawButton(ctx, this.textRenderer, x, y, 122, 22,
                 "Reset HUD Layout", UiWidgets.BTN_DISABLED, 0xCCFB7185, 0xFFFFFFFF);
-        UiWidgets.drawButton(ctx, this.textRenderer, x + 264, y, 114, 22,
+        UiWidgets.drawButton(ctx, this.textRenderer, x + 130, y, 114, 22,
                 "Save Config Now", UiWidgets.BTN_ENABLED, 0xCC34D399, 0xFFFFFFFF);
-        y += 34;
-
-        // Share Mods & HUD Layout section
-        UiWidgets.drawSmoothBold(ctx, this.textRenderer, "Share Mods & HUD Layout", x, y + 1, UiWidgets.TEXT_PRIMARY, false);
-        y += 14;
-        RenderUtils.drawCardBox(ctx, x, y, w, 62, 6, UiWidgets.BG_CARD, UiWidgets.BORDER_SUBTLE, lowDetail);
-
-        int inputX = x + 8;
-        int inputY = y + 8;
-        int clearW = shareCodeInput.isEmpty() ? 0 : 42;
-        int inputW = w - 16 - (clearW > 0 ? clearW + 4 : 0);
-        RenderUtils.drawCardBox(ctx, inputX, inputY, inputW, 20, 4, UiWidgets.BG_INPUT,
-                shareCodeFocused ? accent : UiWidgets.BORDER_SUBTLE, lowDetail);
-        String preview = shareCodeInput.isEmpty()
-                ? (shareCodeFocused ? "|" : "Enter 6-7 char code (or SKY1:)...")
-                : (shareCodeInput + (shareCodeFocused ? "|" : ""));
-        UiWidgets.drawSmooth(ctx, this.textRenderer,
-                UiWidgets.cachedTrimSmooth(this.textRenderer, preview, inputW - 12),
-                inputX + 6, inputY + 6,
-                shareCodeInput.isEmpty() ? UiWidgets.TEXT_MUTED : UiWidgets.TEXT_PRIMARY, false);
-        if (clearW > 0) {
-            UiWidgets.drawButton(ctx, this.textRenderer, inputX + inputW + 4, inputY, clearW, 20,
-                    "CLEAR", 0xE6222732, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
-        }
-
-        int btnY = y + 34;
-        UiWidgets.drawButton(ctx, this.textRenderer, x + 8, btnY, 108, 20,
-                shareBusy ? "SHARING..." : "SHARE CODE", UiWidgets.BTN_ENABLED, UiWidgets.BTN_ENABLED, UiWidgets.TEXT_PRIMARY);
-        UiWidgets.drawButton(ctx, this.textRenderer, x + 122, btnY, 114, 20,
-                importBusy ? "LOADING..." : "IMPORT CODE", 0xE6222732, UiWidgets.BORDER_STRONG, UiWidgets.TEXT_PRIMARY);
-        UiWidgets.drawButton(ctx, this.textRenderer, x + 242, btnY, 96, 20,
-                "PASTE CLIPBOARD", 0xE61A1F28, UiWidgets.BORDER_SUBTLE, UiWidgets.TEXT_SECONDARY);
 
         ctx.disableScissor();
         drawScrollbar(ctx, cx + cw - 6, listY, listH);
@@ -1560,7 +1523,6 @@ public class SkyClientMenuScreen extends Screen {
                     if (!creatingProfile) {
                         creatingProfile = true;
                         renamingProfile = null;
-                        shareCodeFocused = false;
                         searchFocused = false;
                         newProfileName = "";
                         syncNativeFocusIfNeeded(true);
@@ -1580,7 +1542,6 @@ public class SkyClientMenuScreen extends Screen {
                             renameBuffer = p;
                             creatingProfile = false;
                             searchFocused = false;
-                            shareCodeFocused = false;
                             syncNativeFocusIfNeeded(true);
                             return true;
                         }
@@ -1638,7 +1599,6 @@ public class SkyClientMenuScreen extends Screen {
                     markFilterDirty();
                 }
                 searchFocused = true;
-                shareCodeFocused = false;
                 creatingProfile = false;
                 renamingProfile = null;
                 syncNativeFocusIfNeeded(true);
@@ -1685,7 +1645,7 @@ public class SkyClientMenuScreen extends Screen {
         int gridH = ch - 38;
         if (!UiWidgets.hit(mx, my, cx, gridY, cw, gridH)) return false;
 
-        int cols = 4;
+        int cols = 3;
         int gap = 5;
         int cardW = (gridW - gap * (cols - 1)) / cols;
         int cardH = compactView ? 26 : 68;
@@ -2122,156 +2082,18 @@ public class SkyClientMenuScreen extends Screen {
         if (UiWidgets.hit(mx, my, x, y, w, 24)) { theme.snapToEdges.toggle(); ConfigManager.getInstance().markDirty(); return true; }
         y += 32;
 
-        if (UiWidgets.hit(mx, my, x, y, 126, 22)) { openModuleOptions(theme, OptionsTab.OPTIONS); return true; }
-        if (UiWidgets.hit(mx, my, x + 134, y, 122, 22)) {
+        if (UiWidgets.hit(mx, my, x, y, 122, 22)) {
             HudManager.getInstance().resetAllLayouts();
             ConfigManager.getInstance().save();
             showFlash("HUD layout reset");
             return true;
         }
-        if (UiWidgets.hit(mx, my, x + 264, y, 114, 22)) {
+        if (UiWidgets.hit(mx, my, x + 130, y, 114, 22)) {
             ConfigManager.getInstance().save();
             showFlash("Config saved");
             return true;
         }
-        y += 48; // +34 spacing + 14 header
-
-        int inputX = x + 8;
-        int inputY = y + 8;
-        int clearW = shareCodeInput.isEmpty() ? 0 : 42;
-        int inputW = w - 16 - (clearW > 0 ? clearW + 4 : 0);
-        if (UiWidgets.hit(mx, my, inputX, inputY, inputW, 20)) {
-            shareCodeFocused = true;
-            searchFocused = false;
-            syncNativeFocusIfNeeded(true);
-            return true;
-        }
-        if (clearW > 0 && UiWidgets.hit(mx, my, inputX + inputW + 4, inputY, clearW, 20)) {
-            shareCodeInput = "";
-            shareCodeFocused = false;
-            syncNativeFocusIfNeeded(true);
-            showFlash("Cleared share code");
-            return true;
-        }
-
-        int btnY = y + 34;
-        if (UiWidgets.hit(mx, my, x + 8, btnY, 108, 20)) {
-            if (shareBusy || importBusy) return true;
-            shareBusy = true;
-            showFlash("Creating short code...");
-            ConfigManager.getInstance().exportShortShareCode((code, isShort) -> {
-                if (this.client == null) {
-                    shareBusy = false;
-                    return;
-                }
-                this.client.execute(() -> {
-                    shareBusy = false;
-                    if (code != null && !code.isEmpty()) {
-                        shareCodeInput = code;
-                        syncNativeValueFromField(4);
-                        if (this.client != null && this.client.keyboard != null) {
-                            this.client.keyboard.setClipboard(code);
-                        }
-                        showFlash(isShort
-                                ? ("Copied short code: " + code)
-                                : ("Server offline — copied SKY1 code"));
-                    } else {
-                        showFlash("Failed to export share code");
-                    }
-                });
-            });
-            return true;
-        }
-        if (UiWidgets.hit(mx, my, x + 122, btnY, 114, 20)) {
-            if (shareBusy || importBusy) return true;
-            triggerShareImport();
-            return true;
-        }
-        if (UiWidgets.hit(mx, my, x + 242, btnY, 96, 20)) {
-            if (this.client != null && this.client.keyboard != null) {
-                String clip = this.client.keyboard.getClipboard();
-                if (clip != null && !clip.isBlank()) {
-                    String cleaned = clip.trim().replaceAll("\\s+", "");
-                    if (ConfigManager.isShortShareCode(cleaned)) {
-                        cleaned = ConfigManager.normalizeShortShareCode(cleaned);
-                    } else if (cleaned.length() > 32768) {
-                        cleaned = cleaned.substring(0, 32768);
-                    }
-                    shareCodeInput = cleaned;
-                    syncNativeValueFromField(4);
-                    showFlash(cleaned.length() <= 7 ? ("Pasted code: " + cleaned) : ("Pasted " + cleaned.length() + " chars"));
-                } else {
-                    showFlash("Clipboard is empty");
-                }
-            }
-            return true;
-        }
-        shareCodeFocused = false;
-        syncNativeFocusIfNeeded(true);
         return false;
-    }
-
-    private void triggerShareImport() {
-        String raw = shareCodeInput;
-        if (raw.isBlank() && this.client != null && this.client.keyboard != null) {
-            String clip = this.client.keyboard.getClipboard();
-            if (clip != null) {
-                raw = clip.trim().replaceAll("\\s+", "");
-                shareCodeInput = ConfigManager.isShortShareCode(raw)
-                        ? ConfigManager.normalizeShortShareCode(raw)
-                        : raw;
-                syncNativeValueFromField(4);
-            }
-        }
-        String trimmed = raw == null ? "" : raw.trim().replaceAll("\\s+", "");
-        if (trimmed.isEmpty()) {
-            showFlash("Share code is empty");
-            return;
-        }
-        if (trimmed.startsWith("SKY1:")) {
-            try {
-                String summary = ConfigManager.getInstance().importShareCode(trimmed);
-                markFilterDirty();
-                showFlash(summary);
-            } catch (IllegalArgumentException ex) {
-                showFlash(ex.getMessage());
-            }
-            return;
-        }
-        if (ConfigManager.isShortShareCode(trimmed)) {
-            String code = ConfigManager.normalizeShortShareCode(trimmed);
-            shareCodeInput = code;
-            syncNativeValueFromField(4);
-            importBusy = true;
-            showFlash("Loading " + code + "...");
-            ConfigManager.getInstance().fetchSharePayloadAsync(code, payload -> {
-                if (this.client == null) {
-                    importBusy = false;
-                    return;
-                }
-                this.client.execute(() -> {
-                    importBusy = false;
-                    try {
-                        String summary = ConfigManager.getInstance().importShareCode(payload);
-                        markFilterDirty();
-                        showFlash(summary);
-                    } catch (IllegalArgumentException ex) {
-                        showFlash(ex.getMessage());
-                    }
-                });
-            }, err -> {
-                if (this.client == null) {
-                    importBusy = false;
-                    return;
-                }
-                this.client.execute(() -> {
-                    importBusy = false;
-                    showFlash(err);
-                });
-            });
-            return;
-        }
-        showFlash("Enter a 6-7 char code or SKY1: payload");
     }
 
     @Override
@@ -2402,30 +2224,9 @@ public class SkyClientMenuScreen extends Screen {
             return true;
         }
 
-        if (shareCodeFocused) {
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                lastFallbackChar = null;
-                if (!shareBusy && !importBusy) {
-                    triggerShareImport();
-                }
-                shareCodeFocused = false;
-                syncNativeFocusIfNeeded(true);
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                lastFallbackChar = null;
-                shareCodeFocused = false;
-                syncNativeFocusIfNeeded(true);
-                return true;
-            }
-            handleNativeKeyOrFallback(input, key, scancode, shift, caps, ctrl, alt, 4);
-            return true;
-        }
-
         if (activeTab == TopTab.MODS && optionsModule == null && optionsHudElement == null
                 && key == GLFW.GLFW_KEY_F && ctrl) {
             searchFocused = true;
-            shareCodeFocused = false;
             creatingProfile = false;
             renamingProfile = null;
             lastFallbackChar = null;
@@ -2482,7 +2283,7 @@ public class SkyClientMenuScreen extends Screen {
             lastFallbackChar = null;
             lastKeyEventMs = System.currentTimeMillis();
             String pasted = readClipboardClean();
-            if (target == 1 || target == 4) pasted = pasted.replace(" ", "");
+            if (target == 1) pasted = pasted.replace(" ", "");
             if (!pasted.isEmpty()) {
                 if (target == 1) {
                     String filtered = sanitizeHex(pasted);
@@ -2494,10 +2295,6 @@ public class SkyClientMenuScreen extends Screen {
                     renameBuffer = clampLen(renameBuffer + pasted, 20);
                 } else if (target == 3) {
                     newProfileName = clampLen(newProfileName + pasted, 20);
-                } else if (target == 4) {
-                    shareCodeInput = ConfigManager.isShortShareCode(pasted)
-                            ? ConfigManager.normalizeShortShareCode(pasted)
-                            : clampLen(shareCodeInput + pasted, 32768);
                 } else if (target == 5) {
                     searchQuery = clampLen(searchQuery + pasted, 24);
                     scrollOffset = 0;
@@ -2534,7 +2331,7 @@ public class SkyClientMenuScreen extends Screen {
         nativeInput.setVisible(true);
         nativeInput.setEditable(true);
         nativeInput.setFocusUnlocked(true);
-        nativeInput.setMaxLength(32768);
+        nativeInput.setMaxLength(24);
         nativeInput.setChangedListener(this::onNativeInputChanged);
         this.addSelectableChild(nativeInput);
     }
@@ -2562,10 +2359,6 @@ public class SkyClientMenuScreen extends Screen {
                 corrected = clampLen(newVal, 20);
                 newProfileName = corrected;
             }
-            case 4 -> {
-                corrected = clampLen(newVal.replace(" ", ""), 32768);
-                shareCodeInput = corrected;
-            }
             case 5 -> {
                 corrected = clampLen(newVal, 24);
                 searchQuery = corrected;
@@ -2587,7 +2380,6 @@ public class SkyClientMenuScreen extends Screen {
             case 1 -> colorPickerHexInput;
             case 2 -> renameBuffer;
             case 3 -> newProfileName;
-            case 4 -> shareCodeInput;
             case 5 -> searchQuery;
             default -> "";
         };
@@ -2597,7 +2389,6 @@ public class SkyClientMenuScreen extends Screen {
         return switch (target) {
             case 1 -> 7;
             case 2, 3 -> 20;
-            case 4 -> 32768;
             case 5 -> 24;
             default -> 24;
         };
@@ -2761,7 +2552,6 @@ public class SkyClientMenuScreen extends Screen {
                     String mapped = UiWidgets.mapKeyToFallbackChar(k, shift, false);
                     if (mapped != null && !mapped.isEmpty()) {
                         if (target == 1 && sanitizeHex(mapped).isEmpty()) continue;
-                        if (target == 4 && mapped.equals(" ")) continue;
                         appendToFocusedInput(mapped);
                         lastFallbackChar = mapped;
                         lastFallbackTarget = target;
@@ -2783,8 +2573,6 @@ public class SkyClientMenuScreen extends Screen {
             renameBuffer = ctrl ? "" : (renameBuffer.isEmpty() ? "" : renameBuffer.substring(0, renameBuffer.length() - 1));
         } else if (creatingProfile) {
             newProfileName = ctrl ? "" : (newProfileName.isEmpty() ? "" : newProfileName.substring(0, newProfileName.length() - 1));
-        } else if (shareCodeFocused) {
-            shareCodeInput = ctrl ? "" : (shareCodeInput.isEmpty() ? "" : shareCodeInput.substring(0, shareCodeInput.length() - 1));
         } else if (searchFocused) {
             searchQuery = ctrl ? "" : (searchQuery.isEmpty() ? "" : searchQuery.substring(0, searchQuery.length() - 1));
             scrollOffset = 0;
@@ -2797,7 +2585,6 @@ public class SkyClientMenuScreen extends Screen {
         if (colorPickerOpen && colorPickerHexFocused) return 1;
         if (renamingProfile != null) return 2;
         if (creatingProfile) return 3;
-        if (shareCodeFocused) return 4;
         if (searchFocused) return 5;
         return 0;
     }
@@ -2817,7 +2604,6 @@ public class SkyClientMenuScreen extends Screen {
         int target = currentInputTarget();
         if (target == 0) return;
         if (target == 1 && sanitizeHex(mapped).isEmpty()) return;
-        if (target == 4 && mapped.equals(" ")) return;
         appendToFocusedInput(mapped);
         lastFallbackChar = mapped;
         lastFallbackTarget = target;
@@ -2843,10 +2629,6 @@ public class SkyClientMenuScreen extends Screen {
         } else if (creatingProfile) {
             if (!newProfileName.isEmpty()) {
                 newProfileName = clampLen(newProfileName.substring(0, newProfileName.length() - 1) + ch, 20);
-            }
-        } else if (shareCodeFocused) {
-            if (!ch.equals(" ") && !shareCodeInput.isEmpty()) {
-                shareCodeInput = clampLen(shareCodeInput.substring(0, shareCodeInput.length() - 1) + ch, 32768);
             }
         } else if (searchFocused) {
             if (!searchQuery.isEmpty()) {
@@ -2881,10 +2663,6 @@ public class SkyClientMenuScreen extends Screen {
             if (renameBuffer.length() < 20) renameBuffer = clampLen(renameBuffer + ch, 20);
         } else if (creatingProfile) {
             if (newProfileName.length() < 20) newProfileName = clampLen(newProfileName + ch, 20);
-        } else if (shareCodeFocused) {
-            if (!ch.equals(" ") && shareCodeInput.length() < 32768) {
-                shareCodeInput = clampLen(shareCodeInput + ch, 32768);
-            }
         } else if (searchFocused) {
             if (searchQuery.length() < 24) {
                 searchQuery = clampLen(searchQuery + ch, 24);
@@ -2972,7 +2750,6 @@ public class SkyClientMenuScreen extends Screen {
         this.colorPickerHexFocused = false;
         this.colorPickerDragMode = 0;
         this.searchFocused = false;
-        this.shareCodeFocused = false;
         this.creatingProfile = false;
         this.renamingProfile = null;
         this.listeningKeybind = null;

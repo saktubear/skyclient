@@ -305,14 +305,16 @@ async fn poll_microsoft_login(
         let cfg = state.config.lock().await;
         cfg.settings.ms_client_id.clone()
     };
-    let res = auth::poll_device_code(&state.http, &client_id, &device_code).await?;
+    let mut res = auth::poll_device_code(&state.http, &client_id, &device_code).await?;
     if res.status == "authorized" {
-        if let Some(ref account) = res.account {
+        if let Some(ref mut account) = res.account {
             let mut cfg = state.config.lock().await;
             cfg.accounts.retain(|a| a.id != account.id);
             cfg.accounts.push(account.clone());
             cfg.active_account_id = Some(account.id.clone());
             save_config(&cfg)?;
+            account.access_token = String::new();
+            account.refresh_token = None;
         }
     }
     Ok(res)
