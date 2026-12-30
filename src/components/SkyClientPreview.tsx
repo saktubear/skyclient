@@ -114,11 +114,11 @@ interface HudAppearance {
 const DEFAULT_APPEARANCE: HudAppearance = {
   visible: true,
   showBackground: true,
-  bgColor: '#0B1116',
-  bgOpacity: 0.62,
+  bgColor: '#0D0D11',
+  bgOpacity: 0.56,
   showBorder: true,
   borderColor: '#FFFFFF',
-  borderOpacity: 0.12,
+  borderOpacity: 0.14,
   cornerRadius: 6,
   paddingX: 6,
   paddingY: 4,
@@ -127,16 +127,16 @@ const DEFAULT_APPEARANCE: HudAppearance = {
   opacity: 1,
   textSize: 1,
   textShadow: true,
-  textColor: '#F1F5F9',
+  textColor: '#F4F4F5',
   alignment: 'LEFT',
   fontStyle: 'CLEAN',
 };
 
-const SWATCHES = ['#F8FAFC', '#2DD4BF', '#10B981', '#E11D48', '#38BDF8', '#A78BFA', '#F59E0B', '#94A3B8'];
-const BG_SWATCHES = ['#06090D', '#0B1116', '#10161D', '#151B24', '#16121A', '#081815', '#1C0D14', '#0F172A'];
+const SWATCHES = ['#F8FAFC', '#00B562', '#10B981', '#E11D48', '#38BDF8', '#A78BFA', '#F59E0B', '#A1A1AA'];
+const BG_SWATCHES = ['#09090B', '#0D0D11', '#121216', '#18181D', '#1F1F26', '#0A1410', '#160D10', '#111318'];
 
 const INITIAL_WAYPOINTS: WaypointItem[] = [
-  { id: 'wp-1', serverId: 'skyclient', name: 'Mid Fountain', initial: 'M', x: 0, y: 65, z: 0, dimension: 'Overworld', color: '#2DD4BF', enabled: true },
+  { id: 'wp-1', serverId: 'skyclient', name: 'Mid Fountain', initial: 'M', x: 0, y: 65, z: 0, dimension: 'Overworld', color: '#00B562', enabled: true },
   { id: 'wp-2', serverId: 'skyclient', name: 'Red Tower', initial: 'R', x: 142, y: 74, z: -88, dimension: 'Overworld', color: '#E11D48', enabled: true },
   { id: 'wp-3', serverId: 'mcpvp', name: 'Crystal Pit', initial: 'C', x: -24, y: 62, z: 56, dimension: 'Overworld', color: '#38BDF8', enabled: true },
   { id: 'wp-4', serverId: 'mcpvp', name: 'Obsidian Vault', initial: 'V', x: 210, y: 70, z: 120, dimension: 'Overworld', color: '#A78BFA', enabled: true },
@@ -273,7 +273,7 @@ function getModuleIcon(id: string) {
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(11, 17, 22, ${alpha})`;
+  if (clean.length !== 6) return `rgba(13, 13, 17, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -296,8 +296,8 @@ export default function SkyClientPreview() {
   const [renameValue, setRenameValue] = useState('');
 
   const [activeServerId, setActiveServerId] = useState<string>('skyclient');
-  const [panelOpacity, setPanelOpacity] = useState(0.84);
-  const [accentColor, setAccentColor] = useState('#2DD4BF');
+  const [panelOpacity, setPanelOpacity] = useState(0.56);
+  const [accentColor, setAccentColor] = useState('#00B562');
   const [gridSnap, setGridSnap] = useState(true);
   const [edgeSnap, setEdgeSnap] = useState(true);
   const [perfMode, setPerfMode] = useState(true);
@@ -314,7 +314,7 @@ export default function SkyClientPreview() {
   const [newWpX, setNewWpX] = useState('64');
   const [newWpY, setNewWpY] = useState('72');
   const [newWpZ, setNewWpZ] = useState('-48');
-  const [newWpColor, setNewWpColor] = useState('#2DD4BF');
+  const [newWpColor, setNewWpColor] = useState('#00B562');
 
   // Discord RPC live custom status & elapsed seconds
   const [rpcCustomStatus, setRpcCustomStatus] = useState('Playing Sky Client');
@@ -409,13 +409,13 @@ export default function SkyClientPreview() {
 
   const applyQuickPreset = (hudId: string, preset: 'FROSTED' | 'DARK' | 'MINIMAL' | 'OUTLINE') => {
     if (preset === 'FROSTED') {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#0B1116', bgOpacity: 0.56, showBorder: true, borderColor: '#FFFFFF', borderOpacity: 0.14, cornerRadius: 6 });
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#0D0D11', bgOpacity: 0.56, showBorder: true, borderColor: '#FFFFFF', borderOpacity: 0.14, cornerRadius: 6 });
     } else if (preset === 'DARK') {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#06090D', bgOpacity: 0.86, showBorder: true, borderColor: '#94A3B8', borderOpacity: 0.25, cornerRadius: 4 });
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#09090B', bgOpacity: 0.86, showBorder: true, borderColor: '#A1A1AA', borderOpacity: 0.25, cornerRadius: 4 });
     } else if (preset === 'MINIMAL') {
       updateHudStyle(hudId, { showBackground: false, bgOpacity: 0, showBorder: false, cornerRadius: 0, textShadow: true });
     } else {
-      updateHudStyle(hudId, { showBackground: true, bgColor: '#0B1116', bgOpacity: 0.28, showBorder: true, borderColor: accentColor, borderOpacity: 0.55, cornerRadius: 6 });
+      updateHudStyle(hudId, { showBackground: true, bgColor: '#0D0D11', bgOpacity: 0.28, showBorder: true, borderColor: accentColor, borderOpacity: 0.55, cornerRadius: 6 });
     }
     triggerFlash(`Applied ${preset.toLowerCase()} preset`);
   };
@@ -482,18 +482,18 @@ export default function SkyClientPreview() {
   const rpcStateLine = rpcStateParts.join(' · ') || 'Online';
 
   return (
-    <div className="relative w-full h-full bg-[#070B0F] text-slate-100 overflow-hidden select-none font-sans">
-      {/* Subtle in-world Minecraft backdrop */}
+    <div className="relative w-full h-full bg-[#09090B] text-zinc-100 overflow-hidden select-none font-sans">
+      {/* Live in-world Minecraft backdrop clearly visible through translucent menu */}
       <img
         src="/hero-banner.jpg"
         alt="Minecraft backdrop"
-        className="absolute inset-0 w-full h-full object-cover opacity-45"
+        className="absolute inset-0 w-full h-full object-cover opacity-80"
       />
-      <div className="absolute inset-0 bg-[#06090D]/55" />
+      <div className="absolute inset-0 bg-black/20" />
 
       {/* Top preview context strip: switch active server to verify server-isolated waypoints & Discord RPC */}
-      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B1116]/85 backdrop-blur-md border border-white/[0.10]">
-        <span className="text-[10px] font-mono text-slate-400 pr-1">Server</span>
+      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0D0D11]/75 backdrop-blur-md border border-white/[0.12]">
+        <span className="text-[10px] font-mono text-zinc-400 pr-1">Server</span>
         {PREVIEW_SERVERS.map((srv) => {
           const active = srv.id === activeServerId;
           return (
@@ -550,9 +550,9 @@ export default function SkyClientPreview() {
                   className="flex flex-col items-center"
                   style={{ marginTop: `${(i % 2) * 14}px` }}
                 >
-                  <div className="px-2 py-0.5 rounded bg-[#0A0F14]/80 border border-white/[0.14] flex items-center gap-1.5 text-[10px] font-mono">
+                  <div className="px-2 py-0.5 rounded bg-[#0D0D11]/80 border border-white/[0.14] flex items-center gap-1.5 text-[10px] font-mono">
                     <span
-                      className="w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[9px] font-bold text-[#070B0F]"
+                      className="w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[9px] font-bold text-[#09090B]"
                       style={{ backgroundColor: wp.color }}
                     >
                       {wp.initial}
@@ -597,45 +597,45 @@ export default function SkyClientPreview() {
           <span className="text-slate-400 text-[10px]">24 ms · 12 CPS</span>
         </div>
 
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-md bg-[#0B1116]/75 border border-white/[0.10] flex flex-col items-center gap-0.5 font-mono text-[11px]">
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-md bg-[#0D0D11]/70 border border-white/[0.12] flex flex-col items-center gap-0.5 font-mono text-[11px]">
           <span className="w-0.5 h-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
           <div className="flex items-center gap-4 tracking-wider">
-            <span className="text-slate-500">NW</span>
-            <span className="text-slate-100 font-semibold">N</span>
-            <span className="text-slate-500">NE</span>
-            <span className="text-slate-100 font-semibold">E</span>
-            <span className="text-slate-500">SE</span>
+            <span className="text-zinc-500">NW</span>
+            <span className="text-zinc-100 font-semibold">N</span>
+            <span className="text-zinc-500">NE</span>
+            <span className="text-zinc-100 font-semibold">E</span>
+            <span className="text-zinc-500">SE</span>
           </div>
         </div>
 
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 pointer-events-auto">
-          <div className="px-2.5 py-1.5 rounded-md bg-[#0B1116]/80 border border-white/[0.10] min-w-[128px]">
+          <div className="px-2.5 py-1.5 rounded-md bg-[#0D0D11]/75 border border-white/[0.12] min-w-[128px]">
             <div className="flex items-center justify-between font-mono text-[10px] mb-1">
-              <span className={previewHp / 20 < 0.3 ? 'text-rose-400 font-semibold' : 'text-slate-100'}>
+              <span className={previewHp / 20 < 0.3 ? 'text-rose-400 font-semibold' : 'text-zinc-100'}>
                 HP {previewHp.toFixed(1)}/20
               </span>
               {view === 'hud' && (
                 <button
                   type="button"
                   onClick={() => setPreviewHp((hp) => (hp <= 5 ? 18.5 : 4.5))}
-                  className="text-[9px] text-slate-400 hover:text-white cursor-pointer"
+                  className="text-[9px] text-zinc-400 hover:text-white cursor-pointer"
                 >
                   test
                 </button>
               )}
             </div>
-            <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-zinc-800 rounded-full overflow-hidden">
               <div
                 className="h-full transition-all"
                 style={{
                   width: `${(previewHp / 20) * 100}%`,
-                  backgroundColor: previewHp / 20 < 0.3 ? '#E11D48' : '#10B981',
+                  backgroundColor: previewHp / 20 < 0.3 ? '#E11D48' : '#00B562',
                 }}
               />
             </div>
           </div>
 
-          <div className="px-2.5 py-1.5 rounded-md bg-[#0B1116]/80 border border-white/[0.10] min-w-[116px]">
+          <div className="px-2.5 py-1.5 rounded-md bg-[#0D0D11]/75 border border-white/[0.12] min-w-[116px]">
             <div className="flex items-center justify-between font-mono text-[10px] mb-1">
               <span className="text-slate-100">Food {previewFood}/20</span>
               {view === 'hud' && (
@@ -694,36 +694,36 @@ export default function SkyClientPreview() {
           <button
             type="button"
             onClick={() => setView('menu')}
-            className="pointer-events-auto h-10 px-6 rounded-lg bg-[#0B1116]/90 backdrop-blur-md border border-white/[0.18] hover:border-white/35 flex items-center gap-2.5 cursor-pointer transition-colors"
+            className="pointer-events-auto h-10 px-6 rounded-lg bg-[#0D0D11]/75 backdrop-blur-md border border-white/[0.16] hover:bg-[#141418]/90 hover:border-white/30 flex items-center gap-2.5 cursor-pointer transition-colors"
           >
             <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4 h-4 object-contain" />
             <span className="text-xs font-semibold tracking-wider text-white">MODS</span>
           </button>
-          <span className="mt-2.5 text-[11px] text-slate-400 font-mono">
+          <span className="mt-2.5 text-[11px] text-zinc-200 font-mono bg-black/45 px-2.5 py-1 rounded">
             Click MODS to open menu · Switch servers top-right to test isolated waypoints
           </span>
         </div>
       )}
 
-      {/* Main Clean Low-Glow Frosted Glass Client Window */}
+      {/* Main Translucent Neutral Client Window */}
       {view === 'menu' && (
         <div className="absolute inset-0 flex items-center justify-center p-3 sm:p-5">
           <div
-            className="w-full max-w-[850px] h-[min(490px,92%)] rounded-xl border border-white/[0.12] backdrop-blur-xl flex flex-col overflow-hidden"
+            className="w-full max-w-[850px] h-[min(496px,92%)] rounded-lg border border-white/[0.14] backdrop-blur-md flex flex-col overflow-hidden"
             style={{
-              backgroundColor: `rgba(10, 15, 20, ${panelOpacity})`,
+              backgroundColor: `rgba(10, 10, 13, ${panelOpacity})`,
             }}
           >
-            {/* Header: Clean 2-tab navigation (MODS, SETTINGS) — Waypoint menu removed */}
-            <header className="h-11 shrink-0 px-3 sm:px-3.5 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between gap-2">
+            {/* Header */}
+            <header className="h-11 shrink-0 px-3 sm:px-3.5 border-b border-white/[0.10] bg-black/25 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 sm:min-w-[148px] shrink-0">
-                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4.5 h-4.5 object-contain opacity-90" />
+                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4.5 h-4.5 object-contain opacity-95" />
                 <span className="hidden xs:inline font-display text-[13px] font-bold tracking-tight text-white">
-                  SKY <span style={{ color: accentColor }}>CLIENT</span>
+                  SKY <span className="text-zinc-400">CLIENT</span>
                 </span>
               </div>
 
-              <nav className="flex items-center gap-1 p-0.5 rounded-lg bg-black/25 border border-white/[0.07]">
+              <nav className="flex items-center gap-1">
                 {(['MODS', 'SETTINGS'] as TopTab[]).map((tab) => {
                   const active = topTab === tab && !selectedMod;
                   return (
@@ -734,10 +734,10 @@ export default function SkyClientPreview() {
                         setSelectedModId(null);
                         setTopTab(tab);
                       }}
-                      className={`h-6.5 px-3 sm:px-4 rounded-md text-[10.5px] font-medium tracking-wider transition-colors cursor-pointer ${
+                      className={`h-7 px-3.5 sm:px-4 rounded-md text-[10.5px] font-medium tracking-wider transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white/[0.12] text-white border border-white/[0.15]'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                          ? 'bg-white/[0.16] text-white border border-white/[0.20]'
+                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] border border-transparent'
                       }`}
                     >
                       {tab}
@@ -751,7 +751,7 @@ export default function SkyClientPreview() {
                   type="button"
                   onClick={() => setView('hud')}
                   title="Close to HUD Editor"
-                  className="w-7 h-7 rounded-md bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-md bg-white/[0.10] hover:bg-[#C92A3E] border border-white/[0.12] hover:border-[#E1354B] flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -760,7 +760,7 @@ export default function SkyClientPreview() {
 
             <div className="flex-1 min-h-0 flex flex-col md:flex-row">
               {/* Left Sidebar: Profiles (stacks horizontally on mobile) */}
-              <aside className="md:w-[158px] shrink-0 bg-black/20 border-b md:border-b-0 md:border-r border-white/[0.08] p-2 md:p-2.5 flex flex-row md:flex-col items-center md:items-stretch justify-between gap-2 overflow-x-auto md:overflow-x-visible">
+              <aside className="md:w-[158px] shrink-0 bg-black/20 border-b md:border-b-0 md:border-r border-white/[0.10] p-2 md:p-2.5 flex flex-row md:flex-col items-center md:items-stretch justify-between gap-2 overflow-x-auto md:overflow-x-visible">
                 <div className="flex flex-row md:flex-col items-center md:items-stretch gap-1.5 min-w-0 md:min-h-0 md:overflow-y-auto">
                   <div className="hidden md:flex px-1.5 pb-0.5 items-center justify-between">
                     <span className="text-[10px] font-medium text-slate-400">Profiles</span>
@@ -781,7 +781,7 @@ export default function SkyClientPreview() {
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: active ? accentColor : '#475569' }}
+                          style={{ backgroundColor: active ? '#00B562' : '#71717A' }}
                         />
                         {isRenaming ? (
                           <input
@@ -865,7 +865,7 @@ export default function SkyClientPreview() {
                   <button
                     type="button"
                     onClick={() => setView('hud')}
-                    className="h-7 md:h-8 px-2.5 md:w-full rounded-md border border-white/[0.14] bg-white/[0.08] hover:bg-white/[0.13] text-[10.5px] font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                    className="h-7 md:h-8 px-2.5 md:w-full rounded-md bg-[#E4E4E7] hover:bg-white text-[10.5px] font-bold tracking-wide text-[#0A0A0D] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Edit HUD Layout
                   </button>
@@ -896,8 +896,8 @@ export default function SkyClientPreview() {
                           onClick={() => toggleModule(selectedMod.id)}
                           className={`h-7 px-3 rounded-md border text-[10px] font-semibold tracking-wider transition-colors cursor-pointer ${
                             selectedMod.enabled
-                              ? 'bg-[#0F9D68]/25 hover:bg-[#0F9D68]/35 border-[#10B981]/40 text-emerald-200'
-                              : 'bg-[#C82848]/25 hover:bg-[#C82848]/35 border-[#E11D48]/40 text-rose-200'
+                              ? 'bg-[#00B562] hover:bg-[#00C96E] border-[#00B562] text-white'
+                              : 'bg-[#26262C]/85 hover:bg-[#35353E] border-white/[0.12] text-zinc-200'
                           }`}
                         >
                           {selectedMod.enabled ? 'ENABLED' : 'DISABLED'}
@@ -1108,7 +1108,7 @@ export default function SkyClientPreview() {
                                 <button
                                   type="button"
                                   onClick={addServerWaypoint}
-                                  className="h-6.5 px-2.5 rounded bg-[#0F9D68] hover:bg-[#10B981] text-[10px] font-semibold text-white flex items-center gap-1 cursor-pointer"
+                                  className="h-6.5 px-2.5 rounded bg-[#00B562] hover:bg-[#00C96E] text-[10px] font-semibold text-white flex items-center gap-1 cursor-pointer"
                                 >
                                   <Plus className="w-3 h-3" />
                                   Add
@@ -1121,13 +1121,13 @@ export default function SkyClientPreview() {
                                   {serverWaypoints.map((wp) => (
                                     <div
                                       key={wp.id}
-                                      className="px-2.5 py-1.5 rounded-md bg-white/[0.03] border border-white/[0.07] flex items-center justify-between gap-2"
+                                      className="px-2.5 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.08] flex items-center justify-between gap-2"
                                     >
                                       <div className="flex items-center gap-2 min-w-0">
                                         <span className="w-2 h-4 rounded-sm shrink-0" style={{ backgroundColor: wp.color }} />
                                         <div className="min-w-0">
                                           <div className="text-[11px] font-medium text-white truncate">{wp.name}</div>
-                                          <div className="text-[9.5px] font-mono text-slate-400 tabular-nums">
+                                          <div className="text-[9.5px] font-mono text-zinc-400 tabular-nums">
                                             {wp.x}, {wp.y}, {wp.z} · {wp.dimension}
                                           </div>
                                         </div>
@@ -1142,8 +1142,8 @@ export default function SkyClientPreview() {
                                           }
                                           className={`h-5.5 px-2.5 rounded text-[9.5px] font-semibold cursor-pointer ${
                                             wp.enabled
-                                              ? 'bg-[#0F9D68]/25 text-emerald-200 border border-[#10B981]/35'
-                                              : 'bg-[#C82848]/25 text-rose-200 border border-[#E11D48]/35'
+                                              ? 'bg-[#00B562] text-white'
+                                              : 'bg-[#26262C]/85 text-zinc-300 border border-white/[0.10]'
                                           }`}
                                         >
                                           {wp.enabled ? 'ON' : 'OFF'}
@@ -1152,7 +1152,7 @@ export default function SkyClientPreview() {
                                           type="button"
                                           onClick={() => setWaypoints((prev) => prev.filter((w) => w.id !== wp.id))}
                                           title="Delete waypoint"
-                                          className="w-5.5 h-5.5 rounded bg-white/[0.04] hover:bg-[#C82848]/35 border border-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+                                          className="w-5.5 h-5.5 rounded bg-white/[0.06] hover:bg-[#C92A3E] border border-white/[0.10] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer"
                                         >
                                           <Trash2 className="w-3 h-3" />
                                         </button>
@@ -1235,7 +1235,7 @@ export default function SkyClientPreview() {
                       Client &amp; Editor Settings
                     </div>
                     <SwatchRow label="Accent Highlight" activeColor={accentColor} presets={SWATCHES} onSelect={setAccentColor} />
-                    <SliderRow label="Glass Backdrop Opacity" value={Math.round(panelOpacity * 100)} min={55} max={96} step={2} suffix="%" accent={accentColor} onChange={(v) => setPanelOpacity(v / 100)} />
+                    <SliderRow label="Menu Opacity" value={Math.round(panelOpacity * 100)} min={20} max={95} step={1} suffix="%" accent={accentColor} onChange={(v) => setPanelOpacity(v / 100)} />
                     <ToggleRow label="Compact Single-Row Mod Tiles" value={compactView} onToggle={() => setCompactView((v) => !v)} />
                     <ToggleRow label="Performance Mode" value={perfMode} onToggle={() => setPerfMode((v) => !v)} />
                     <ToggleRow label="HUD Editor Grid Snap" value={gridSnap} onToggle={() => setGridSnap((v) => !v)} />
@@ -1244,14 +1244,14 @@ export default function SkyClientPreview() {
                       <button
                         type="button"
                         onClick={() => setView('hud')}
-                        className="h-7 px-3 rounded-md bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-[10.5px] font-medium text-slate-200 cursor-pointer"
+                        className="h-7 px-3 rounded-md bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-[10.5px] font-medium text-zinc-100 cursor-pointer"
                       >
                         Open HUD Editor
                       </button>
                       <button
                         type="button"
                         onClick={() => triggerFlash('Config saved')}
-                        className="h-7 px-3 rounded-md bg-[#0F9D68] hover:bg-[#10B981] text-[10.5px] font-semibold text-white cursor-pointer"
+                        className="h-7 px-3 rounded-md bg-[#00B562] hover:bg-[#00C96E] text-[10.5px] font-semibold text-white cursor-pointer"
                       >
                         Save Config
                       </button>
@@ -1271,10 +1271,10 @@ export default function SkyClientPreview() {
                               onClick={() => setFilter(f)}
                               className={`h-6 px-2.5 rounded-md text-[10px] font-medium tracking-wider border transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-white/[0.14] border-white/[0.22] text-white'
+                                  ? 'bg-white border-white text-[#0A0A0D] font-semibold'
                                   : f === 'NEW'
-                                    ? 'bg-[#0F9D68]/15 border-[#10B981]/30 text-emerald-300 hover:bg-[#0F9D68]/25'
-                                    : 'bg-white/[0.03] border-white/[0.07] text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]'
+                                    ? 'bg-[#00B562]/15 border-[#00B562]/40 text-[#4ADE80] hover:bg-[#00B562]/25'
+                                    : 'bg-white/[0.06] border-white/[0.10] text-zinc-300 hover:text-white hover:bg-white/[0.12]'
                               }`}
                             >
                               {f}
@@ -1324,7 +1324,7 @@ export default function SkyClientPreview() {
                       </div>
                     </div>
 
-                    {/* Clean Low-Glow Frosted Module Cards */}
+                    {/* Translucent Neutral Lunar-Style Module Cards */}
                     <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                       <div
                         className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-max ${
@@ -1336,24 +1336,32 @@ export default function SkyClientPreview() {
                           return compactView ? (
                             <div
                               key={m.id}
-                              className="h-[36px] shrink-0 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/[0.15] flex items-center overflow-hidden transition-colors"
+                              className={`h-[36px] shrink-0 rounded-md border flex items-center overflow-hidden transition-colors ${
+                                m.enabled
+                                  ? 'bg-[#16161B]/65 border-white/[0.14] hover:border-white/[0.24]'
+                                  : 'bg-[#101014]/50 border-white/[0.10] hover:border-white/[0.18]'
+                              }`}
                             >
                               <button
                                 type="button"
                                 onClick={() => toggleModule(m.id)}
                                 className="flex-1 min-w-0 h-full px-2.5 flex items-center gap-2 text-left cursor-pointer"
                               >
-                                <Icon className="w-3.5 h-3.5 shrink-0 text-slate-300" strokeWidth={1.6} />
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: m.enabled ? '#00B562' : '#71717A' }}
+                                />
+                                <Icon className="w-3.5 h-3.5 shrink-0 text-zinc-200" strokeWidth={1.6} />
                                 <span
                                   className={`font-display text-[12px] font-medium truncate ${
-                                    m.enabled ? 'text-white' : 'text-slate-400'
+                                    m.enabled ? 'text-white' : 'text-zinc-400'
                                   }`}
                                 >
                                   {m.name}
                                 </span>
                                 <span
                                   className={`ml-auto text-[9px] font-mono font-semibold shrink-0 ${
-                                    m.enabled ? 'text-emerald-400' : 'text-rose-400'
+                                    m.enabled ? 'text-[#4ADE80]' : 'text-zinc-400'
                                   }`}
                                 >
                                   {m.enabled ? 'ON' : 'OFF'}
@@ -1363,7 +1371,7 @@ export default function SkyClientPreview() {
                                 type="button"
                                 onClick={() => openOptions(m, 'OPTIONS')}
                                 title={`${m.name} settings`}
-                                className="w-8 h-full border-l border-white/[0.07] flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer shrink-0"
+                                className="w-8 h-full border-l border-white/[0.10] flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
                               >
                                 <Settings className="w-3.5 h-3.5" />
                               </button>
@@ -1371,47 +1379,72 @@ export default function SkyClientPreview() {
                           ) : (
                             <div
                               key={m.id}
-                              className={`h-[96px] shrink-0 rounded-lg p-2.5 flex flex-col justify-between border transition-colors ${
+                              className={`relative h-[136px] shrink-0 rounded-[7px] border flex flex-col overflow-hidden transition-colors ${
                                 m.enabled
-                                  ? 'bg-white/[0.05] border-white/[0.14] hover:border-white/[0.22]'
-                                  : 'bg-white/[0.02] border-white/[0.07] hover:border-white/[0.14]'
+                                  ? 'bg-[#121216]/55 hover:bg-[#18181E]/65 border-white/[0.15]'
+                                  : 'bg-[#101014]/45 hover:bg-[#16161B]/60 border-white/[0.12]'
                               }`}
                             >
-                              <div className="flex items-start justify-between gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleModule(m.id)}
-                                  className="flex-1 min-w-0 flex flex-col items-center justify-center pt-1 gap-1.5 cursor-pointer"
-                                >
-                                  <Icon
-                                    className={`w-5 h-5 ${m.enabled ? 'text-slate-100' : 'text-slate-400'}`}
-                                    strokeWidth={1.6}
-                                  />
-                                  <span
-                                    className={`font-display text-[12px] font-medium tracking-tight truncate max-w-full ${
-                                      m.enabled ? 'text-white' : 'text-slate-300'
-                                    }`}
-                                  >
-                                    {m.name}
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openOptions(m, 'OPTIONS')}
-                                  title={`${m.name} settings`}
-                                  className="w-6 h-6 -mt-0.5 -mr-0.5 rounded flex items-center justify-center text-slate-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-                                >
-                                  <Settings className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-
+                              {m.isNew && (
+                                <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-[#00B562]/20 text-[8.5px] font-bold tracking-wider text-[#4ADE80] pointer-events-none">
+                                  NEW
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => toggleModule(m.id)}
-                                className={`w-full h-[25px] rounded-md border text-[9.5px] font-semibold tracking-wider transition-colors cursor-pointer shrink-0 ${
+                                className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 px-3 cursor-pointer"
+                              >
+                                <Icon
+                                  className={`w-7 h-7 ${m.enabled ? 'text-white' : 'text-zinc-300'}`}
+                                  strokeWidth={1.7}
+                                />
+                                <span
+                                  className={`font-display text-[13px] font-medium tracking-tight truncate max-w-full ${
+                                    m.enabled ? 'text-white' : 'text-zinc-300'
+                                  }`}
+                                >
+                                  {m.name}
+                                </span>
+                              </button>
+
+                              {/* Split OPTIONS | double-gear bar */}
+                              <div className="h-[26px] shrink-0 flex border-t border-white/[0.15] bg-[#34343A]/70">
+                                <button
+                                  type="button"
+                                  onClick={() => openOptions(m, 'OPTIONS')}
+                                  className="flex-1 text-[9.5px] font-semibold tracking-[0.16em] text-zinc-100 hover:bg-[#42424A]/85 transition-colors cursor-pointer"
+                                >
+                                  OPTIONS
+                                </button>
+                                <div className="w-px bg-white/[0.16]" />
+                                <button
+                                  type="button"
+                                  onClick={() => openOptions(m, 'OPTIONS')}
+                                  title={`${m.name} options`}
+                                  className="w-[32px] flex items-center justify-center text-zinc-200 hover:text-white hover:bg-[#42424A]/85 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path
+                                      d="M6.2 2.4l.25-1h1.1l.25 1a3.2 3.2 0 0 1 .92.38l.9-.53.78.78-.53.9c.16.29.29.6.38.92l1 .25v1.1l-1 .25a3.2 3.2 0 0 1-.38.92l.53.9-.78.78-.9-.53a3.2 3.2 0 0 1-.92.38l-.25 1H6.45l-.25-1a3.2 3.2 0 0 1-.92-.38l-.9.53-.78-.78.53-.9a3.2 3.2 0 0 1-.38-.92l-1-.25V5.1l1-.25c.09-.32.22-.63.38-.92l-.53-.9.78-.78.9.53c.29-.16.6-.29.92-.38ZM7 7a1.35 1.35 0 1 0 0-2.7A1.35 1.35 0 0 0 7 7Z"
+                                      fill="currentColor"
+                                    />
+                                    <path
+                                      d="M11.6 8.8l.16-.6h.68l.16.6a2 2 0 0 1 .56.24l.55-.33.48.48-.33.55c.1.18.18.37.24.56l.6.16v.68l-.6.16a2 2 0 0 1-.24.56l.33.55-.48.48-.55-.33a2 2 0 0 1-.56.24l-.16.6h-.68l-.16-.6a2 2 0 0 1-.56-.24l-.55.33-.48-.48.33-.55a2 2 0 0 1-.24-.56l-.6-.16v-.68l.6-.16a2 2 0 0 1 .24-.56l-.33-.55.48-.48.55.33c.18-.1.37-.18.56-.24Zm.5 2.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
+                                      fill="currentColor"
+                                    />
+                                  </svg>
+                                </button>
+                              </div>
+
+                              {/* Flush bottom ENABLED / DISABLED button */}
+                              <button
+                                type="button"
+                                onClick={() => toggleModule(m.id)}
+                                className={`w-full h-[27px] shrink-0 text-[10px] font-bold tracking-[0.16em] transition-colors cursor-pointer ${
                                   m.enabled
-                                    ? 'bg-[#0F9D68]/85 hover:bg-[#10B981] border-[#10B981]/60 text-white'
-                                    : 'bg-[#B91C3C]/85 hover:bg-[#E11D48] border-[#E11D48]/55 text-white'
+                                    ? 'bg-[#00B562] hover:bg-[#00C96E] text-white'
+                                    : 'bg-[#26262C]/85 hover:bg-[#35353E]/95 text-zinc-300 hover:text-white'
                                 }`}
                               >
                                 {m.enabled ? 'ENABLED' : 'DISABLED'}
@@ -1425,7 +1458,7 @@ export default function SkyClientPreview() {
                 )}
 
                 {flash && (
-                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md bg-[#0B1116]/95 border border-white/[0.16] text-[10px] font-medium text-slate-100">
+                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md bg-[#111114]/90 border border-white/[0.18] text-[10px] font-medium text-zinc-100">
                     {flash}
                   </div>
                 )}
@@ -1456,7 +1489,7 @@ function ToggleRow({
       <span className="text-[11px] text-slate-200 truncate">{label}</span>
       <span
         className="w-7.5 h-3.5 rounded-full relative shrink-0 transition-colors"
-        style={{ backgroundColor: value ? '#0F9D68' : '#334155' }}
+        style={{ backgroundColor: value ? '#00B562' : '#3F3F46' }}
       >
         <span
           className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white ${

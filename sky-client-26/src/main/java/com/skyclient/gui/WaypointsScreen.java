@@ -264,7 +264,7 @@ public class WaypointsScreen extends Screen {
         int closeX = winX + winW - 28;
         boolean closeHover = UiWidgets.hit(mouseX, mouseY, closeX, winY + 8, 20, 20);
         UiWidgets.drawButton(ctx, this.font, closeX, winY + 8, 20, 20, "×",
-                closeHover ? UiWidgets.BTN_DISABLED_HOVER : UiWidgets.BTN_DISABLED, 0xAAFB7185, 0xFFFFFFFF);
+                closeHover ? UiWidgets.BTN_DANGER_HOVER : UiWidgets.BTN_DANGER, 0, 0xFFFFFFFF);
 
         int newBtnX = closeX - 108;
         boolean newHover = UiWidgets.hit(mouseX, mouseY, newBtnX, winY + 8, 102, 20);
@@ -432,7 +432,7 @@ public class WaypointsScreen extends Screen {
         boolean cancelHover = UiWidgets.hit(mouseX, mouseY, lx, y, btnW, 22);
         boolean saveHover = UiWidgets.hit(mouseX, mouseY, lx + btnW + 8, y, iw - btnW - 8, 22);
         UiWidgets.drawButton(ctx, this.font, lx, y, btnW, 22, "Cancel",
-                cancelHover ? UiWidgets.BTN_DISABLED_HOVER : UiWidgets.BTN_DISABLED, 0xCCFB7185, 0xFFFFFFFF);
+                cancelHover ? UiWidgets.BTN_DANGER_HOVER : UiWidgets.BTN_DANGER, 0, 0xFFFFFFFF);
         UiWidgets.drawButton(ctx, this.font, lx + btnW + 8, y, iw - btnW - 8, 22, "Save Waypoint",
                 saveHover ? UiWidgets.BTN_ENABLED_HOVER : UiWidgets.BTN_ENABLED, 0xCC34D399, 0xFFFFFFFF);
     }

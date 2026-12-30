@@ -13,35 +13,38 @@ import java.util.Map;
 
 /**
  * Shared UI drawing primitives for Sky Client screens.
- * Designed around a crisp translucent slate-charcoal layout with emerald/crimson status bars,
- * cached text measurements, and minimal GPU draw overhead.
+ * Clean, flat translucent neutral charcoal palette inspired by Lunar Client —
+ * zero gradients, zero glow halos, minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xAA0C1319;
-    public static final int BG_HEADER = 0xC40A1016;
-    public static final int BG_SIDEBAR = 0xB2090F14;
-    public static final int BG_CARD = 0x99121A22;
-    public static final int BG_CARD_ON = 0xAC142B30;
-    public static final int BG_CARD_HOVER = 0xB618222C;
-    public static final int BG_CARD_ON_HOVER = 0xBC18353B;
-    public static final int BG_CARD_ACTION = 0xA00F161D;
-    public static final int BG_INPUT = 0xAE090E13;
-    public static final int BORDER_SUBTLE = 0x1EE2E8F0;
-    public static final int BORDER_STRONG = 0x38E2E8F0;
-    public static final int BORDER_ON = 0x702DD4BF;
-    public static final int BORDER_ACCENT = 0x882DD4BF;
-    public static final int ACCENT_ICE = 0xFF2DD4BF;
-    public static final int ACCENT_ICE_SOFT = 0xFF94E2D5;
-    public static final int BTN_ENABLED = 0xCC10B981;
-    public static final int BTN_ENABLED_HOVER = 0xE634D399;
-    public static final int BTN_DISABLED = 0xCCE11D48;
-    public static final int BTN_DISABLED_HOVER = 0xE6F43F5E;
-    public static final int CAT_ALL = 0xFF2DD4BF;
-    public static final int CAT_NEW = 0xFF10B981;
-    public static final int CAT_TAG = 0x9C131C24;
-    public static final int TEXT_PRIMARY = 0xFFF1F5F9;
-    public static final int TEXT_SECONDARY = 0xFFCBD5E1;
-    public static final int TEXT_MUTED = 0xFF8394A5;
+    public static final int BG_WINDOW = 0x8F0B0B0E;
+    public static final int BG_HEADER = 0x3A000000;
+    public static final int BG_SIDEBAR = 0x2E000000;
+    public static final int BG_CARD = 0x4E141418;
+    public static final int BG_CARD_ON = 0x5C18181D;
+    public static final int BG_CARD_HOVER = 0x6A1E1E24;
+    public static final int BG_CARD_ON_HOVER = 0x74222229;
+    public static final int BG_CARD_ACTION = 0x6634343A;
+    public static final int BG_CARD_ACTION_HOVER = 0x8042424A;
+    public static final int BG_INPUT = 0x6E0A0A0D;
+    public static final int BORDER_SUBTLE = 0x22FFFFFF;
+    public static final int BORDER_STRONG = 0x3EFFFFFF;
+    public static final int BORDER_ON = 0x34FFFFFF;
+    public static final int BORDER_ACCENT = 0x9900B562;
+    public static final int ACCENT_ICE = 0xFF00B562;
+    public static final int ACCENT_ICE_SOFT = 0xFFD4D4D8;
+    public static final int BTN_ENABLED = 0xEB00B562;
+    public static final int BTN_ENABLED_HOVER = 0xFF00C96E;
+    public static final int BTN_DISABLED = 0xAA26262C;
+    public static final int BTN_DISABLED_HOVER = 0xCC35353E;
+    public static final int BTN_DANGER = 0xD8C92A3E;
+    public static final int BTN_DANGER_HOVER = 0xF0E1354B;
+    public static final int CAT_ALL = 0xFFFFFFFF;
+    public static final int CAT_NEW = 0xFF00B562;
+    public static final int CAT_TAG = 0x66141418;
+    public static final int TEXT_PRIMARY = 0xFFFFFFFF;
+    public static final int TEXT_SECONDARY = 0xFFD4D4D8;
+    public static final int TEXT_MUTED = 0xFFA1A1AA;
 
     public static final Identifier SKY_CREST_TEX = Identifier.of("skyclient", "icon.png");
     public static final Identifier MODULE_ICONS_TEX = Identifier.of("skyclient", "textures/gui/module_icons.png");
@@ -145,14 +148,14 @@ public final class UiWidgets {
         ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
         ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
         RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xCC101E28);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xCC1E1E22);
     }
 
     public static void drawDoubleGearIcon(DrawContext ctx, int cx, int cy, int color) {
         drawGearIcon(ctx, cx - 1, cy + 1, color);
         ctx.fill(cx + 2, cy - 5, cx + 4, cy - 1, color);
         ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
-        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xCC101E28);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xCC1E1E22);
     }
 
     public static void drawPencilIcon(DrawContext ctx, int cx, int cy, int color) {
@@ -197,7 +200,7 @@ public final class UiWidgets {
         RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, visible ? color : 0xFF71717A);
         if (!visible) {
             for (int i = -4; i <= 4; i++) {
-                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, BTN_DISABLED);
+                ctx.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, BTN_DANGER);
             }
         }
     }
@@ -212,25 +215,21 @@ public final class UiWidgets {
 
         int barY = y + 11;
         int barH = Math.max(4, h - 14);
-        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0xCC0D1016);
-        RenderUtils.drawRoundedOutline(ctx, x, barY, w, barH, 2, 0x14FFFFFF);
+        RenderUtils.drawRoundedRect(ctx, x, barY, w, barH, 2, 0x7A09090B);
+        RenderUtils.drawRoundedOutline(ctx, x, barY, w, barH, 2, 0x1AFFFFFF);
         int fillW = (int) Math.round(w * normalized);
         if (fillW > 0) {
             RenderUtils.drawRoundedRect(ctx, x, barY, Math.max(4, fillW), barH, 2, accent);
         }
         int knobX = Math.max(x, Math.min(x + w - 8, x + fillW - 4));
-        RenderUtils.drawRoundedRect(ctx, knobX - 1, barY - 3, 10, barH + 6, 4, 0x55000000);
-        RenderUtils.drawRoundedRect(ctx, knobX, barY - 2, 8, barH + 4, 3, hovered ? 0xFFFFFFFF : 0xFFE6EAF0);
+        RenderUtils.drawRoundedRect(ctx, knobX, barY - 2, 8, barH + 4, 3, hovered ? 0xFFFFFFFF : 0xFFE4E4E7);
     }
 
     public static void drawToggleRow(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                      String label, boolean value, boolean hovered, int accent) {
         int bg = hovered ? BG_CARD_HOVER : BG_CARD;
-        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 5, bg);
-        if (w > 14 && h >= 18) {
-            ctx.fill(x + 5, y + 1, x + w - 5, y + 2, hovered ? 0x22E8FFFF : 0x12D4F4FA);
-        }
-        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 5, hovered ? BORDER_STRONG : BORDER_SUBTLE);
+        RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
+        RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, hovered ? BORDER_STRONG : BORDER_SUBTLE);
         String trimmedLabel = cachedTrimSmooth(tr, label, Math.max(20, w - 54));
         drawSmooth(ctx, tr, trimmedLabel, x + 10, y + (h - tr.fontHeight) / 2 + 1, hovered ? TEXT_PRIMARY : TEXT_SECONDARY, false);
 
@@ -238,8 +237,8 @@ public final class UiWidgets {
         int pillH = 14;
         int px = x + w - pillW - 9;
         int py = y + (h - pillH) / 2;
-        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0xB80E1A22);
-        RenderUtils.drawRoundedOutline(ctx, px, py, pillW, pillH, 7, value ? 0x996EE7B7 : BORDER_SUBTLE);
+        RenderUtils.drawRoundedRect(ctx, px, py, pillW, pillH, 7, value ? BTN_ENABLED : 0x8C18181C);
+        RenderUtils.drawRoundedOutline(ctx, px, py, pillW, pillH, 7, value ? 0x66FFFFFF : BORDER_SUBTLE);
         int knobX = value ? (px + pillW - 12) : (px + 2);
         RenderUtils.drawRoundedRect(ctx, knobX, py + 2, 10, 10, 5, 0xFFFFFFFF);
     }
@@ -267,9 +266,6 @@ public final class UiWidgets {
     public static void drawButton(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
                                   String label, int bg, int border, int textCol) {
         RenderUtils.drawRoundedRect(ctx, x, y, w, h, 4, bg);
-        if (w > 12 && h >= 16 && (bg >>> 24) > 0x30) {
-            ctx.fill(x + 4, y + 1, x + w - 4, y + 2, 0x26ECFFFF);
-        }
         if ((border >>> 24) > 0) {
             RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, border);
         }

@@ -162,11 +162,9 @@ public final class RenderUtils {
 
     public static void drawGlassPanel(DrawContext ctx, int x, int y, int w, int h, int radius, int fillColor, int borderColor) {
         drawRoundedRect(ctx, x, y, w, h, radius, fillColor);
-        int sheenW = Math.max(0, w - radius * 2);
-        if (sheenW > 4) {
-            ctx.fill(x + radius, y + 1, x + w - radius, y + 2, 0x16FFFFFF);
+        if ((borderColor >>> 24) > 0) {
+            drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
         }
-        drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
     }
 
     public static void drawCardBox(DrawContext ctx, int x, int y, int w, int h, int radius, int fillColor, int borderColor, boolean lowDetail) {
@@ -183,25 +181,20 @@ public final class RenderUtils {
 
     public static void drawGlassCard(DrawContext ctx, int x, int y, int w, int h, int radius,
                                      int topFill, int bottomFill, int sheenColor, int borderColor, boolean lowDetail) {
-        int baseFill = lerpColor(topFill, bottomFill, 0.45f);
+        // Pure flat translucent surface — no gradient interpolation, no glossy sheen bar
         if (lowDetail) {
-            if ((baseFill >>> 24) > 0) ctx.fill(x, y, x + w, y + h, baseFill);
-            if ((sheenColor >>> 24) > 0 && w > 8) ctx.fill(x + 2, y + 1, x + w - 2, y + 2, sheenColor);
+            if ((topFill >>> 24) > 0) ctx.fill(x, y, x + w, y + h, topFill);
             if ((borderColor >>> 24) > 0) drawRectOutline(ctx, x, y, w, h, borderColor);
             return;
         }
-        drawRoundedRect(ctx, x, y, w, h, radius, baseFill);
-        if ((sheenColor >>> 24) > 0 && w > radius * 2 + 2) {
-            ctx.fill(x + radius, y + 1, x + w - radius, y + 2, multiplyAlpha(sheenColor, 0.55f));
-        }
+        drawRoundedRect(ctx, x, y, w, h, radius, topFill);
         if ((borderColor >>> 24) > 0) {
             drawRoundedOutline(ctx, x, y, w, h, radius, borderColor);
         }
     }
 
     public static void drawGlowHalo(DrawContext ctx, int x, int y, int w, int h, int radius, int glowColor) {
-        if ((glowColor >>> 24) == 0) return;
-        drawRoundedOutline(ctx, x - 1, y - 1, w + 2, h + 2, Math.min(8, radius + 1), multiplyAlpha(glowColor, 0.35f));
+        // Intentionally disabled — clean UI uses crisp hairline borders instead of glow halos
     }
 
     public static void drawRectOutline(DrawContext ctx, int x, int y, int width, int height, int color) {

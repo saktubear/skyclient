@@ -11,8 +11,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 public class ClientThemeModule extends Module {
     public final KeybindSetting menuKey = addSetting(new KeybindSetting("menuKey", "HUD Editor / Menu Key", "Key or mouse button to open Sky Client HUD Editor & Menu", InputConstants.KEY_RSHIFT));
     public final BooleanSetting blurBackground = addSetting(new BooleanSetting("blurBg", "Background Blur", "Apply frosted glass blur behind Sky Client menus", true));
-    public final ColorSetting accentOverride = addSetting(new ColorSetting("accent", "Accent Color", "Primary UI accent color", 0xFF2DD4BF));
-    public final NumberSetting panelOpacity = addSetting(new NumberSetting("panelOpacity", "Menu Opacity", "Opacity of the Sky Client frosted glass menu window", 0.78, 0.35, 1.0, 0.05, false, ""));
+    public final ColorSetting accentOverride = addSetting(new ColorSetting("accent", "Accent Color", "Primary UI accent color", 0xFF00B562));
+    public final NumberSetting panelOpacity = addSetting(new NumberSetting("panelOpacity", "Menu Opacity", "Opacity of the translucent Sky Client menu window", 0.56, 0.20, 0.95, 0.05, false, ""));
     public final NumberSetting animationSpeed = addSetting(new NumberSetting("animSpeed", "Animation Speed", "Transition speed multiplier for Sky Client menus", 1.0, 0.25, 2.5, 0.25, false, "x"));
     public final BooleanSetting compactGrid = addSetting(new BooleanSetting("compactGrid", "Compact Card Grid", "Use ultra-compact single-row mod tiles", false));
     public final BooleanSetting showCardBorders = addSetting(new BooleanSetting("cardBorders", "Card Borders", "Show crisp hairline borders around mod cards", true));
