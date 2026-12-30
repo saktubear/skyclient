@@ -88,6 +88,8 @@ export default defineConfig(() => {
               req.url = req.url.replace(/^\/scenery\/?(\?|$)/, '/scenery.html$1');
             } else if (req.url && /^\/titlescreen\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/titlescreen\/?(\?|$)/, '/titlescreen.html$1');
+            } else if (req.url && /^\/nametags\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/nametags\/?(\?|$)/, '/nametags.html$1');
             }
             next();
           });
@@ -109,6 +111,8 @@ export default defineConfig(() => {
               req.url = req.url.replace(/^\/scenery\/?(\?|$)/, '/scenery.html$1');
             } else if (req.url && /^\/titlescreen\/?(\?|$)/.test(req.url)) {
               req.url = req.url.replace(/^\/titlescreen\/?(\?|$)/, '/titlescreen.html$1');
+            } else if (req.url && /^\/nametags\/?(\?|$)/.test(req.url)) {
+              req.url = req.url.replace(/^\/nametags\/?(\?|$)/, '/nametags.html$1');
             }
             next();
           });
@@ -124,6 +128,7 @@ export default defineConfig(() => {
           preview: path.resolve(__dirname, 'preview.html'),
           scenery: path.resolve(__dirname, 'scenery.html'),
           titlescreen: path.resolve(__dirname, 'titlescreen.html'),
+          nametags: path.resolve(__dirname, 'nametags.html'),
         },
       },
     },

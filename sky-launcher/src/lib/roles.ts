@@ -50,10 +50,10 @@ export function getSkyRoleLabel(role: SkyRole, compact = false): string | null {
 
 export function getSkyRoleBadgeClass(role: SkyRole): string {
   if (role === 'owner') {
-    return 'bg-[#E53935] text-white border border-[#E53935]';
+    return 'bg-[#FF2900] text-white border border-[#FF2900]';
   }
   if (role === 'beta') {
-    return 'bg-[#3B82F6] text-white border border-[#3B82F6]';
+    return 'bg-[#001EFF] text-white border border-[#001EFF]';
   }
   return '';
 }

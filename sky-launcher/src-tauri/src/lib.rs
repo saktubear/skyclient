@@ -1232,7 +1232,7 @@ pub fn run() {
                         mgr.keepalive();
                     })
                     .await;
-                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    tokio::time::sleep(Duration::from_secs(8)).await;
                 }
             });
             #[cfg(target_os = "windows")]

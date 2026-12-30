@@ -4830,7 +4830,7 @@ export default function App() {
 
       {/* Create New Profile Modal (Sky Client vs Vanilla + All Versions up to 26.3) */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateInstance}
             className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4"
@@ -4958,7 +4958,7 @@ export default function App() {
 
       {/* Account Switcher Modal — Offline Account & Microsoft Login */}
       {accountModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="sky-glass-modal sky-modal-enter w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.12] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">Minecraft Account</h3>
@@ -5249,7 +5249,7 @@ export default function App() {
       {/* Profile Screenshot Lightbox Modal */}
       {activeScreenshot && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setActiveScreenshot(null)}
         >
           <div
@@ -5289,7 +5289,7 @@ export default function App() {
       {/* Showcase Screenshot Lightbox Modal */}
       {lightboxItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setLightboxItem(null)}
         >
           <div
@@ -5339,7 +5339,7 @@ export default function App() {
       {/* Crash Report & Auto-Fix Modal */}
       {crashReport && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
           onClick={() => {
             if (!fixingCrash) setCrashReport(null);
           }}
@@ -5461,7 +5461,7 @@ export default function App() {
       {/* Import Modpack — Ask whether to include Sky Client */}
       {pendingImport && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
           onClick={() => {
             if (!importingPack && !importingPrism) setPendingImport(null);
           }}
@@ -5559,7 +5559,7 @@ export default function App() {
 
       {pendingDeleteInstance && (
         <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setPendingDeleteInstance(null)}
         >
           <div

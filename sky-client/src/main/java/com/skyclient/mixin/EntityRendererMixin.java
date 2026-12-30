@@ -74,7 +74,7 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
         if (current != null && state.nameLabelPos == null && showSelfNow) {
             state.nameLabelPos = new Vec3d(0.0, player.getHeight() + 0.5, 0.0);
         }
-        if (current != null && nametags.showLogo.getValue()) {
+        if (current != null) {
             Text decorated = nametags.decorateNametag(player, current);
             if (decorated != current) {
                 state.displayName = decorated;

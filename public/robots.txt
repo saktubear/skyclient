@@ -2,6 +2,16 @@ User-agent: *
 Allow: /
 Disallow: /scenery
 Disallow: /scenery.html
+Disallow: /titlescreen
+Disallow: /titlescreen.html
+Disallow: /nametags
+Disallow: /nametags.html
+Disallow: /launcher
+Disallow: /launcher.html
+Disallow: /client
+Disallow: /client.html
+Disallow: /preview
+Disallow: /preview.html
 Disallow: /*.mp4$
 
 Sitemap: https://skyclient.cyou/sitemap.xml

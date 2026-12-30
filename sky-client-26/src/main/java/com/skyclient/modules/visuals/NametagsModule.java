@@ -17,8 +17,8 @@ import java.util.UUID;
 /**
  * Prepends the Sky Client crest glyph directly onto vanilla Minecraft player nametags
  * for players running Sky Client (matching Dawn Client and Lunar Client).
- * Verified premium Owners appear Red, verified Beta Testers appear Blue, and normal users White.
- * Leaves server prefixes, ranks, colors, font, background box, and distance fading 100% vanilla.
+ * Verified premium Owners appear #FF2900 Red, Beta Testers appear #001EFF Blue, and normal users White.
+ * Toggle the Nametags module off to hide the crest icon.
  */
 public class NametagsModule extends Module {
     public static final String BADGE_CHAR = "\uE001";
@@ -29,12 +29,14 @@ public class NametagsModule extends Module {
     private static final Style BADGE_STYLE =
             Style.EMPTY.withFont(BADGE_FONT).withColor(0xFFFFFF);
 
-    public final BooleanSetting showLogo = addSetting(new BooleanSetting(
-            "showLogo",
-            "Sky Client Icon",
-            "Add the Sky Client logo beside vanilla nametags of Sky Client players",
-            true
-    ));
+    // Pre-built immutable prefixes to reduce per-frame object allocations in crowded lobbies.
+    private static final Component BADGE_NORMAL = Component.literal(BADGE_CHAR).withStyle(BADGE_STYLE);
+    private static final Component BADGE_OWNER = Component.literal(BADGE_CHAR_OWNER).withStyle(BADGE_STYLE);
+    private static final Component BADGE_BETA = Component.literal(BADGE_CHAR_BETA).withStyle(BADGE_STYLE);
+    private static final Component BADGE_SPACE = Component.literal(" ");
+
+    private UUID lastLocalUuid = null;
+
     public final BooleanSetting showSelf = addSetting(new BooleanSetting(
             "showSelf",
             "Show Own Nametag",
@@ -50,11 +52,11 @@ public class NametagsModule extends Module {
         return isEnabled() && showSelf.getValue();
     }
 
-    private static String badgeCharForRole(SkyRoleService.Role role) {
+    private static Component badgePrefixForRole(SkyRoleService.Role role) {
         return switch (role) {
-            case OWNER -> BADGE_CHAR_OWNER;
-            case BETA -> BADGE_CHAR_BETA;
-            default -> BADGE_CHAR;
+            case OWNER -> BADGE_OWNER;
+            case BETA -> BADGE_BETA;
+            default -> BADGE_NORMAL;
         };
     }
 
@@ -65,18 +67,18 @@ public class NametagsModule extends Module {
     }
 
     public Component decorateNametag(AbstractClientPlayer target, Component original) {
-        if (!isEnabled() || !showLogo.getValue() || target == null || original == null) {
-            return original;
-        }
-        String raw = original.getString();
-        if (raw == null || raw.isEmpty() || containsAnyBadge(raw)) {
+        if (!isEnabled() || target == null || original == null) {
             return original;
         }
 
         Minecraft mc = Minecraft.getInstance();
         boolean isSelf = mc != null && target == mc.player;
         if (mc != null && mc.player != null) {
-            SkyClientPresence.markLocalPlayer(mc.player.getUUID(), mc.player.getName().getString());
+            UUID localUuid = mc.player.getUUID();
+            if (!localUuid.equals(lastLocalUuid)) {
+                lastLocalUuid = localUuid;
+                SkyClientPresence.markLocalPlayer(localUuid, mc.player.getName().getString());
+            }
             if (isSelf && !showSelf.getValue()) {
                 return original;
             }
@@ -86,6 +88,7 @@ public class NametagsModule extends Module {
         String playerName = target.getName().getString();
         SkyRoleService.Role role = SkyRoleService.getRole(targetUuid, playerName);
 
+        // Skip walking the full Component tree when this player has no badge to render.
         boolean isSkyUser = isSelf
                 || role.isSpecial()
                 || SkyClientPresence.isSkyClientUser(targetUuid, playerName);
@@ -93,9 +96,14 @@ public class NametagsModule extends Module {
             return original;
         }
 
+        String raw = original.getString();
+        if (raw == null || raw.isEmpty() || containsAnyBadge(raw)) {
+            return original;
+        }
+
         return Component.empty()
-                .append(Component.literal(badgeCharForRole(role)).withStyle(BADGE_STYLE))
-                .append(Component.literal(" "))
+                .append(badgePrefixForRole(role))
+                .append(BADGE_SPACE)
                 .append(original);
     }
 }

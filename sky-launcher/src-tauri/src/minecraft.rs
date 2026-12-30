@@ -26,6 +26,7 @@ pub struct LaunchProgress {
 #[derive(Debug, Clone)]
 pub struct PreparedLaunch {
     pub java_bin: String,
+    pub java_major: u32,
     pub main_class: String,
     pub classpath: String,
     pub natives_dir: PathBuf,
@@ -192,6 +193,33 @@ fn file_matches_sha1(path: &Path, expected_sha1: Option<&str>) -> bool {
     sha1_hex(&bytes) == expected
 }
 
+const METADATA_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
+
+fn read_fresh_cached_text(path: &Path, max_age_secs: u64) -> Option<String> {
+    let meta = fs::metadata(path).ok()?;
+    if meta.len() == 0 {
+        return None;
+    }
+    let modified = meta.modified().ok()?;
+    let age = std::time::SystemTime::now().duration_since(modified).ok()?;
+    if age.as_secs() <= max_age_secs {
+        return fs::read_to_string(path).ok();
+    }
+    None
+}
+
+fn read_any_cached_text(path: &Path) -> Option<String> {
+    let meta = fs::metadata(path).ok()?;
+    if meta.len() == 0 {
+        return None;
+    }
+    fs::read_to_string(path).ok()
+}
+
+fn file_non_empty(path: &Path) -> bool {
+    fs::metadata(path).map(|m| m.is_file() && m.len() > 0).unwrap_or(false)
+}
+
 async fn download_verified(
     client: &Client,
     url: &str,
@@ -225,6 +253,21 @@ async fn download_verified(
     }
 
     fs::write(dest, &bytes).map_err(|e| format!("Failed writing {}: {e}", dest.display()))
+}
+
+/// Fast-path for immutable versioned/content-addressed artifacts:
+/// SHA-1 is verified strictly on every download, and warm launches skip re-reading
+/// hundreds of megabytes from disk when the file is already present and non-empty.
+async fn download_verified_fast(
+    client: &Client,
+    url: &str,
+    dest: &Path,
+    expected_sha1: Option<&str>,
+) -> Result<(), String> {
+    if file_non_empty(dest) {
+        return Ok(());
+    }
+    download_verified(client, url, dest, expected_sha1).await
 }
 
 fn parse_java_major(output: &str) -> Option<u32> {
@@ -600,12 +643,12 @@ pub async fn ensure_java_for(
     client: &Client,
     configured_path: &str,
     min_major: u32,
-) -> Result<String, String> {
+) -> Result<(String, u32), String> {
     let trimmed = configured_path.trim();
     if !trimmed.is_empty() {
         if let Some(major) = probe_java_binary(trimmed) {
             if major >= min_major {
-                return Ok(trimmed.to_string());
+                return Ok((trimmed.to_string(), major));
             }
             emit_progress(
                 app,
@@ -632,10 +675,12 @@ pub async fn ensure_java_for(
     }
 
     if let Some(found) = detect_best_java_for(min_major) {
-        return Ok(found);
+        let major = probe_java_binary(&found).unwrap_or(min_major);
+        return Ok((found, major));
     }
 
-    install_managed_java(app, client, min_major).await
+    let installed = install_managed_java(app, client, min_major).await?;
+    Ok((installed, min_major))
 }
 
 pub fn clear_version_natives(mc_version: &str) -> Result<(), String> {
@@ -731,31 +776,44 @@ pub async fn prepare_fabric_launch(
     mc_version: &str,
     configured_java: &str,
 ) -> Result<PreparedLaunch, String> {
-    emit_progress(app, "manifest", &format!("Fetching Minecraft {mc_version} metadata..."), 0, 1, 8);
-    let manifest: VersionManifest = client
-        .get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-        .send()
-        .await
-        .map_err(|e| format!("Failed fetching Mojang version manifest: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Invalid Mojang manifest JSON: {e}"))?;
-
-    let version_entry = manifest
-        .versions
-        .into_iter()
-        .find(|v| v.id == mc_version)
-        .ok_or_else(|| format!("Minecraft version {mc_version} was not found in Mojang manifest."))?;
-
     let ver_dir = versions_dir()?.join(mc_version);
     fs::create_dir_all(&ver_dir).map_err(|e| format!("Failed creating version dir: {e}"))?;
     let ver_json_path = ver_dir.join(format!("{mc_version}.json"));
 
-    let vanilla_json: VanillaVersionJson = if ver_json_path.exists() {
-        let raw = fs::read_to_string(&ver_json_path)
-            .map_err(|e| format!("Failed reading cached version JSON: {e}"))?;
+    let vanilla_json: VanillaVersionJson = if let Some(raw) = read_any_cached_text(&ver_json_path) {
         serde_json::from_str(&raw).map_err(|e| format!("Corrupt version JSON: {e}"))?
     } else {
+        emit_progress(app, "manifest", &format!("Fetching Minecraft {mc_version} metadata..."), 0, 1, 8);
+        let manifest_cache = versions_dir()?.join("version_manifest_v2.json");
+        let manifest_raw = if let Some(cached) = read_fresh_cached_text(&manifest_cache, METADATA_CACHE_TTL_SECS) {
+            cached
+        } else {
+            match client
+                .get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+                .send()
+                .await
+            {
+                Ok(resp) => {
+                    let raw = resp
+                        .text()
+                        .await
+                        .map_err(|e| format!("Invalid Mojang manifest response: {e}"))?;
+                    fs::write(&manifest_cache, &raw).ok();
+                    raw
+                }
+                Err(e) => read_any_cached_text(&manifest_cache)
+                    .ok_or_else(|| format!("Failed fetching Mojang version manifest: {e}"))?,
+            }
+        };
+        let manifest: VersionManifest = serde_json::from_str(&manifest_raw)
+            .map_err(|e| format!("Invalid Mojang manifest JSON: {e}"))?;
+
+        let version_entry = manifest
+            .versions
+            .into_iter()
+            .find(|v| v.id == mc_version)
+            .ok_or_else(|| format!("Minecraft version {mc_version} was not found in Mojang manifest."))?;
+
         let raw = client
             .get(&version_entry.url)
             .send()
@@ -780,12 +838,12 @@ pub async fn prepare_fabric_launch(
         1,
         13,
     );
-    let java_bin = ensure_java_for(app, client, configured_java, needed_java).await?;
+    let (java_bin, java_major) = ensure_java_for(app, client, configured_java, needed_java).await?;
 
-    // Download client jar
+    // Download client jar (SHA-1 verified on download, instant existence check on warm launch)
     emit_progress(app, "client", &format!("Verifying Minecraft {mc_version} client jar..."), 0, 1, 20);
     let client_jar_path = ver_dir.join(format!("{mc_version}.jar"));
-    download_verified(
+    download_verified_fast(
         client,
         &vanilla_json.downloads.client.url,
         &client_jar_path,
@@ -793,34 +851,40 @@ pub async fn prepare_fabric_launch(
     )
     .await?;
 
-    // Resolve Fabric loader
-    emit_progress(app, "fabric", "Resolving latest Fabric Loader...", 0, 1, 26);
-    let loaders: Vec<FabricLoaderRow> = client
-        .get(format!("https://meta.fabricmc.net/v2/versions/loader/{mc_version}"))
-        .send()
-        .await
-        .map_err(|e| format!("Failed querying Fabric Meta API: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Invalid Fabric loader list: {e}"))?;
+    // Resolve Fabric loader & profile (cached locally for 24h with offline fallback)
+    emit_progress(app, "fabric", "Resolving Fabric Loader...", 0, 1, 26);
+    let fabric_cache_path = ver_dir.join("fabric-profile.json");
+    let fabric_loader_path = ver_dir.join("fabric-loader.txt");
 
-    let loader_version = loaders
-        .iter()
-        .find(|l| l.loader.stable)
-        .or_else(|| loaders.first())
-        .map(|l| l.loader.version.clone())
-        .ok_or_else(|| format!("No Fabric Loader available for Minecraft {mc_version}"))?;
-
-    let fabric_profile: FabricProfileJson = client
-        .get(format!(
-            "https://meta.fabricmc.net/v2/versions/loader/{mc_version}/{loader_version}/profile/json"
-        ))
-        .send()
-        .await
-        .map_err(|e| format!("Failed fetching Fabric profile: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Invalid Fabric profile JSON: {e}"))?;
+    let (loader_version, fabric_profile): (String, FabricProfileJson) =
+        if let (Some(cached_ver), Some(cached_prof)) = (
+            read_fresh_cached_text(&fabric_loader_path, METADATA_CACHE_TTL_SECS),
+            read_fresh_cached_text(&fabric_cache_path, METADATA_CACHE_TTL_SECS),
+        ) {
+            if let Ok(prof) = serde_json::from_str::<FabricProfileJson>(&cached_prof) {
+                (cached_ver.trim().to_string(), prof)
+            } else {
+                fetch_and_cache_fabric(client, mc_version, &fabric_loader_path, &fabric_cache_path).await?
+            }
+        } else {
+            match fetch_and_cache_fabric(client, mc_version, &fabric_loader_path, &fabric_cache_path).await {
+                Ok(res) => res,
+                Err(err) => {
+                    if let (Some(stale_ver), Some(stale_prof)) = (
+                        read_any_cached_text(&fabric_loader_path),
+                        read_any_cached_text(&fabric_cache_path),
+                    ) {
+                        if let Ok(prof) = serde_json::from_str::<FabricProfileJson>(&stale_prof) {
+                            (stale_ver.trim().to_string(), prof)
+                        } else {
+                            return Err(err);
+                        }
+                    } else {
+                        return Err(err);
+                    }
+                }
+            }
+        };
 
     // Collect libraries (Fabric takes priority per group:artifact key)
     let libs_root = libraries_dir()?;
@@ -912,14 +976,14 @@ pub async fn prepare_fabric_launch(
             let completed = &completed_libs;
             let native_jars = &native_jars;
             async move {
-                download_verified(&client, &url, &dest, sha1.as_deref()).await?;
+                download_verified_fast(&client, &url, &dest, sha1.as_deref()).await?;
                 if extract_nat {
                     if let Ok(mut guard) = native_jars.lock() {
                         guard.push(dest);
                     }
                 }
                 let done = completed.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                if done % 6 == 0 || done == total_libs {
+                if done % 8 == 0 || done == total_libs {
                     let pct = 32 + ((done * 28) / total_libs.max(1)) as u8;
                     emit_progress(
                         &app,
@@ -933,7 +997,7 @@ pub async fn prepare_fabric_launch(
                 Ok(())
             }
         })
-        .buffer_unordered(8)
+        .buffer_unordered(16)
         .collect()
         .await;
 
@@ -942,8 +1006,30 @@ pub async fn prepare_fabric_launch(
     }
 
     if let Ok(jars) = native_jars.lock() {
-        for jar in jars.iter() {
-            extract_natives_from_jar(jar, &natives_dir)?;
+        let mut stamp_parts: Vec<String> = jars
+            .iter()
+            .map(|p| {
+                let name = p.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+                let len = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                format!("{name}:{len}")
+            })
+            .collect();
+        stamp_parts.sort();
+        let next_stamp = stamp_parts.join("\n");
+        let stamp_path = natives_dir.join(".stamp");
+        let current_stamp = fs::read_to_string(&stamp_path).unwrap_or_default();
+        let natives_populated = fs::read_dir(&natives_dir)
+            .map(|it| it.flatten().any(|e| {
+                let n = e.file_name().to_string_lossy().to_string();
+                n.ends_with(".dll") || n.ends_with(".so") || n.ends_with(".dylib")
+            }))
+            .unwrap_or(false);
+
+        if current_stamp != next_stamp || !natives_populated {
+            for jar in jars.iter() {
+                extract_natives_from_jar(jar, &natives_dir)?;
+            }
+            let _ = fs::write(&stamp_path, &next_stamp);
         }
     }
 
@@ -952,7 +1038,7 @@ pub async fn prepare_fabric_launch(
     let index_path = assets_root
         .join("indexes")
         .join(format!("{}.json", vanilla_json.asset_index.id));
-    download_verified(
+    download_verified_fast(
         client,
         &vanilla_json.asset_index.url,
         &index_path,
@@ -995,9 +1081,9 @@ pub async fn prepare_fabric_launch(
                 let app = app.clone();
                 let done_assets = &done_assets;
                 async move {
-                    download_verified(&client, &url, &dest, Some(&hash)).await?;
+                    download_verified_fast(&client, &url, &dest, Some(&hash)).await?;
                     let done = done_assets.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                    if done % 25 == 0 || done == total_assets {
+                    if done % 30 == 0 || done == total_assets {
                         let pct = 62 + ((done * 26) / total_assets.max(1)) as u8;
                         emit_progress(
                             &app,
@@ -1011,7 +1097,7 @@ pub async fn prepare_fabric_launch(
                     Ok(())
                 }
             })
-            .buffer_unordered(12)
+            .buffer_unordered(24)
             .collect()
             .await;
 
@@ -1044,6 +1130,7 @@ pub async fn prepare_fabric_launch(
 
     Ok(PreparedLaunch {
         java_bin,
+        java_major,
         main_class: fabric_profile.main_class,
         classpath: cp,
         natives_dir,
@@ -1052,4 +1139,45 @@ pub async fn prepare_fabric_launch(
         version_id: format!("fabric-loader-{loader_version}-{}", vanilla_json.id),
         jvm_args: extra_jvm,
     })
+}
+
+async fn fetch_and_cache_fabric(
+    client: &Client,
+    mc_version: &str,
+    loader_cache_path: &Path,
+    profile_cache_path: &Path,
+) -> Result<(String, FabricProfileJson), String> {
+    let loaders: Vec<FabricLoaderRow> = client
+        .get(format!("https://meta.fabricmc.net/v2/versions/loader/{mc_version}"))
+        .send()
+        .await
+        .map_err(|e| format!("Failed querying Fabric Meta API: {e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("Invalid Fabric loader list: {e}"))?;
+
+    let loader_version = loaders
+        .iter()
+        .find(|l| l.loader.stable)
+        .or_else(|| loaders.first())
+        .map(|l| l.loader.version.clone())
+        .ok_or_else(|| format!("No Fabric Loader available for Minecraft {mc_version}"))?;
+
+    let profile_raw = client
+        .get(format!(
+            "https://meta.fabricmc.net/v2/versions/loader/{mc_version}/{loader_version}/profile/json"
+        ))
+        .send()
+        .await
+        .map_err(|e| format!("Failed fetching Fabric profile: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("Failed reading Fabric profile JSON: {e}"))?;
+
+    let profile: FabricProfileJson = serde_json::from_str(&profile_raw)
+        .map_err(|e| format!("Invalid Fabric profile JSON: {e}"))?;
+
+    fs::write(loader_cache_path, &loader_version).ok();
+    fs::write(profile_cache_path, &profile_raw).ok();
+    Ok((loader_version, profile))
 }

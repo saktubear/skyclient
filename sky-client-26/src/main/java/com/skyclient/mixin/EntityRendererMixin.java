@@ -74,7 +74,7 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
         if (current != null && state.nameTagAttachment == null && showSelfNow) {
             state.nameTagAttachment = new Vec3(0.0, player.getBbHeight() + 0.5, 0.0);
         }
-        if (current != null && nametags.showLogo.getValue()) {
+        if (current != null) {
             Component decorated = nametags.decorateNametag(player, current);
             if (decorated != current) {
                 state.nameTag = decorated;

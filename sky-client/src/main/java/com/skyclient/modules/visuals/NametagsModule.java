@@ -17,8 +17,8 @@ import java.util.UUID;
 /**
  * Prepends the Sky Client crest glyph directly onto vanilla Minecraft player nametags
  * for players running Sky Client (matching Dawn Client and Lunar Client).
- * Verified premium Owners appear Red, verified Beta Testers appear Blue, and normal users White.
- * Leaves server prefixes, ranks, colors, font, background box, and distance fading 100% vanilla.
+ * Verified premium Owners appear #FF2900 Red, Beta Testers appear #001EFF Blue, and normal users White.
+ * Toggle the Nametags module off to hide the crest icon.
  */
 public class NametagsModule extends Module {
     public static final String BADGE_CHAR = "\uE001";
@@ -29,12 +29,14 @@ public class NametagsModule extends Module {
     private static final Style BADGE_STYLE =
             Style.EMPTY.withFont(BADGE_FONT).withColor(0xFFFFFF);
 
-    public final BooleanSetting showLogo = addSetting(new BooleanSetting(
-            "showLogo",
-            "Sky Client Icon",
-            "Add the Sky Client logo beside vanilla nametags of Sky Client players",
-            true
-    ));
+    // Pre-built immutable prefixes to reduce per-frame object allocations in crowded lobbies.
+    private static final Text BADGE_NORMAL = Text.literal(BADGE_CHAR).setStyle(BADGE_STYLE);
+    private static final Text BADGE_OWNER = Text.literal(BADGE_CHAR_OWNER).setStyle(BADGE_STYLE);
+    private static final Text BADGE_BETA = Text.literal(BADGE_CHAR_BETA).setStyle(BADGE_STYLE);
+    private static final Text BADGE_SPACE = Text.literal(" ");
+
+    private UUID lastLocalUuid = null;
+
     public final BooleanSetting showSelf = addSetting(new BooleanSetting(
             "showSelf",
             "Show Own Nametag",
@@ -50,11 +52,11 @@ public class NametagsModule extends Module {
         return isEnabled() && showSelf.getValue();
     }
 
-    private static String badgeCharForRole(SkyRoleService.Role role) {
+    private static Text badgePrefixForRole(SkyRoleService.Role role) {
         return switch (role) {
-            case OWNER -> BADGE_CHAR_OWNER;
-            case BETA -> BADGE_CHAR_BETA;
-            default -> BADGE_CHAR;
+            case OWNER -> BADGE_OWNER;
+            case BETA -> BADGE_BETA;
+            default -> BADGE_NORMAL;
         };
     }
 
@@ -65,18 +67,18 @@ public class NametagsModule extends Module {
     }
 
     public Text decorateNametag(AbstractClientPlayerEntity target, Text original) {
-        if (!isEnabled() || !showLogo.getValue() || target == null || original == null) {
-            return original;
-        }
-        String raw = original.getString();
-        if (raw == null || raw.isEmpty() || containsAnyBadge(raw)) {
+        if (!isEnabled() || target == null || original == null) {
             return original;
         }
 
         MinecraftClient mc = MinecraftClient.getInstance();
         boolean isSelf = mc != null && target == mc.player;
         if (mc != null && mc.player != null) {
-            SkyClientPresence.markLocalPlayer(mc.player.getUuid(), mc.player.getName().getString());
+            UUID localUuid = mc.player.getUuid();
+            if (!localUuid.equals(lastLocalUuid)) {
+                lastLocalUuid = localUuid;
+                SkyClientPresence.markLocalPlayer(localUuid, mc.player.getName().getString());
+            }
             if (isSelf && !showSelf.getValue()) {
                 return original;
             }
@@ -86,6 +88,7 @@ public class NametagsModule extends Module {
         String playerName = target.getName().getString();
         SkyRoleService.Role role = SkyRoleService.getRole(targetUuid, playerName);
 
+        // Skip walking the full Text component tree when this player has no badge to render.
         boolean isSkyUser = isSelf
                 || role.isSpecial()
                 || SkyClientPresence.isSkyClientUser(targetUuid, playerName);
@@ -93,9 +96,14 @@ public class NametagsModule extends Module {
             return original;
         }
 
+        String raw = original.getString();
+        if (raw == null || raw.isEmpty() || containsAnyBadge(raw)) {
+            return original;
+        }
+
         return Text.empty()
-                .append(Text.literal(badgeCharForRole(role)).setStyle(BADGE_STYLE))
-                .append(Text.literal(" "))
+                .append(badgePrefixForRole(role))
+                .append(BADGE_SPACE)
                 .append(original);
     }
 }

@@ -328,7 +328,6 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     enabled: true,
     isNew: true,
     options: [
-      { id: 'showLogo', label: 'Sky Client Icon', type: 'boolean', value: true },
       { id: 'showSelf', label: 'Show Own Nametag', type: 'boolean', value: true },
     ],
   },

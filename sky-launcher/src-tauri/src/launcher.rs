@@ -155,18 +155,26 @@ pub async fn spawn_minecraft(
         cmd.arg(flag);
     }
 
-    #[cfg(target_os = "windows")]
-    {
-        let java_major = crate::minecraft::probe_java_binary(&prepared.java_bin).unwrap_or(21);
-        let uses_g1 = !settings.jvm_args.contains("UseZGC")
-            && !settings.jvm_args.contains("UseShenandoahGC")
-            && !settings.jvm_args.contains("UseParallelGC");
-        if java_major >= 17 && uses_g1 {
-            if !settings.jvm_args.contains("G1PeriodicGCInterval") {
-                cmd.arg("-XX:G1PeriodicGCInterval=15000");
-            }
-            if !settings.jvm_args.contains("UseStringDeduplication") {
-                cmd.arg("-XX:+UseStringDeduplication");
+    let uses_other_gc = settings.jvm_args.contains("UseZGC")
+        || settings.jvm_args.contains("UseShenandoahGC")
+        || settings.jvm_args.contains("UseParallelGC")
+        || settings.jvm_args.contains("UseSerialGC");
+    if prepared.java_major >= 17 && !uses_other_gc {
+        for (needle, flag) in [
+            ("UseG1GC", "-XX:+UseG1GC"),
+            ("ParallelRefProcEnabled", "-XX:+ParallelRefProcEnabled"),
+            ("MaxGCPauseMillis", "-XX:MaxGCPauseMillis=30"),
+            ("UnlockExperimentalVMOptions", "-XX:+UnlockExperimentalVMOptions"),
+            ("DisableExplicitGC", "-XX:+DisableExplicitGC"),
+            ("G1NewSizePercent", "-XX:G1NewSizePercent=20"),
+            ("G1ReservePercent", "-XX:G1ReservePercent=20"),
+            ("G1HeapRegionSize", "-XX:G1HeapRegionSize=8M"),
+            ("G1HeapWastePercent", "-XX:G1HeapWastePercent=5"),
+            ("G1PeriodicGCInterval", "-XX:G1PeriodicGCInterval=15000"),
+            ("UseStringDeduplication", "-XX:+UseStringDeduplication"),
+        ] {
+            if !settings.jvm_args.contains(needle) {
+                cmd.arg(flag);
             }
         }
     }

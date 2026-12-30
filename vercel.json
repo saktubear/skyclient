@@ -56,7 +56,7 @@
       ]
     },
     {
-      "source": "/(launcher|client|preview|scenery|titlescreen)(\\.html)?",
+      "source": "/(launcher|client|preview|scenery|titlescreen|nametags)(\\.html)?",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
       ]
