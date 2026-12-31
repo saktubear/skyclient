@@ -96,23 +96,17 @@ export default defineConfig(() => {
         },
         configurePreviewServer(server) {
           server.middlewares.use((req, res, next) => {
-            if (req.url && req.url.split('?')[0] === '/downloads/installers.json') {
+            const pathname = req.url ? req.url.split('?')[0] : '';
+            if (pathname === '/downloads/installers.json') {
               res.setHeader('Content-Type', 'application/json; charset=utf-8');
               res.end(resolveLocalInstallersJson());
               return;
             }
-            if (req.url && /^\/launcher\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/launcher\/?(\?|$)/, '/launcher.html$1');
-            } else if (req.url && /^\/client\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/client\/?(\?|$)/, '/client.html$1');
-            } else if (req.url && /^\/preview\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/preview\/?(\?|$)/, '/preview.html$1');
-            } else if (req.url && /^\/scenery\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/scenery\/?(\?|$)/, '/scenery.html$1');
-            } else if (req.url && /^\/titlescreen\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/titlescreen\/?(\?|$)/, '/titlescreen.html$1');
-            } else if (req.url && /^\/nametags\/?(\?|$)/.test(req.url)) {
-              req.url = req.url.replace(/^\/nametags\/?(\?|$)/, '/nametags.html$1');
+            if (/^\/(launcher|client|preview|scenery|titlescreen|nametags)(\.html)?\/?$/.test(pathname)) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.end('Not Found');
+              return;
             }
             next();
           });
@@ -123,12 +117,6 @@ export default defineConfig(() => {
       rollupOptions: {
         input: {
           main: path.resolve(__dirname, 'index.html'),
-          launcher: path.resolve(__dirname, 'launcher.html'),
-          client: path.resolve(__dirname, 'client.html'),
-          preview: path.resolve(__dirname, 'preview.html'),
-          scenery: path.resolve(__dirname, 'scenery.html'),
-          titlescreen: path.resolve(__dirname, 'titlescreen.html'),
-          nametags: path.resolve(__dirname, 'nametags.html'),
         },
       },
     },

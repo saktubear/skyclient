@@ -987,9 +987,6 @@ export default function SkyLauncherPreview() {
                           <h2 className="font-display text-base font-bold text-white">Client Captures</h2>
                           <p className="text-xs text-slate-400">Inspect in-game overlays and HUD layout screenshots.</p>
                         </div>
-                        <a href="/client" className="text-xs font-medium text-[#38BDF8] hover:underline">
-                          Open Client Preview
-                        </a>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

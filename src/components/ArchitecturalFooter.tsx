@@ -121,24 +121,6 @@ export function ArchitecturalFooter({
               </li>
               <li>
                 <a
-                  href="/launcher"
-                  rel="nofollow"
-                  className="text-zinc-400 hover:text-[#FACC15] transition-colors duration-150"
-                >
-                  Launcher Preview
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/client"
-                  rel="nofollow"
-                  className="text-zinc-400 hover:text-[#FACC15] transition-colors duration-150"
-                >
-                  Client Preview
-                </a>
-              </li>
-              <li>
-                <a
                   href={releasesUrl}
                   target="_blank"
                   rel="noopener noreferrer"
