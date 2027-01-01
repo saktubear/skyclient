@@ -6,11 +6,11 @@
     <title>Sky Client — Minecraft Launcher &amp; Fabric Client</title>
     <meta
       name="description"
-      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 34 HUD, PvP, and visual modules."
     />
     <meta
       name="keywords"
-      content="Sky Client, Sky Client Minecraft, Sky Client Launcher, Sky Client Download, Minecraft PvP Client, Lightweight Minecraft Client, Fabric Minecraft Client"
+      content="Sky Client, Sky Client Minecraft, Sky Client Launcher, Sky Client Download, skyclient.cyou, Minecraft PvP Client, Lightweight Minecraft Client, Fabric Minecraft Client"
     />
     <meta
       name="robots"
@@ -29,7 +29,7 @@
     <meta property="og:title" content="Sky Client — Minecraft Launcher &amp; Fabric Client" />
     <meta
       property="og:description"
-      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 34 HUD, PvP, and visual modules."
     />
     <meta property="og:image" content="https://skyclient.cyou/sky-embed.png?v=2" />
     <meta property="og:image:secure_url" content="https://skyclient.cyou/sky-embed.png?v=2" />
@@ -44,7 +44,7 @@
     <meta name="twitter:title" content="Sky Client — Minecraft Launcher &amp; Fabric Client" />
     <meta
       name="twitter:description"
-      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules."
+      content="Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 34 HUD, PvP, and visual modules."
     />
     <meta name="twitter:image" content="https://skyclient.cyou/sky-embed.png?v=2" />
     <meta name="twitter:image:alt" content="Sky Client — Minecraft Launcher and Fabric Client preview" />
@@ -85,7 +85,8 @@
             "@id": "https://skyclient.cyou/#website",
             "url": "https://skyclient.cyou/",
             "name": "Sky Client",
-            "description": "Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 33 HUD, PvP, and visual modules.",
+            "alternateName": ["Sky Client Minecraft", "Sky Launcher"],
+            "description": "Download Sky Client, a lightweight Fabric Minecraft client and desktop launcher for Windows and Linux with 34 HUD, PvP, and visual modules.",
             "inLanguage": "en",
             "publisher": {
               "@id": "https://skyclient.cyou/#organization"
@@ -106,7 +107,8 @@
             "applicationSubCategory": "Minecraft Launcher & Fabric Client",
             "operatingSystem": "Windows, Linux",
             "softwareVersion": "1.0.15",
-            "description": "One lightweight Minecraft ecosystem: a fast Windows and Linux launcher paired with a modular Fabric client featuring 33 HUD, PvP, visual, and performance modules built for low-RAM devices.",
+            "isAccessibleForFree": true,
+            "description": "One lightweight Minecraft ecosystem: a fast Windows and Linux launcher paired with a modular Fabric client featuring 34 HUD, PvP, visual, and performance modules built for low-RAM devices.",
             "image": "https://skyclient.cyou/sky-embed.png?v=2",
             "author": {
               "@id": "https://skyclient.cyou/#organization"
@@ -116,6 +118,44 @@
               "price": "0",
               "priceCurrency": "USD"
             }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://skyclient.cyou/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Which Minecraft versions are supported?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sky Client natively supports Fabric 1.21.11 and 26.3, while Sky Launcher lets you create and play isolated Fabric profiles across versions with automatic Java management."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I get banned for using Sky Client on multiplayer servers?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Every module is strictly client-side HUD, visual, or quality-of-life with zero combat advantages or packet modifications. Always check individual server rules for mods like Freelook."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Sky Client work with Sodium, Lithium, Iris, and FerriteCore?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Sky Client is built around Fabric and designed to run alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders without rendering conflicts."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I import my existing Prism Launcher or Modrinth modpacks?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Sky Launcher supports importing both .mrpack files and Prism Launcher .zip instances, and lets you export profiles back to .mrpack anytime."
+                }
+              }
+            ]
           }
         ]
       }
@@ -123,27 +163,38 @@
 
   </head>
   <body class="bg-black text-white antialiased selection:bg-[#FACC15]/30 selection:text-[#FACC15]">
-    <div id="root"></div>
-    <noscript>
-      <main style="max-width: 760px; margin: 0 auto; padding: 48px 24px; font-family: sans-serif; line-height: 1.6; color: #ffffff; background: #000000;">
-        <h1>Sky Client — Minecraft Launcher &amp; Fabric Client</h1>
+    <div id="root">
+      <main style="max-width: 780px; margin: 0 auto; padding: 48px 24px; font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #ffffff; background: #000000;">
+        <h1>Sky Client — Lightweight Minecraft Launcher &amp; Fabric Client</h1>
         <p>
           Sky Client is a lightweight Minecraft ecosystem combining a fast desktop launcher for
-          Windows and Linux with a modular Fabric Minecraft client built for low-RAM devices.
+          Windows and Linux with a modular Fabric Minecraft client (1.21.11 &amp; 26.3) built for
+          fast startup and low-RAM performance.
         </p>
-        <h2>Key Features</h2>
+        <h2>Core Features</h2>
         <ul>
-          <li>Sky Client Launcher with Microsoft/offline login, isolated Fabric profiles, and Prism .zip / .mrpack import.</li>
-          <li>33 client-side HUD, PvP, visual, performance, and quality-of-life modules with snap-grid HUD layout editing.</li>
-          <li>Runs alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders.</li>
-          <li>Vanilla-friendly nametags, Shulker Box tooltips, and live Spotify / Now Playing overlay.</li>
+          <li>Sky Client Launcher with Microsoft &amp; offline accounts, isolated Fabric profiles, automatic Java management, and Prism .zip / .mrpack modpack import.</li>
+          <li>34 client-side HUD, PvP, visual, performance, and quality-of-life modules with a snap-grid HUD layout editor and translucent module menu (Right Shift).</li>
+          <li>Built around Fabric to run cleanly alongside Sodium, Lithium, FerriteCore, ImmediatelyFast, and Iris Shaders.</li>
+          <li>Vanilla-friendly player nametags, dye-tinted Shulker Box tooltips, server-isolated Waypoints, and live Spotify / Now Playing overlay.</li>
         </ul>
-        <h2>Download</h2>
-        <ul>
-          <li><a href="https://github.com/saktubear/skyclient/releases/latest" style="color: #FACC15;">Download Sky Client Launcher (Windows .exe &amp; Linux .AppImage / .deb)</a></li>
-        </ul>
+        <h2>Frequently Asked Questions</h2>
+        <dl>
+          <dt>Which Minecraft versions does Sky Client support?</dt>
+          <dd>Sky Client natively supports Fabric 1.21.11 and 26.3, while Sky Launcher manages isolated profiles across Minecraft versions.</dd>
+          <dt>Is Sky Client safe for multiplayer servers?</dt>
+          <dd>Every module is strictly client-side HUD, visual, or quality-of-life with zero combat advantages or packet modifications.</dd>
+          <dt>Can I import Prism Launcher or Modrinth modpacks?</dt>
+          <dd>Yes. Sky Launcher imports both .mrpack files and Prism Launcher .zip instances and exports profiles cleanly.</dd>
+        </dl>
+        <h2>Download Sky Client</h2>
+        <p>
+          <a href="https://github.com/saktubear/skyclient/releases/latest" style="color: #FACC15;">
+            Download Sky Client Launcher (Windows .exe &amp; Linux .AppImage / .deb)
+          </a>
+        </p>
       </main>
-    </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

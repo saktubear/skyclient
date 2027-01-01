@@ -19,7 +19,7 @@ import { ArchitecturalFooter } from './components/ArchitecturalFooter';
 import { AmbientRainCanvas } from './components/AmbientRainCanvas';
 import { CoolFeaturesPage } from './components/CoolFeaturesPage';
 import { RevealSection } from './components/RevealSection';
-import minecraftShaderBg from './assets/images/minecraft_valley_clean_1798101446948.jpg';
+import minecraftShaderBg from './assets/images/minecraft_valley_clean_1798101446948.webp';
 import { smoothScrollToId } from './utils/smoothScroll';
 import { trackPageView } from './utils/analytics';
 import { INITIAL_MODULES, ModuleCategory } from './data/skyClientData';
@@ -67,7 +67,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'launcher-home',
     index: '01',
     category: 'launcher',
-    src: '/images/sky-client-launcher-home.png',
+    src: '/images/sky-client-launcher-home.webp',
     title: 'Launcher Home',
     tag: 'Active Profile & Launch',
     alt: 'Sky Client Launcher home screen showing active Minecraft Fabric profile and launch controls',
@@ -78,7 +78,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'launcher-profiles',
     index: '02',
     category: 'launcher',
-    src: '/images/sky-client-launcher-profiles.png',
+    src: '/images/sky-client-launcher-profiles.webp',
     title: 'Profiles',
     tag: 'Prism .zip & .mrpack',
     alt: 'Sky Client Launcher profiles view with isolated Minecraft instances and Prism .zip and .mrpack import',
@@ -89,7 +89,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'launcher-discover',
     index: '03',
     category: 'launcher',
-    src: '/images/sky-client-launcher-discover.png',
+    src: '/images/sky-client-launcher-discover.webp',
     title: 'Discover',
     tag: 'Mods, Packs & Shaders',
     alt: 'Sky Client Launcher discover browser for Fabric Minecraft mods, resource packs, and shaders',
@@ -100,7 +100,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'ingame-hud',
     index: '04',
     category: 'ingame',
-    src: '/images/sky-client-ingame-hud.png',
+    src: '/images/sky-client-ingame-hud.webp',
     title: 'In-Game HUD',
     tag: '278 FPS · 4GB RAM low-end device',
     alt: 'Sky Client lightweight Minecraft PvP HUD running in-game on a 4GB RAM device',
@@ -111,7 +111,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'ingame-menu',
     index: '05',
     category: 'ingame',
-    src: '/images/sky-client-module-menu.png?v=2',
+    src: '/images/sky-client-module-menu.webp?v=2',
     title: 'Client Menu',
     tag: 'Frosted Glass UI & Modules',
     alt: 'Sky Client in-game frosted teal-slate glass module menu showing enabled and disabled Fabric Minecraft modules and profiles',
@@ -122,7 +122,7 @@ const PREVIEW_ITEMS: PreviewItem[] = [
     id: 'ingame-hud-editor',
     index: '06',
     category: 'ingame',
-    src: '/images/sky-client-hud-editor.png',
+    src: '/images/sky-client-hud-editor.webp',
     title: 'HUD Layout',
     tag: 'Snap-Grid Drag & Resize',
     alt: 'Sky Client snap-grid HUD layout editor for positioning and resizing Minecraft overlays',
@@ -307,6 +307,14 @@ export default function App() {
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) {
       metaDesc.setAttribute('content', nextDesc);
+    }
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) {
+      ogTitle.setAttribute('content', nextTitle);
+    }
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) {
+      ogDesc.setAttribute('content', nextDesc);
     }
     trackPageView(currentPage === 'features' ? '/#/features' : '/', nextTitle);
   }, [currentPage]);
@@ -536,7 +544,7 @@ export default function App() {
             >
               <span className="w-7 h-7 rounded-full ring-1 ring-[#FACC15]/80 group-hover:ring-[#FACC15] bg-black overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105">
                 <img
-                  src="/sky-crest.png?v=3"
+                  src="/sky-crest.webp?v=3"
                   alt=""
                   aria-hidden="true"
                   className="w-full h-full object-cover"
@@ -866,7 +874,7 @@ export default function App() {
                 className="relative w-64 h-64 sm:w-76 sm:h-76 rounded-full border-[3px] border-[#FACC15] bg-black overflow-hidden flex items-center justify-center group cursor-pointer transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FACC15]"
               >
                 <img
-                  src="/sky-crest.png?v=3"
+                  src="/sky-crest.webp?v=3"
                   alt="Sky Client 3D logo for Minecraft launcher and Fabric client"
                   width={512}
                   height={512}
