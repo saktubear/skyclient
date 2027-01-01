@@ -17,18 +17,18 @@ import java.util.Map;
  * zero gradients, zero glow halos, minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xA80E1014;
-    public static final int BG_HEADER = 0x4A090B0E;
-    public static final int BG_SIDEBAR = 0x38090B0E;
-    public static final int BG_CARD = 0x9C1A1B1F;
-    public static final int BG_CARD_ON = 0xA61D1E23;
-    public static final int BG_CARD_HOVER = 0xB422242A;
-    public static final int BG_CARD_ON_HOVER = 0xBC26282F;
-    public static final int BG_CARD_ACTION = 0xEE35353B;
-    public static final int BG_CARD_ACTION_HOVER = 0xFF45454E;
-    public static final int BG_INPUT = 0x800B0C10;
-    public static final int BORDER_SUBTLE = 0x2EFFFFFF;
-    public static final int BORDER_STRONG = 0x4EFFFFFF;
+    public static final int BG_WINDOW = 0xB80B0D11;
+    public static final int BG_HEADER = 0x6208090C;
+    public static final int BG_SIDEBAR = 0x4208090C;
+    public static final int BG_CARD = 0xAA17191E;
+    public static final int BG_CARD_ON = 0xB81B1E24;
+    public static final int BG_CARD_HOVER = 0xC821242B;
+    public static final int BG_CARD_ON_HOVER = 0xD0252932;
+    public static final int BG_CARD_ACTION = 0xEE2B2D34;
+    public static final int BG_CARD_ACTION_HOVER = 0xFF3A3D47;
+    public static final int BG_INPUT = 0x8A0A0B0F;
+    public static final int BORDER_SUBTLE = 0x24FFFFFF;
+    public static final int BORDER_STRONG = 0x48FFFFFF;
     public static final int BORDER_ON = 0x3EFFFFFF;
     public static final int BORDER_ACCENT = 0x9908B860;
     public static final int ACCENT_ICE = 0xFF08B860;
@@ -141,21 +141,32 @@ public final class UiWidgets {
     }
 
     public static void drawGearIcon(DrawContext ctx, int cx, int cy, int color) {
-        ctx.fill(cx - 1, cy - 5, cx + 1, cy + 5, color);
-        ctx.fill(cx - 5, cy - 1, cx + 5, cy + 1, color);
-        ctx.fill(cx - 4, cy - 4, cx - 2, cy - 2, color);
-        ctx.fill(cx + 2, cy - 4, cx + 4, cy - 2, color);
-        ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
-        ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF35353B);
+        drawGearIcon(ctx, cx, cy, color, BG_CARD_ACTION);
+    }
+
+    public static void drawGearIcon(DrawContext ctx, int cx, int cy, int color, int holeColor) {
+        // Crisp symmetrical 8x8 pixel gear with 8 clean balanced cogs
+        // Cardinal cogs (top, bottom, left, right)
+        ctx.fill(cx - 1, cy - 4, cx + 1, cy + 4, color);
+        ctx.fill(cx - 4, cy - 1, cx + 4, cy + 1, color);
+        // Inner ring connecting cogs cleanly
+        ctx.fill(cx - 2, cy - 2, cx + 2, cy + 2, color);
+        ctx.fill(cx - 3, cy - 1, cx + 3, cy + 1, color);
+        ctx.fill(cx - 1, cy - 3, cx + 1, cy + 3, color);
+        // Diagonal corner cogs
+        ctx.fill(cx - 3, cy - 3, cx - 2, cy - 2, color);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, color);
+        ctx.fill(cx - 3, cy + 2, cx - 2, cy + 3, color);
+        ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
+        // Clean centered shaft cutout matching button fill
+        ctx.fill(cx - 1, cy - 1, cx + 1, cy + 1, holeColor);
     }
 
     public static void drawDoubleGearIcon(DrawContext ctx, int cx, int cy, int color) {
-        drawGearIcon(ctx, cx - 1, cy + 1, color);
+        drawGearIcon(ctx, cx - 1, cy + 1, color, BG_CARD_ACTION);
         ctx.fill(cx + 2, cy - 5, cx + 4, cy - 1, color);
         ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
-        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xFF35353B);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, BG_CARD_ACTION);
     }
 
     public static void drawPencilIcon(DrawContext ctx, int cx, int cy, int color) {
@@ -416,7 +427,7 @@ public final class UiWidgets {
     }
 
     public static void drawModuleGlyphLarge(DrawContext ctx, String moduleId, int cx, int cy, int color) {
-        drawModuleIconSized(ctx, moduleId, cx, cy, 26, color);
+        drawModuleIconSized(ctx, moduleId, cx, cy, 22, color);
     }
 
     /** Crisp anti-aliased symbol for every Sky Client module drawn from module_icons.png (16x16 centered box). */
