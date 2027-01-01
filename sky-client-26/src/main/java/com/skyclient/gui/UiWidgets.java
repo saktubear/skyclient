@@ -203,6 +203,27 @@ public final class UiWidgets {
         }
     }
 
+    public static void drawMinimizeIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color) {
+        ctx.fill(cx - 4, cy, cx + 4, cy + 1, color);
+    }
+
+    public static void drawModulesTabIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color) {
+        // Clean 2x2 rounded grid symbol for the Modules tab
+        RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 5, 4, 4, 1, color);
+        RenderUtils.drawRoundedOutline(ctx, cx + 1, cy - 5, 4, 4, 1, color);
+        RenderUtils.drawRoundedOutline(ctx, cx - 5, cy + 1, 4, 4, 1, color);
+        RenderUtils.drawRoundedOutline(ctx, cx + 1, cy + 1, 4, 4, 1, color);
+    }
+
+    public static void drawPinIcon(GuiGraphicsExtractor ctx, int cx, int cy, int color, int holeColor) {
+        // Crisp map-pin symbol for the Waypoints tab
+        RenderUtils.drawRoundedRect(ctx, cx - 4, cy - 5, 8, 7, 3, color);
+        ctx.fill(cx - 3, cy + 1, cx + 3, cy + 3, color);
+        ctx.fill(cx - 2, cy + 3, cx + 2, cy + 4, color);
+        ctx.fill(cx - 1, cy + 4, cx + 1, cy + 6, color);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 3, 2, 2, 1, holeColor);
+    }
+
     public static void drawEyeIcon(GuiGraphicsExtractor ctx, int cx, int cy, boolean visible, int color) {
         RenderUtils.drawRoundedOutline(ctx, cx - 5, cy - 3, 10, 6, 3, color);
         RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, visible ? color : 0xFF71717A);
