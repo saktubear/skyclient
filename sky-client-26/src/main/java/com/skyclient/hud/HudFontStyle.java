@@ -1,10 +1,10 @@
 package com.skyclient.hud;
 
 public enum HudFontStyle {
-    SHADOW("Shadow"),
-    CLEAN("Clean"),
-    SMOOTH("Smooth"),
-    ACCENT_TAG("Accent");
+    SHADOW("Minecraft Shadow"),
+    CLEAN("Minecraft Clean"),
+    SMOOTH("Smooth Sans"),
+    ACCENT_TAG("Minecraft Tag");
 
     private final String label;
 

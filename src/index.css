@@ -40,11 +40,20 @@
   src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Minecraft";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/minecraft.ttf") format("truetype");
+}
+
 :root {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-script: "Caveat", cursive;
+  --font-minecraft: "Minecraft", "JetBrains Mono", ui-monospace, monospace;
 
   /* Pitch OLED Black Surface System */
   --color-canvas: #000000;
@@ -92,6 +101,12 @@
 
   .font-script {
     font-family: var(--font-script);
+  }
+
+  .font-minecraft {
+    font-family: var(--font-minecraft);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
   }
 }
 

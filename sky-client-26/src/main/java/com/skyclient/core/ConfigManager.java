@@ -242,6 +242,40 @@ public final class ConfigManager {
         }
     }
 
+    public String duplicateProfile(String sourceName) {
+        if (sourceName == null || sourceName.isBlank()) return null;
+        String base = sourceName.trim() + " Copy";
+        String candidate = base;
+        int n = 2;
+        List<String> existing = listProfiles();
+        while (true) {
+            final String check = candidate;
+            if (existing.stream().noneMatch(p -> p.equalsIgnoreCase(check))) break;
+            candidate = base + " " + n++;
+        }
+        Path srcFile = profilesDir.resolve(sanitizeName(sourceName) + ".json");
+        Path dstFile = profilesDir.resolve(sanitizeName(candidate) + ".json");
+        try {
+            Files.createDirectories(profilesDir);
+            JsonObject obj;
+            if (Files.exists(srcFile)) {
+                try (Reader r = Files.newBufferedReader(srcFile, StandardCharsets.UTF_8)) {
+                    obj = JsonParser.parseReader(r).getAsJsonObject();
+                }
+            } else {
+                obj = serializeCurrentConfig();
+            }
+            obj.addProperty("activeProfile", candidate);
+            try (Writer w = Files.newBufferedWriter(dstFile, StandardCharsets.UTF_8)) {
+                GSON.toJson(obj, w);
+            }
+            return candidate;
+        } catch (IOException e) {
+            LOGGER.warn("Failed to duplicate profile {}", sourceName, e);
+            return null;
+        }
+    }
+
     public List<String> listProfiles() {
         List<String> list = new ArrayList<>();
         list.add("Default");

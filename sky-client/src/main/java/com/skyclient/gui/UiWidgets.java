@@ -17,30 +17,30 @@ import java.util.Map;
  * zero gradients, zero glow halos, minimal GPU draw overhead.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0x8F0B0B0E;
-    public static final int BG_HEADER = 0x3A000000;
-    public static final int BG_SIDEBAR = 0x2E000000;
-    public static final int BG_CARD = 0x4E141418;
-    public static final int BG_CARD_ON = 0x5C18181D;
-    public static final int BG_CARD_HOVER = 0x6A1E1E24;
-    public static final int BG_CARD_ON_HOVER = 0x74222229;
-    public static final int BG_CARD_ACTION = 0xD034343B;
-    public static final int BG_CARD_ACTION_HOVER = 0xEA464650;
-    public static final int BG_INPUT = 0x6E0A0A0D;
-    public static final int BORDER_SUBTLE = 0x22FFFFFF;
-    public static final int BORDER_STRONG = 0x3EFFFFFF;
-    public static final int BORDER_ON = 0x34FFFFFF;
-    public static final int BORDER_ACCENT = 0x9900B562;
-    public static final int ACCENT_ICE = 0xFF00B562;
+    public static final int BG_WINDOW = 0xA80E1014;
+    public static final int BG_HEADER = 0x4A090B0E;
+    public static final int BG_SIDEBAR = 0x38090B0E;
+    public static final int BG_CARD = 0x9C1A1B1F;
+    public static final int BG_CARD_ON = 0xA61D1E23;
+    public static final int BG_CARD_HOVER = 0xB422242A;
+    public static final int BG_CARD_ON_HOVER = 0xBC26282F;
+    public static final int BG_CARD_ACTION = 0xEE35353B;
+    public static final int BG_CARD_ACTION_HOVER = 0xFF45454E;
+    public static final int BG_INPUT = 0x800B0C10;
+    public static final int BORDER_SUBTLE = 0x2EFFFFFF;
+    public static final int BORDER_STRONG = 0x4EFFFFFF;
+    public static final int BORDER_ON = 0x3EFFFFFF;
+    public static final int BORDER_ACCENT = 0x9908B860;
+    public static final int ACCENT_ICE = 0xFF08B860;
     public static final int ACCENT_ICE_SOFT = 0xFFD4D4D8;
-    public static final int BTN_ENABLED = 0xEB00B562;
-    public static final int BTN_ENABLED_HOVER = 0xFF00C96E;
-    public static final int BTN_DISABLED = 0xE0C92A3E;
-    public static final int BTN_DISABLED_HOVER = 0xF5E1354B;
-    public static final int BTN_DANGER = 0xD8C92A3E;
-    public static final int BTN_DANGER_HOVER = 0xF0E1354B;
+    public static final int BTN_ENABLED = 0xEB08B860;
+    public static final int BTN_ENABLED_HOVER = 0xFF0ACF6B;
+    public static final int BTN_DISABLED = 0xE8C92A3E;
+    public static final int BTN_DISABLED_HOVER = 0xFFE1354B;
+    public static final int BTN_DANGER = 0xE0C92A3E;
+    public static final int BTN_DANGER_HOVER = 0xFFE1354B;
     public static final int CAT_ALL = 0xFFFFFFFF;
-    public static final int CAT_NEW = 0xFF00B562;
+    public static final int CAT_NEW = 0xFF08B860;
     public static final int CAT_TAG = 0x66141418;
     public static final int TEXT_PRIMARY = 0xFFFFFFFF;
     public static final int TEXT_SECONDARY = 0xFFD4D4D8;
@@ -133,7 +133,7 @@ public final class UiWidgets {
 
     public static void drawSmoothBold(DrawContext ctx, TextRenderer tr, String text, int x, int y, int color, boolean shadow) {
         if (text == null || text.isEmpty()) return;
-        ctx.drawText(tr, smoothBoldText(text), x, y, color, shadow);
+        ctx.drawText(tr, smoothBoldText(text), x, y, color, true);
     }
 
     public static void drawSkyCrest(DrawContext ctx, int x, int y, int size, int accent) {
@@ -148,14 +148,14 @@ public final class UiWidgets {
         ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
         ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
         RenderUtils.drawRoundedRect(ctx, cx - 3, cy - 3, 6, 6, 3, color);
-        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xCC1E1E22);
+        RenderUtils.drawRoundedRect(ctx, cx - 1, cy - 1, 2, 2, 1, 0xFF35353B);
     }
 
     public static void drawDoubleGearIcon(DrawContext ctx, int cx, int cy, int color) {
         drawGearIcon(ctx, cx - 1, cy + 1, color);
         ctx.fill(cx + 2, cy - 5, cx + 4, cy - 1, color);
         ctx.fill(cx + 1, cy - 4, cx + 5, cy - 2, color);
-        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xCC1E1E22);
+        ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, 0xFF35353B);
     }
 
     public static void drawPencilIcon(DrawContext ctx, int cx, int cy, int color) {
@@ -270,7 +270,8 @@ public final class UiWidgets {
             RenderUtils.drawRoundedOutline(ctx, x, y, w, h, 4, border);
         }
         int tw = smoothWidth(tr, label);
-        drawSmooth(ctx, tr, label, x + (w - tw) / 2, y + (h - tr.fontHeight) / 2 + 1, textCol, false);
+        boolean shadow = (textCol == 0xFFFFFFFF);
+        drawSmooth(ctx, tr, label, x + (w - tw) / 2, y + (h - tr.fontHeight) / 2 + 1, textCol, shadow);
     }
 
     public static boolean hit(double mx, double my, int x, int y, int w, int h) {
