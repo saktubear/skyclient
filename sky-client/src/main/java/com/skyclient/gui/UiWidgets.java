@@ -16,37 +16,40 @@ import java.util.Map;
  * Frosted teal-slate glass palette matching the Sky Client website screenshots.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xC80C181C;
-    public static final int BG_HEADER = 0x6A091216;
-    public static final int BG_SIDEBAR = 0x52091216;
-    public static final int BG_CARD = 0xB8182226;
-    public static final int BG_CARD_ON = 0xC0123332;
-    public static final int BG_CARD_HOVER = 0xCC212E34;
-    public static final int BG_CARD_ON_HOVER = 0xCC18403D;
-    public static final int BG_CARD_ACTION = 0xE6222E33;
-    public static final int BG_CARD_ACTION_HOVER = 0xFF2D3C43;
-    public static final int BG_INPUT = 0xA80B1317;
-    public static final int BORDER_SUBTLE = 0x387CA8B2;
-    public static final int BORDER_STRONG = 0x6EA0D4DC;
-    public static final int BORDER_ON = 0x387CA8B2;
-    public static final int BORDER_ACCENT = 0xE010C982;
-    public static final int ACCENT_ICE = 0xFF5AD7C5;
-    public static final int ACCENT_ICE_SOFT = 0xFFAEECE2;
-    public static final int BTN_ENABLED = 0xFF0FA874;
-    public static final int BTN_ENABLED_HOVER = 0xFF14C287;
-    public static final int BTN_DISABLED = 0xFFB82043;
-    public static final int BTN_DISABLED_HOVER = 0xFFD42C52;
-    public static final int BTN_DANGER = 0xFFB82043;
-    public static final int BTN_DANGER_HOVER = 0xFFD42C52;
-    public static final int CAT_ALL = 0xFFFFFFFF;
-    public static final int CAT_NEW = 0xFF14B881;
-    public static final int CAT_TAG = 0x990A241E;
+    public static final int BG_WINDOW = 0xCC222222;
+    public static final int BG_HEADER = 0xE6181818;
+    public static final int BG_SIDEBAR = 0x7A161616;
+    public static final int BG_CARD = 0xB8393732;
+    public static final int BG_CARD_ON = 0xC4393732;
+    public static final int BG_CARD_HOVER = 0xCC44423C;
+    public static final int BG_CARD_ON_HOVER = 0xCC44423C;
+    public static final int BG_CARD_ACTION = 0xE6524F48;
+    public static final int BG_CARD_ACTION_HOVER = 0xFF605D56;
+    public static final int BG_INPUT = 0xB82B2926;
+    public static final int BORDER_SUBTLE = 0x1AFFFFFF;
+    public static final int BORDER_STRONG = 0x33FFFFFF;
+    public static final int BORDER_ON = 0x1AFFFFFF;
+    public static final int BORDER_ACCENT = 0xFF4F7AC9;
+    public static final int ACCENT_ICE = 0xFFFFFFFF;
+    public static final int ACCENT_ICE_SOFT = 0xFFD4D4D4;
+    public static final int BTN_ENABLED = 0xFF00B364;
+    public static final int BTN_ENABLED_HOVER = 0xFF09C974;
+    public static final int BTN_DISABLED = 0xFFB83232;
+    public static final int BTN_DISABLED_HOVER = 0xFFCE3B3B;
+    public static final int BTN_DANGER = 0xFFB83232;
+    public static final int BTN_DANGER_HOVER = 0xFFCE3B3B;
+    public static final int BTN_BLUE = 0xFF4F7AC9;
+    public static final int BTN_BLUE_HOVER = 0xFF5D88D6;
+    public static final int CAT_ALL = 0xFF4E85FF;
+    public static final int CAT_NEW = 0xFF3D7829;
+    public static final int CAT_TAG = 0xFF4E6484;
     public static final int TEXT_PRIMARY = 0xFFFFFFFF;
-    public static final int TEXT_SECONDARY = 0xFFC5D0D4;
-    public static final int TEXT_MUTED = 0xFF8C9AA0;
+    public static final int TEXT_SECONDARY = 0xFFCFCFCF;
+    public static final int TEXT_MUTED = 0xFF9A9A9A;
 
     public static final Identifier SKY_CREST_TEX = Identifier.of("skyclient", "icon.png");
     public static final Identifier MODULE_ICONS_TEX = Identifier.of("skyclient", "textures/gui/module_icons.png");
+    public static final Identifier DIRT_TEX = Identifier.of("minecraft", "textures/block/dirt.png");
     public static final StyleSpriteSource SMOOTH_FONT = new StyleSpriteSource.Font(Identifier.of("skyclient", "smooth"));
     // Use crisp, normal Minecraft text instead of oversampled TTF / smeared bold for sharp readability
     public static final Style SMOOTH_STYLE = Style.EMPTY;
@@ -453,5 +456,40 @@ public final class UiWidgets {
     /** Crisp anti-aliased symbol for every Sky Client module drawn from module_icons.png (16x16 centered box). */
     public static void drawModuleGlyph(DrawContext ctx, String moduleId, int cx, int cy, int color) {
         drawModuleIconSized(ctx, moduleId, cx, cy, 16, color);
+    }
+
+    /** Renders a tiled Minecraft dirt profile banner with crisp active gold-to-white border highlight. */
+    public static void drawDirtBanner(DrawContext ctx, int x, int y, int w, int h, boolean active, boolean hovered) {
+        int tile = 24;
+        ctx.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
+        for (int ty = y; ty < y + h; ty += tile) {
+            for (int tx = x; tx < x + w; tx += tile) {
+                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DIRT_TEX, tx, ty, 0f, 0f, tile, tile, 16, 16, 16, 16, 0xFFFFFFFF);
+            }
+        }
+        ctx.disableScissor();
+
+        // Darken dirt tile for crisp uppercase white profile label readability
+        int scrim = active ? 0x48100A04 : (hovered ? 0x58100A04 : 0x7A100A04);
+        ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, scrim);
+
+        if (active) {
+            // Subtle warm amber inner glow along top/bottom matching the reference screenshot
+            ctx.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFFFFFFF);
+            ctx.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFFCE7711);
+            ctx.fill(x, y, x + w, y + 1, 0xFFFFE5B0);
+            ctx.fill(x, y + h - 1, x + w, y + h, 0xFFCE7711);
+            ctx.fill(x, y, x + 1, y + h, 0xFFE89B2E);
+            ctx.fill(x + w - 1, y, x + w, y + h, 0xFFE89B2E);
+            // Bright crisp upper side corners
+            ctx.fill(x, y, x + 1, y + Math.max(4, h / 3), 0xFFFFFFFF);
+            ctx.fill(x + w - 1, y, x + w, y + Math.max(4, h / 3), 0xFFFFFFFF);
+        } else {
+            int border = hovered ? 0xCCCE7711 : 0x33FFFFFF;
+            ctx.fill(x, y, x + w, y + 1, border);
+            ctx.fill(x, y + h - 1, x + w, y + h, border);
+            ctx.fill(x, y, x + 1, y + h, border);
+            ctx.fill(x + w - 1, y, x + w, y + h, border);
+        }
     }
 }
