@@ -1800,7 +1800,7 @@ public class SkyClientMenuScreen extends Screen {
             // Grouped window control pill [ - | x ]
             if (UiWidgets.hit(mx, my, pillX, winY + 10, pillW, 20)) {
                 if (mx < pillX + pillW / 2.0 && this.minecraft != null) {
-                    this.minecraft.setScreen(new HudEditorScreen());
+                    this.minecraft.gui.setScreen(new HudEditorScreen());
                 } else {
                     onClose();
                 }
