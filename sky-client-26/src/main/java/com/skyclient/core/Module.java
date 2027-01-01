@@ -44,7 +44,7 @@ public abstract class Module {
     }
 
     protected boolean supportsToggleKey() {
-        return true;
+        return false;
     }
 
     public boolean hasToggleKey() {

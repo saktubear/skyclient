@@ -24,8 +24,8 @@ public final class UiWidgets {
     public static final int BG_CARD_ON = 0x5C18181D;
     public static final int BG_CARD_HOVER = 0x6A1E1E24;
     public static final int BG_CARD_ON_HOVER = 0x74222229;
-    public static final int BG_CARD_ACTION = 0x6634343A;
-    public static final int BG_CARD_ACTION_HOVER = 0x8042424A;
+    public static final int BG_CARD_ACTION = 0xD034343B;
+    public static final int BG_CARD_ACTION_HOVER = 0xEA464650;
     public static final int BG_INPUT = 0x6E0A0A0D;
     public static final int BORDER_SUBTLE = 0x22FFFFFF;
     public static final int BORDER_STRONG = 0x3EFFFFFF;
@@ -35,8 +35,8 @@ public final class UiWidgets {
     public static final int ACCENT_ICE_SOFT = 0xFFD4D4D8;
     public static final int BTN_ENABLED = 0xEB00B562;
     public static final int BTN_ENABLED_HOVER = 0xFF00C96E;
-    public static final int BTN_DISABLED = 0xAA26262C;
-    public static final int BTN_DISABLED_HOVER = 0xCC35353E;
+    public static final int BTN_DISABLED = 0xE0C92A3E;
+    public static final int BTN_DISABLED_HOVER = 0xF5E1354B;
     public static final int BTN_DANGER = 0xD8C92A3E;
     public static final int BTN_DANGER_HOVER = 0xF0E1354B;
     public static final int CAT_ALL = 0xFFFFFFFF;

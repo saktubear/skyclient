@@ -10,4 +10,9 @@ public class FullbrightModule extends Module {
     public FullbrightModule() {
         super("fullbright", "Fullbright", "Boosts lightmap brightness cleanly without altering vanilla options.", ModuleCategory.VISUALS, true);
     }
+
+    @Override
+    protected boolean supportsToggleKey() {
+        return true;
+    }
 }

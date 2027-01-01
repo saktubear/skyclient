@@ -31,6 +31,11 @@ public class HitboxModule extends Module {
         super("hitboxes", "Hitboxes", "Customizable entity hitboxes with color, eye-line, and player filtering.", ModuleCategory.VISUALS, true, true);
     }
 
+    @Override
+    protected boolean supportsToggleKey() {
+        return true;
+    }
+
     public void renderCustomHitboxes(Frustum frustum, float tickProgress) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

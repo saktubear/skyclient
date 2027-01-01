@@ -129,6 +129,42 @@ public final class RenderUtils {
         }
     }
 
+    public static void drawBottomLeftRoundedRect(DrawContext ctx, int x, int y, int width, int height, int radius, int color, boolean lowDetail) {
+        if (width <= 0 || height <= 0 || (color >>> 24) == 0) return;
+        int r = Math.min(MAX_RADIUS, Math.min(radius, Math.min(width / 2, height / 2)));
+        if (lowDetail || r < MIN_RADIUS) {
+            ctx.fill(x, y, x + width, y + height, color);
+            return;
+        }
+        ensureAtlases();
+        if (!atlasesInitialized) {
+            ctx.fill(x, y, x + width, y + height, color);
+            return;
+        }
+        float v = (r - MIN_RADIUS) * CELL + PAD;
+        ctx.fill(x, y, x + width, y + height - r, color);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, FILL_ATLAS_ID, x, y + height - r, 2 * CELL + PAD, v, r, r, TILE, TILE, ATLAS_W, ATLAS_H, color);
+        ctx.fill(x + r, y + height - r, x + width, y + height, color);
+    }
+
+    public static void drawBottomRightRoundedRect(DrawContext ctx, int x, int y, int width, int height, int radius, int color, boolean lowDetail) {
+        if (width <= 0 || height <= 0 || (color >>> 24) == 0) return;
+        int r = Math.min(MAX_RADIUS, Math.min(radius, Math.min(width / 2, height / 2)));
+        if (lowDetail || r < MIN_RADIUS) {
+            ctx.fill(x, y, x + width, y + height, color);
+            return;
+        }
+        ensureAtlases();
+        if (!atlasesInitialized) {
+            ctx.fill(x, y, x + width, y + height, color);
+            return;
+        }
+        float v = (r - MIN_RADIUS) * CELL + PAD;
+        ctx.fill(x, y, x + width, y + height - r, color);
+        ctx.fill(x, y + height - r, x + width - r, y + height, color);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, FILL_ATLAS_ID, x + width - r, y + height - r, 3 * CELL + PAD, v, r, r, TILE, TILE, ATLAS_W, ATLAS_H, color);
+    }
+
     public static void drawRoundedOutline(DrawContext ctx, int x, int y, int width, int height, int radius, int borderColor) {
         if (width <= 2 || height <= 2 || (borderColor >>> 24) == 0) return;
         int r = Math.min(MAX_RADIUS, Math.min(radius, Math.min(width / 2, height / 2)));

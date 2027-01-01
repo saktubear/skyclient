@@ -55,7 +55,12 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     category: 'HUD',
     enabled: true,
     hudId: 'fps',
-    options: [{ id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false }],
+    options: [
+      { id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false },
+      { id: 'showLabel', label: 'Show FPS Label', type: 'boolean', value: true },
+      { id: 'dynamicColor', label: 'Dynamic FPS Color', type: 'boolean', value: false },
+      { id: 'lowFpsThreshold', label: 'Low FPS Threshold', type: 'number', value: 60, min: 15, max: 240, step: 5, suffix: ' FPS' },
+    ],
   },
   {
     id: 'cps',
@@ -64,7 +69,11 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     category: 'HUD',
     enabled: true,
     hudId: 'cps',
-    options: [{ id: 'showRmb', label: 'Show Right Click', type: 'boolean', value: true }],
+    options: [
+      { id: 'showRmb', label: 'Show Right Click', type: 'boolean', value: true },
+      { id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false },
+      { id: 'showLabel', label: 'Show CPS Label', type: 'boolean', value: true },
+    ],
   },
   {
     id: 'ping',
@@ -73,7 +82,11 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     category: 'HUD',
     enabled: true,
     hudId: 'ping',
-    options: [],
+    options: [
+      { id: 'brackets', label: 'Square Brackets', type: 'boolean', value: false },
+      { id: 'showSuffix', label: "Show 'ms' Unit", type: 'boolean', value: true },
+      { id: 'colorCode', label: 'Color-Code Latency', type: 'boolean', value: false },
+    ],
   },
   {
     id: 'coordinates',
@@ -109,6 +122,7 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     enabled: true,
     hudId: 'potions',
     options: [
+      { id: 'statusTimerStyle', label: 'Status Effect Timer', type: 'boolean', value: false },
       { id: 'showName', label: 'Show Effect Name', type: 'boolean', value: true },
       { id: 'compact', label: 'Compact Rows', type: 'boolean', value: false },
     ],
@@ -218,9 +232,9 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     isNew: true,
     hudId: 'media_player',
     options: [
+      { id: 'compact', label: 'Compact Mode', type: 'boolean', value: false },
       { id: 'showProgressBar', label: 'Progress Bar', type: 'boolean', value: true },
       { id: 'showWhenPaused', label: 'Show When Paused', type: 'boolean', value: true },
-      { id: 'compact', label: 'Compact Mode', type: 'boolean', value: false },
       { id: 'accentProgress', label: 'Use Theme Accent', type: 'boolean', value: false },
     ],
   },
@@ -258,8 +272,9 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     category: 'PVP',
     enabled: true,
     options: [
+      { id: 'alwaysAutoSprint', label: 'Auto-Sprint Forever', type: 'boolean', value: true },
       { id: 'sprintKey', label: 'Sprint Toggle Key', type: 'keybind', value: 'NONE' },
-      { id: 'defaultOn', label: 'Start Active', type: 'boolean', value: true },
+      { id: 'disableInWater', label: 'Pause in Water', type: 'boolean', value: false },
     ],
   },
   {
@@ -271,6 +286,7 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     options: [
       { id: 'sneakKey', label: 'Sneak Toggle Key', type: 'keybind', value: 'NONE' },
       { id: 'disableInGui', label: 'Pause in Menus', type: 'boolean', value: true },
+      { id: 'disableFlying', label: 'Pause While Flying', type: 'boolean', value: true },
     ],
   },
   {
@@ -293,7 +309,9 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     description: 'Non-destructive client lightmap boost without altering options.txt.',
     category: 'VISUALS',
     enabled: true,
-    options: [{ id: 'gamma', label: 'Brightness', type: 'number', value: 12, min: 1.5, max: 16, step: 0.5, suffix: 'x' }],
+    options: [
+      { id: 'gamma', label: 'Brightness', type: 'number', value: 12, min: 1.5, max: 16, step: 0.5, suffix: 'x' },
+    ],
   },
   {
     id: 'hitboxes',
@@ -304,8 +322,10 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     isNew: true,
     options: [
       { id: 'playersOnly', label: 'Players Only', type: 'boolean', value: false },
+      { id: 'livingOnly', label: 'Living Entities', type: 'boolean', value: true },
       { id: 'eyeLine', label: 'Eye Height Line', type: 'boolean', value: false },
       { id: 'lookVector', label: 'Look Vector', type: 'boolean', value: false },
+      { id: 'lineWidth', label: 'Line Width', type: 'number', value: 1.5, min: 1.0, max: 4.0, step: 0.5, suffix: 'px' },
       { id: 'boxColor', label: 'Box Color', type: 'color', value: '#38BDF8' },
     ],
   },
@@ -339,9 +359,13 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     enabled: true,
     isNew: true,
     options: [
-      { id: 'showDistance', label: 'Show Distance Tags', type: 'boolean', value: true },
-      { id: 'showBeam', label: 'Show World Pillar', type: 'boolean', value: true },
-      { id: 'waypointKey', label: 'Quick Add Keybind', type: 'keybind', value: 'B' },
+      { id: 'addKey', label: 'Quick Add Key', type: 'keybind', value: 'B' },
+      { id: 'showInWorld', label: 'Show In World', type: 'boolean', value: true },
+      { id: 'showDistance', label: 'Show Distance', type: 'boolean', value: true },
+      { id: 'showBeaconBeam', label: 'Beacon Beam', type: 'boolean', value: true },
+      { id: 'edgeClamp', label: 'Edge Indicators', type: 'boolean', value: false },
+      { id: 'crossDim', label: 'Nether / OW Sync', type: 'boolean', value: true },
+      { id: 'markerScale', label: 'Marker Scale', type: 'number', value: 1.0, min: 0.5, max: 1.8, step: 0.1, suffix: 'x' },
     ],
   },
   {
@@ -355,6 +379,7 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
       { id: 'hudRefreshMs', label: 'HUD Cache Interval', type: 'number', value: 300, min: 100, max: 1000, step: 50, suffix: 'ms' },
       { id: 'disableShadows', label: 'Disable HUD Shadows', type: 'boolean', value: false },
       { id: 'disableAnim', label: 'Disable Animations', type: 'boolean', value: true },
+      { id: 'lowDetailCards', label: 'Fast Flat Card Borders', type: 'boolean', value: false },
     ],
   },
   {
@@ -372,9 +397,9 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
     category: 'GENERAL',
     enabled: false,
     options: [
+      { id: 'hide', label: 'Hide Scoreboard', type: 'boolean', value: false },
       { id: 'offsetX', label: 'Offset X', type: 'number', value: 0, min: -200, max: 200, step: 5, suffix: 'px' },
       { id: 'offsetY', label: 'Offset Y', type: 'number', value: 0, min: -150, max: 150, step: 5, suffix: 'px' },
-      { id: 'hide', label: 'Hide Scoreboard', type: 'boolean', value: false },
     ],
   },
   {
@@ -411,6 +436,7 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
       { id: 'requireHoldKey', label: 'Require Hold Key', type: 'boolean', value: true },
       { id: 'previewKey', label: 'Preview Key', type: 'keybind', value: 'LSHIFT' },
       { id: 'tintByColor', label: 'Dye-Color Tint', type: 'boolean', value: true },
+      { id: 'textSummary', label: 'Text Summary', type: 'boolean', value: false },
     ],
   },
   {
@@ -428,8 +454,10 @@ const RAW_INITIAL_MODULES: SkyModuleDef[] = [
   },
 ];
 
+const TOGGLE_KEYBIND_MODULES = new Set(['fullbright', 'hitboxes', 'time_changer']);
+
 export const INITIAL_MODULES: SkyModuleDef[] = RAW_INITIAL_MODULES.map((mod) =>
-  mod.category === 'SETTINGS'
+  !TOGGLE_KEYBIND_MODULES.has(mod.id)
     ? mod
     : {
         ...mod,

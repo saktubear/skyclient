@@ -30,4 +30,9 @@ public class TimeWeatherModule extends Module {
     public TimeWeatherModule() {
         super("time_changer", "Time & Weather", "Client-side visual time and clear weather override.", ModuleCategory.GENERAL, false);
     }
+
+    @Override
+    protected boolean supportsToggleKey() {
+        return true;
+    }
 }

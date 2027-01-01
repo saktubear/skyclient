@@ -152,11 +152,13 @@ const PREVIEW_ONLY_MODULES: SkyModuleDef[] = [
     enabled: true,
     isNew: true,
     options: [
-      { id: 'showDistance', label: 'Show Distance Tags', type: 'boolean', value: true },
-      { id: 'showBeam', label: 'Show World Pillar', type: 'boolean', value: true },
-      { id: 'perServerLock', label: 'Isolate Per Server', type: 'boolean', value: true },
-      { id: 'maxDistance', label: 'Max Render Distance', type: 'number', value: 2500, min: 250, max: 5000, step: 250, suffix: 'm' },
-      { id: 'waypointKey', label: 'Quick Add Keybind', type: 'keybind', value: 'B' },
+      { id: 'addKey', label: 'Quick Add Key', type: 'keybind', value: 'B' },
+      { id: 'showInWorld', label: 'Show In World', type: 'boolean', value: true },
+      { id: 'showDistance', label: 'Show Distance', type: 'boolean', value: true },
+      { id: 'showBeaconBeam', label: 'Beacon Beam', type: 'boolean', value: true },
+      { id: 'edgeClamp', label: 'Edge Indicators', type: 'boolean', value: false },
+      { id: 'crossDim', label: 'Nether / OW Sync', type: 'boolean', value: true },
+      { id: 'markerScale', label: 'Marker Scale', type: 'number', value: 1.0, min: 0.5, max: 1.8, step: 0.1, suffix: 'x' },
     ],
   },
   {
@@ -177,6 +179,57 @@ const PREVIEW_ONLY_MODULES: SkyModuleDef[] = [
   },
 ];
 
+function isPreviewOptionVisible(mod: SkyModuleDef, opt: ModuleOptionDef): boolean {
+  const getBool = (id: string, fallback = false) => {
+    const found = mod.options.find((o) => o.id === id);
+    return found ? Boolean(found.value) : fallback;
+  };
+  switch (mod.id) {
+    case 'fps':
+      if (opt.id === 'lowFpsThreshold') return getBool('dynamicColor', false);
+      break;
+    case 'potions':
+      if (opt.id === 'showName' || opt.id === 'compact') return !getBool('statusTimerStyle', false);
+      break;
+    case 'saturation':
+      if (opt.id === 'saturationColor') return getBool('showOverlay', true);
+      break;
+    case 'hitboxes':
+      if (opt.id === 'livingOnly') return !getBool('playersOnly', false);
+      break;
+    case 'crosshair':
+      if (opt.id === 'color') return !getBool('keepVanillaColor', true);
+      break;
+    case 'toggle_sprint':
+      if (opt.id === 'sprintKey') return !getBool('alwaysAutoSprint', true);
+      break;
+    case 'shulker_tooltips':
+      if (opt.id === 'requireHoldKey' || opt.id === 'tintByColor') return getBool('visualGrid', true);
+      if (opt.id === 'previewKey') return getBool('visualGrid', true) && getBool('requireHoldKey', true);
+      break;
+    case 'waypoints':
+      if (
+        opt.id === 'showDistance' ||
+        opt.id === 'showBeaconBeam' ||
+        opt.id === 'edgeClamp' ||
+        opt.id === 'markerScale'
+      ) {
+        return getBool('showInWorld', true);
+      }
+      break;
+    case 'media_player':
+      if (opt.id === 'showProgressBar') return !getBool('compact', false);
+      if (opt.id === 'accentProgress') return !getBool('compact', false) && getBool('showProgressBar', true);
+      break;
+    case 'scoreboard_pos':
+      if (opt.id === 'offsetX' || opt.id === 'offsetY') return !getBool('hide', false);
+      break;
+    default:
+      break;
+  }
+  return true;
+}
+
 function buildPreviewModules(): SkyModuleDef[] {
   const base = INITIAL_MODULES.filter(
     (m) => m.id !== 'client_theme' && m.id !== 'discord_rpc' && m.id !== 'waypoints'
@@ -186,10 +239,7 @@ function buildPreviewModules(): SkyModuleDef[] {
   }));
   const waypointsCustom = {
     ...PREVIEW_ONLY_MODULES[0],
-    options: [
-      ...PREVIEW_ONLY_MODULES[0].options.map((o) => ({ ...o })),
-      { id: 'keybind', label: 'Toggle Keybind', type: 'keybind' as const, value: 'NONE' },
-    ],
+    options: PREVIEW_ONLY_MODULES[0].options.map((o) => ({ ...o })),
   };
   const result = [...base];
   result.splice(3, 0, waypointsCustom);
@@ -404,20 +454,27 @@ export default function SkyClientPreview() {
 
   const openOptions = (mod: SkyModuleDef, tab: OptionsTab) => {
     setSelectedModId(mod.id);
-    setOptionsTab(mod.hudId ? tab : 'OPTIONS');
+    const hasVisibleOpts = mod.options.some((o) => isPreviewOptionVisible(mod, o));
+    if (!mod.hudId) {
+      setOptionsTab('OPTIONS');
+    } else if (!hasVisibleOpts) {
+      setOptionsTab('APPEARANCE');
+    } else {
+      setOptionsTab(tab);
+    }
   };
 
-  const applyQuickPreset = (hudId: string, preset: 'FROSTED' | 'DARK' | 'MINIMAL' | 'OUTLINE') => {
-    if (preset === 'FROSTED') {
+  const applyQuickPreset = (hudId: string, preset: 'GLASS' | 'SOLID' | 'MINIMAL' | 'OUTLINE') => {
+    if (preset === 'GLASS') {
       updateHudStyle(hudId, { showBackground: true, bgColor: '#0D0D11', bgOpacity: 0.56, showBorder: true, borderColor: '#FFFFFF', borderOpacity: 0.14, cornerRadius: 6 });
-    } else if (preset === 'DARK') {
+    } else if (preset === 'SOLID') {
       updateHudStyle(hudId, { showBackground: true, bgColor: '#09090B', bgOpacity: 0.86, showBorder: true, borderColor: '#A1A1AA', borderOpacity: 0.25, cornerRadius: 4 });
     } else if (preset === 'MINIMAL') {
       updateHudStyle(hudId, { showBackground: false, bgOpacity: 0, showBorder: false, cornerRadius: 0, textShadow: true });
     } else {
       updateHudStyle(hudId, { showBackground: true, bgColor: '#0D0D11', bgOpacity: 0.28, showBorder: true, borderColor: accentColor, borderOpacity: 0.55, cornerRadius: 6 });
     }
-    triggerFlash(`Applied ${preset.toLowerCase()} preset`);
+    triggerFlash(`Applied ${preset.toLowerCase()} style`);
   };
 
   const getModOpt = (mod: SkyModuleDef | undefined, optId: string) =>
@@ -897,7 +954,7 @@ export default function SkyClientPreview() {
                           className={`h-7 px-3 rounded-md border text-[10px] font-semibold tracking-wider transition-colors cursor-pointer ${
                             selectedMod.enabled
                               ? 'bg-[#00B562] hover:bg-[#00C96E] border-[#00B562] text-white'
-                              : 'bg-[#26262C]/85 hover:bg-[#35353E] border-white/[0.12] text-zinc-200'
+                              : 'bg-[#C92A3E] hover:bg-[#E1354B] border-[#C92A3E] text-white'
                           }`}
                         >
                           {selectedMod.enabled ? 'ENABLED' : 'DISABLED'}
@@ -919,50 +976,58 @@ export default function SkyClientPreview() {
 
                     <p className="text-[11px] text-slate-400 shrink-0">{selectedMod.description}</p>
 
-                    {selectedMod.hudId && (
-                      <div className="flex items-center justify-between gap-2 shrink-0">
-                        <div className="flex items-center gap-1 p-0.5 rounded-md bg-black/25 border border-white/[0.07]">
-                          {(['OPTIONS', 'APPEARANCE'] as OptionsTab[]).map((ot) => {
-                            const act = optionsTab === ot;
-                            return (
-                              <button
-                                key={ot}
-                                type="button"
-                                onClick={() => setOptionsTab(ot)}
-                                className={`h-6 px-3 rounded text-[10px] font-medium tracking-wider cursor-pointer transition-colors ${
-                                  act ? 'bg-white/[0.12] text-white' : 'text-slate-400 hover:text-slate-200'
-                                }`}
-                              >
-                                {ot}
-                              </button>
-                            );
-                          })}
+                    {selectedMod.hudId && (() => {
+                      const hasModSettings = selectedMod.options.some((o) => isPreviewOptionVisible(selectedMod, o));
+                      const tabs: OptionsTab[] = hasModSettings ? ['OPTIONS', 'APPEARANCE'] : ['APPEARANCE'];
+                      return (
+                        <div className="flex items-center justify-between gap-2 shrink-0">
+                          <div className="flex items-center gap-1 p-0.5 rounded-md bg-black/25 border border-white/[0.07]">
+                            {tabs.map((ot) => {
+                              const act = optionsTab === ot;
+                              return (
+                                <button
+                                  key={ot}
+                                  type="button"
+                                  onClick={() => setOptionsTab(ot)}
+                                  className={`h-6 px-3 rounded text-[10px] font-medium tracking-wider cursor-pointer transition-colors ${
+                                    act ? 'bg-white/[0.12] text-white' : 'text-slate-400 hover:text-slate-200'
+                                  }`}
+                                >
+                                  {ot === 'OPTIONS' ? 'SETTINGS' : 'STYLE'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {optionsTab === 'APPEARANCE' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const copied = { ...currentHudStyle };
+                                setHudStyles((prev) => {
+                                  const next = { ...prev };
+                                  modules.forEach((m) => {
+                                    if (m.hudId) next[m.hudId] = { ...copied };
+                                  });
+                                  return next;
+                                });
+                                triggerFlash('Style copied to all HUD elements');
+                              }}
+                              className="h-6 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[10px] font-medium text-slate-300 cursor-pointer"
+                            >
+                              Copy Style to All
+                            </button>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const copied = { ...currentHudStyle };
-                            setHudStyles((prev) => {
-                              const next = { ...prev };
-                              modules.forEach((m) => {
-                                if (m.hudId) next[m.hudId] = { ...copied };
-                              });
-                              return next;
-                            });
-                            triggerFlash('Style copied to all HUD elements');
-                          }}
-                          className="h-6 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[10px] font-medium text-slate-300 cursor-pointer"
-                        >
-                          Copy Style to All
-                        </button>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Module Options List */}
                     <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
                       {!selectedMod.hudId || optionsTab === 'OPTIONS' ? (
                         <>
-                          {selectedMod.options.map((opt) => {
+                          {selectedMod.options
+                            .filter((opt) => isPreviewOptionVisible(selectedMod, opt))
+                            .map((opt) => {
                             if (opt.type === 'boolean') {
                               return (
                                 <ToggleRow
@@ -1202,9 +1267,9 @@ export default function SkyClientPreview() {
                         </>
                       ) : (
                         <div className="space-y-1.5">
-                          <div className="text-[10px] font-mono text-slate-400">Quick Presets</div>
+                          <div className="text-[10px] font-mono text-slate-400">Presets</div>
                           <div className="grid grid-cols-4 gap-1.5">
-                            {(['FROSTED', 'DARK', 'MINIMAL', 'OUTLINE'] as const).map((preset) => (
+                            {(['GLASS', 'SOLID', 'MINIMAL', 'OUTLINE'] as const).map((preset) => (
                               <button
                                 key={preset}
                                 type="button"
@@ -1215,16 +1280,35 @@ export default function SkyClientPreview() {
                               </button>
                             ))}
                           </div>
-                          <ToggleRow label="Visible on HUD" value={currentHudStyle.visible} onToggle={() => updateHudStyle(selectedMod.hudId!, { visible: !currentHudStyle.visible })} />
-                          <ToggleRow label="Show Background" value={currentHudStyle.showBackground} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBackground: !currentHudStyle.showBackground })} />
-                          <SwatchRow label="Background Color" activeColor={currentHudStyle.bgColor} presets={BG_SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { bgColor: c, showBackground: true })} />
-                          <SliderRow label="Background Opacity" value={Math.round(currentHudStyle.bgOpacity * 100)} min={0} max={100} step={5} suffix="%" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { bgOpacity: v / 100 })} />
-                          <ToggleRow label="Show Border" value={currentHudStyle.showBorder} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBorder: !currentHudStyle.showBorder })} />
-                          <SwatchRow label="Border Color" activeColor={currentHudStyle.borderColor} presets={SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { borderColor: c, showBorder: true })} />
-                          <SliderRow label="Corner Radius" value={currentHudStyle.cornerRadius} min={0} max={10} step={1} suffix="px" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { cornerRadius: v })} />
                           <SliderRow label="Text Size" value={currentHudStyle.textSize} min={0.6} max={2.0} step={0.05} suffix="x" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { textSize: v })} />
-                          <ToggleRow label="Text Drop Shadow" value={currentHudStyle.textShadow} onToggle={() => updateHudStyle(selectedMod.hudId!, { textShadow: !currentHudStyle.textShadow })} />
                           <SwatchRow label="Text Color" activeColor={currentHudStyle.textColor} presets={SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { textColor: c })} />
+                          <ToggleRow label="Text Drop Shadow" value={currentHudStyle.textShadow} onToggle={() => updateHudStyle(selectedMod.hudId!, { textShadow: !currentHudStyle.textShadow })} />
+                          <div className="h-7.5 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] flex items-center justify-between">
+                            <span className="text-[11px] text-slate-200">Font</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const order: HudAppearance['fontStyle'][] = ['SHADOW', 'CLEAN', 'SMOOTH', 'OUTLINE'];
+                                const next = order[(order.indexOf(currentHudStyle.fontStyle) + 1) % order.length];
+                                updateHudStyle(selectedMod.hudId!, { fontStyle: next });
+                              }}
+                              className="h-5.5 px-2.5 rounded bg-black/35 border border-white/[0.12] hover:border-white/25 text-[10px] font-medium text-white cursor-pointer"
+                            >
+                              {currentHudStyle.fontStyle}
+                            </button>
+                          </div>
+                          <ToggleRow label="Show Background" value={currentHudStyle.showBackground} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBackground: !currentHudStyle.showBackground })} />
+                          {currentHudStyle.showBackground && (
+                            <>
+                              <SwatchRow label="Background Color" activeColor={currentHudStyle.bgColor} presets={BG_SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { bgColor: c, showBackground: true })} />
+                              <SliderRow label="Background Opacity" value={Math.round(currentHudStyle.bgOpacity * 100)} min={0} max={100} step={5} suffix="%" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { bgOpacity: v / 100 })} />
+                              <SliderRow label="Corner Radius" value={currentHudStyle.cornerRadius} min={0} max={8} step={1} suffix="px" accent={accentColor} onChange={(v) => updateHudStyle(selectedMod.hudId!, { cornerRadius: v })} />
+                            </>
+                          )}
+                          <ToggleRow label="Show Border" value={currentHudStyle.showBorder} onToggle={() => updateHudStyle(selectedMod.hudId!, { showBorder: !currentHudStyle.showBorder })} />
+                          {currentHudStyle.showBorder && (
+                            <SwatchRow label="Border Color" activeColor={currentHudStyle.borderColor} presets={SWATCHES} onSelect={(c) => updateHudStyle(selectedMod.hudId!, { borderColor: c, showBorder: true })} />
+                          )}
                         </div>
                       )}
                     </div>
@@ -1349,19 +1433,19 @@ export default function SkyClientPreview() {
                               >
                                 <span
                                   className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: m.enabled ? '#00B562' : '#71717A' }}
+                                  style={{ backgroundColor: m.enabled ? '#00B562' : '#C92A3E' }}
                                 />
                                 <Icon className="w-3.5 h-3.5 shrink-0 text-zinc-200" strokeWidth={1.6} />
                                 <span
                                   className={`font-display text-[12px] font-medium truncate ${
-                                    m.enabled ? 'text-white' : 'text-zinc-400'
+                                    m.enabled ? 'text-white' : 'text-zinc-300'
                                   }`}
                                 >
                                   {m.name}
                                 </span>
                                 <span
                                   className={`ml-auto text-[9px] font-mono font-semibold shrink-0 ${
-                                    m.enabled ? 'text-[#4ADE80]' : 'text-zinc-400'
+                                    m.enabled ? 'text-[#4ADE80]' : 'text-[#F87171]'
                                   }`}
                                 >
                                   {m.enabled ? 'ON' : 'OFF'}
@@ -1371,7 +1455,7 @@ export default function SkyClientPreview() {
                                 type="button"
                                 onClick={() => openOptions(m, 'OPTIONS')}
                                 title={`${m.name} settings`}
-                                className="w-8 h-full border-l border-white/[0.10] flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                                className="w-8 h-full border-l border-white/[0.14] bg-[#34343B]/85 hover:bg-[#464650] flex items-center justify-center text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
                               >
                                 <Settings className="w-3.5 h-3.5" />
                               </button>
@@ -1379,7 +1463,7 @@ export default function SkyClientPreview() {
                           ) : (
                             <div
                               key={m.id}
-                              className={`relative h-[136px] shrink-0 rounded-[7px] border flex flex-col overflow-hidden transition-colors ${
+                              className={`relative h-[122px] shrink-0 rounded-[7px] border flex flex-col overflow-hidden transition-colors ${
                                 m.enabled
                                   ? 'bg-[#121216]/55 hover:bg-[#18181E]/65 border-white/[0.15]'
                                   : 'bg-[#101014]/45 hover:bg-[#16161B]/60 border-white/[0.12]'
@@ -1408,47 +1492,29 @@ export default function SkyClientPreview() {
                                 </span>
                               </button>
 
-                              {/* Split OPTIONS | double-gear bar */}
-                              <div className="h-[26px] shrink-0 flex border-t border-white/[0.15] bg-[#34343A]/70">
+                              {/* Single bottom bar: [ ENABLED (green) / DISABLED (red) | grey gear ] */}
+                              <div className="h-[28px] shrink-0 flex border-t border-white/[0.15]">
                                 <button
                                   type="button"
-                                  onClick={() => openOptions(m, 'OPTIONS')}
-                                  className="flex-1 text-[9.5px] font-semibold tracking-[0.16em] text-zinc-100 hover:bg-[#42424A]/85 transition-colors cursor-pointer"
+                                  onClick={() => toggleModule(m.id)}
+                                  className={`flex-1 h-full text-[10px] font-bold tracking-[0.16em] transition-colors cursor-pointer ${
+                                    m.enabled
+                                      ? 'bg-[#00B562] hover:bg-[#00C96E] text-white'
+                                      : 'bg-[#C92A3E] hover:bg-[#E1354B] text-white'
+                                  }`}
                                 >
-                                  OPTIONS
+                                  {m.enabled ? 'ENABLED' : 'DISABLED'}
                                 </button>
                                 <div className="w-px bg-white/[0.16]" />
                                 <button
                                   type="button"
                                   onClick={() => openOptions(m, 'OPTIONS')}
-                                  title={`${m.name} options`}
-                                  className="w-[32px] flex items-center justify-center text-zinc-200 hover:text-white hover:bg-[#42424A]/85 transition-colors cursor-pointer shrink-0"
+                                  title={`${m.name} settings`}
+                                  className="w-[34px] h-full shrink-0 bg-[#34343B]/90 hover:bg-[#464650] flex items-center justify-center text-zinc-200 hover:text-white transition-colors cursor-pointer"
                                 >
-                                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                    <path
-                                      d="M6.2 2.4l.25-1h1.1l.25 1a3.2 3.2 0 0 1 .92.38l.9-.53.78.78-.53.9c.16.29.29.6.38.92l1 .25v1.1l-1 .25a3.2 3.2 0 0 1-.38.92l.53.9-.78.78-.9-.53a3.2 3.2 0 0 1-.92.38l-.25 1H6.45l-.25-1a3.2 3.2 0 0 1-.92-.38l-.9.53-.78-.78.53-.9a3.2 3.2 0 0 1-.38-.92l-1-.25V5.1l1-.25c.09-.32.22-.63.38-.92l-.53-.9.78-.78.9.53c.29-.16.6-.29.92-.38ZM7 7a1.35 1.35 0 1 0 0-2.7A1.35 1.35 0 0 0 7 7Z"
-                                      fill="currentColor"
-                                    />
-                                    <path
-                                      d="M11.6 8.8l.16-.6h.68l.16.6a2 2 0 0 1 .56.24l.55-.33.48.48-.33.55c.1.18.18.37.24.56l.6.16v.68l-.6.16a2 2 0 0 1-.24.56l.33.55-.48.48-.55-.33a2 2 0 0 1-.56.24l-.16.6h-.68l-.16-.6a2 2 0 0 1-.56-.24l-.55.33-.48-.48.33-.55a2 2 0 0 1-.24-.56l-.6-.16v-.68l.6-.16a2 2 0 0 1 .24-.56l-.33-.55.48-.48.55.33c.18-.1.37-.18.56-.24Zm.5 2.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
-                                      fill="currentColor"
-                                    />
-                                  </svg>
+                                  <Settings className="w-3.5 h-3.5" />
                                 </button>
                               </div>
-
-                              {/* Flush bottom ENABLED / DISABLED button */}
-                              <button
-                                type="button"
-                                onClick={() => toggleModule(m.id)}
-                                className={`w-full h-[27px] shrink-0 text-[10px] font-bold tracking-[0.16em] transition-colors cursor-pointer ${
-                                  m.enabled
-                                    ? 'bg-[#00B562] hover:bg-[#00C96E] text-white'
-                                    : 'bg-[#26262C]/85 hover:bg-[#35353E]/95 text-zinc-300 hover:text-white'
-                                }`}
-                              >
-                                {m.enabled ? 'ENABLED' : 'DISABLED'}
-                              </button>
                             </div>
                           );
                         })}

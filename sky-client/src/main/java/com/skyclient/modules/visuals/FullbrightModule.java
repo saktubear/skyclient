@@ -13,6 +13,11 @@ public class FullbrightModule extends Module {
     }
 
     @Override
+    protected boolean supportsToggleKey() {
+        return true;
+    }
+
+    @Override
     protected void onEnable() {
         markLightmapDirty();
     }
