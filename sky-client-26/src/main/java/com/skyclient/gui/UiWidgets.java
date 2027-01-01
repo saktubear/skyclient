@@ -13,38 +13,37 @@ import java.util.Map;
 
 /**
  * Shared UI drawing primitives for Sky Client screens.
- * Clean, flat translucent neutral charcoal palette inspired by Lunar Client —
- * zero gradients, zero glow halos, minimal GPU draw overhead.
+ * Frosted teal-slate glass palette matching the Sky Client website screenshots.
  */
 public final class UiWidgets {
-    public static final int BG_WINDOW = 0xB80B0D11;
-    public static final int BG_HEADER = 0x6208090C;
-    public static final int BG_SIDEBAR = 0x4208090C;
-    public static final int BG_CARD = 0xAA17191E;
-    public static final int BG_CARD_ON = 0xB81B1E24;
-    public static final int BG_CARD_HOVER = 0xC821242B;
-    public static final int BG_CARD_ON_HOVER = 0xD0252932;
-    public static final int BG_CARD_ACTION = 0xEE2B2D34;
-    public static final int BG_CARD_ACTION_HOVER = 0xFF3A3D47;
-    public static final int BG_INPUT = 0x8A0A0B0F;
-    public static final int BORDER_SUBTLE = 0x24FFFFFF;
-    public static final int BORDER_STRONG = 0x48FFFFFF;
-    public static final int BORDER_ON = 0x3EFFFFFF;
-    public static final int BORDER_ACCENT = 0x9908B860;
-    public static final int ACCENT_ICE = 0xFF08B860;
-    public static final int ACCENT_ICE_SOFT = 0xFFD4D4D8;
-    public static final int BTN_ENABLED = 0xEB08B860;
-    public static final int BTN_ENABLED_HOVER = 0xFF0ACF6B;
-    public static final int BTN_DISABLED = 0xE8C92A3E;
-    public static final int BTN_DISABLED_HOVER = 0xFFE1354B;
-    public static final int BTN_DANGER = 0xE0C92A3E;
-    public static final int BTN_DANGER_HOVER = 0xFFE1354B;
+    public static final int BG_WINDOW = 0xC80C181C;
+    public static final int BG_HEADER = 0x6A091216;
+    public static final int BG_SIDEBAR = 0x52091216;
+    public static final int BG_CARD = 0xB8182226;
+    public static final int BG_CARD_ON = 0xC0123332;
+    public static final int BG_CARD_HOVER = 0xCC212E34;
+    public static final int BG_CARD_ON_HOVER = 0xCC18403D;
+    public static final int BG_CARD_ACTION = 0xE6222E33;
+    public static final int BG_CARD_ACTION_HOVER = 0xFF2D3C43;
+    public static final int BG_INPUT = 0xA80B1317;
+    public static final int BORDER_SUBTLE = 0x387CA8B2;
+    public static final int BORDER_STRONG = 0x6EA0D4DC;
+    public static final int BORDER_ON = 0x387CA8B2;
+    public static final int BORDER_ACCENT = 0xE010C982;
+    public static final int ACCENT_ICE = 0xFF5AD7C5;
+    public static final int ACCENT_ICE_SOFT = 0xFFAEECE2;
+    public static final int BTN_ENABLED = 0xFF0FA874;
+    public static final int BTN_ENABLED_HOVER = 0xFF14C287;
+    public static final int BTN_DISABLED = 0xFFB82043;
+    public static final int BTN_DISABLED_HOVER = 0xFFD42C52;
+    public static final int BTN_DANGER = 0xFFB82043;
+    public static final int BTN_DANGER_HOVER = 0xFFD42C52;
     public static final int CAT_ALL = 0xFFFFFFFF;
-    public static final int CAT_NEW = 0xFF08B860;
-    public static final int CAT_TAG = 0x66141418;
+    public static final int CAT_NEW = 0xFF14B881;
+    public static final int CAT_TAG = 0x990A241E;
     public static final int TEXT_PRIMARY = 0xFFFFFFFF;
-    public static final int TEXT_SECONDARY = 0xFFD4D4D8;
-    public static final int TEXT_MUTED = 0xFFA1A1AA;
+    public static final int TEXT_SECONDARY = 0xFFC5D0D4;
+    public static final int TEXT_MUTED = 0xFF8C9AA0;
 
     public static final Identifier SKY_CREST_TEX = Identifier.fromNamespaceAndPath("skyclient", "icon.png");
     public static final Identifier MODULE_ICONS_TEX = Identifier.fromNamespaceAndPath("skyclient", "textures/gui/module_icons.png");
@@ -422,7 +421,7 @@ public final class UiWidgets {
     }
 
     public static void drawModuleGlyphLarge(GuiGraphicsExtractor ctx, String moduleId, int cx, int cy, int color) {
-        drawModuleIconSized(ctx, moduleId, cx, cy, 22, color);
+        drawModuleIconSized(ctx, moduleId, cx, cy, 26, color);
     }
 
     /** Crisp anti-aliased symbol for every Sky Client module drawn from module_icons.png (16x16 centered box). */

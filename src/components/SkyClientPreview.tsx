@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   Box,
   Camera,
+  ChevronDown,
   Clock,
   Compass,
   Crosshair,
@@ -40,7 +41,7 @@ import {
 import { INITIAL_MODULES, type SkyModuleDef, type ModuleOptionDef } from '../data/skyClientData';
 
 type ViewMode = 'menu' | 'hud';
-type TopTab = 'MODS' | 'PROFILES' | 'SETTINGS';
+type TopTab = 'MODS' | 'SETTINGS' | 'WAYPOINTS';
 type FilterTab = 'ALL' | 'NEW' | 'HUD' | 'PVP' | 'VISUALS' | 'PERF' | 'GENERAL';
 type SortMode = 'DEFAULT' | 'AZ' | 'ENABLED';
 type OptionsTab = 'OPTIONS' | 'APPEARANCE';
@@ -414,6 +415,8 @@ export default function SkyClientPreview() {
 
   const [profiles, setProfiles] = useState<string[]>(['Default', 'Main', 'PvP', 'Minimal']);
   const [activeProfile, setActiveProfile] = useState('Default');
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [creatingProfile, setCreatingProfile] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [renamingProfile, setRenamingProfile] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -426,8 +429,8 @@ export default function SkyClientPreview() {
   }));
 
   const [activeServerId, setActiveServerId] = useState<string>('skyclient');
-  const [panelOpacity, setPanelOpacity] = useState(0.56);
-  const [accentColor, setAccentColor] = useState('#08B860');
+  const [panelOpacity, setPanelOpacity] = useState(0.76);
+  const [accentColor, setAccentColor] = useState('#5AD7C5');
   const [gridSnap, setGridSnap] = useState(true);
   const [edgeSnap, setEdgeSnap] = useState(true);
   const [perfMode, setPerfMode] = useState(true);
@@ -599,6 +602,8 @@ export default function SkyClientPreview() {
       applyPresetToAllHud(presetConfigs.MINIMAL, false);
     }
     setActiveProfile(targetName);
+    setProfileDropdownOpen(false);
+    setRenamingProfile(null);
     triggerFlash(`Loaded profile: ${targetName}`);
   };
 
@@ -612,6 +617,8 @@ export default function SkyClientPreview() {
     }
     setActiveProfile(nm);
     setNewProfileName('');
+    setCreatingProfile(false);
+    setProfileDropdownOpen(false);
     triggerFlash(`Saved profile: ${nm}`);
   };
 
@@ -926,38 +933,28 @@ export default function SkyClientPreview() {
         </div>
       )}
 
-      {/* Compact Floating Client Window */}
+      {/* Classic Frosted Teal-Slate Sky Client Window */}
       {view === 'menu' && (
-        <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-8">
+        <div className="absolute inset-0 flex items-center justify-center p-2.5 sm:p-5">
           <div
-            className="w-full max-w-[660px] h-[min(396px,78%)] rounded-[7px] border border-white/[0.14] backdrop-blur-md shadow-[0_24px_64px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
+            className="w-full max-w-[880px] h-[min(510px,92%)] rounded-[10px] border border-[#7CA8B2]/35 backdrop-blur-md shadow-[0_24px_64px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
             style={{
-              backgroundColor: `rgba(11, 13, 17, ${Math.min(0.88, panelOpacity + 0.08)})`,
+              backgroundColor: `rgba(12, 24, 28, ${Math.min(0.92, Math.max(0.68, panelOpacity))})`,
             }}
           >
-            {/* Compact Sky Client Header */}
-            <header className="h-10 shrink-0 px-3 border-b border-white/[0.10] bg-black/35 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0 shrink-0">
-                <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4 h-4 object-contain opacity-95 shrink-0" />
-                <span className="hidden xs:inline font-minecraft text-[11px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] whitespace-nowrap">
-                  SKY <span className="text-zinc-400">CLIENT</span>
+            {/* Classic Header */}
+            <header className="h-12 shrink-0 px-3.5 border-b border-[#7CA8B2]/25 bg-[#091216]/55 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#060A0C] border border-[#7CA8B2]/30 flex items-center justify-center shrink-0">
+                  <img src="/sky-crest.png?v=3" alt="Sky Client" className="w-4 h-4 object-contain" />
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedModId(null);
-                    setTopTab('PROFILES');
-                  }}
-                  title="Switch or edit profile"
-                  className="hidden sm:inline-flex items-center gap-1 text-[9.5px] font-minecraft text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap truncate max-w-[92px]"
-                >
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{activeProfile}</span>
-                </button>
+                <span className="hidden sm:inline font-minecraft text-[12px] tracking-wide text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] whitespace-nowrap">
+                  SKY <span className="text-[#5AD7C5]">CLIENT</span>
+                </span>
               </div>
 
-              <nav className="flex items-center h-full gap-0.5 sm:gap-1.5">
-                {(['MODS', 'PROFILES', 'SETTINGS'] as TopTab[]).map((tab) => {
+              <nav className="flex items-center h-full gap-1.5 sm:gap-3 pt-1.5">
+                {(['MODS', 'SETTINGS', 'WAYPOINTS'] as TopTab[]).map((tab) => {
                   const active = topTab === tab && !selectedMod;
                   return (
                     <button
@@ -965,19 +962,20 @@ export default function SkyClientPreview() {
                       type="button"
                       onClick={() => {
                         setSelectedModId(null);
+                        setProfileDropdownOpen(false);
                         setTopTab(tab);
                       }}
-                      className={`relative h-full px-2.5 sm:px-3 flex items-center text-[10px] font-minecraft tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`relative h-[34px] px-3.5 sm:px-5 rounded-t-[4px] flex items-center text-[10.5px] font-minecraft tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                         active
-                          ? 'text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)]'
-                          : 'text-zinc-400 hover:text-zinc-100'
+                          ? 'bg-[#223B40]/60 border-[#A0D4DC]/45 border-b-transparent text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)]'
+                          : 'bg-transparent border-transparent text-[#8C9AA0] hover:text-white'
                       }`}
                     >
                       {tab}
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-x-1.5 bottom-0 h-[2px] bg-[#08B860]"
+                          className="absolute inset-x-0 bottom-0 h-[2px] bg-[#7CE0D8]"
                         />
                       )}
                     </button>
@@ -985,27 +983,201 @@ export default function SkyClientPreview() {
                 })}
               </nav>
 
-              <div className="flex items-center justify-end gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setView('hud')}
-                  className="h-6 px-2.5 rounded bg-[#08B860] hover:bg-[#0FD170] border border-[#34D399]/50 text-[9px] font-minecraft text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  HUD EDITOR
-                </button>
+              <div className="flex items-center justify-end shrink-0">
                 <button
                   type="button"
                   onClick={() => setView('hud')}
                   title="Close to HUD Editor"
-                  className="w-6 h-6 rounded bg-white/[0.08] hover:bg-[#C92A3E] border border-white/[0.14] hover:border-[#E1354B] flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="w-7 h-7 rounded-[5px] bg-[#18282E]/70 hover:bg-[#B82043] border border-[#7CA8B2]/30 hover:border-[#D42C52] flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" strokeWidth={2.5} />
                 </button>
               </div>
             </header>
 
-            {/* Full-Width Content Viewport */}
-            <div className="flex-1 min-w-0 min-h-0 flex flex-col p-3 overflow-hidden relative">
+            {/* Body: Left Sidebar + Main Content */}
+            <div className="flex-1 min-h-0 flex overflow-hidden">
+              {/* Left Sidebar */}
+              <aside className="hidden md:flex w-[196px] shrink-0 bg-[#091216]/45 border-r border-[#7CA8B2]/25 p-3 flex-col justify-between gap-2 relative z-20">
+                {/* Profile Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileDropdownOpen((v) => !v);
+                      setRenamingProfile(null);
+                    }}
+                    className="w-full h-9 px-3 rounded-[6px] bg-[#122126]/85 hover:bg-[#192D33]/90 border border-[#7CA8B2]/35 hover:border-[#A0D4DC]/55 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-[#10C982] shrink-0" />
+                      <span className="font-minecraft text-[11px] text-white truncate">
+                        {activeProfile}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[#8C9AA0] shrink-0 transition-transform ${
+                        profileDropdownOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {profileDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-[42px] rounded-[6px] bg-[#0C181C]/95 border border-[#7CA8B2]/40 backdrop-blur-md shadow-[0_14px_32px_rgba(0,0,0,0.65)] p-1.5 space-y-1 z-30 max-h-[260px] overflow-y-auto">
+                      {profiles.map((p) => {
+                        const isActive = p === activeProfile;
+                        const isDefault = p === 'Default';
+                        const isRenaming = renamingProfile === p;
+
+                        const commitRename = () => {
+                          const nextName = renameValue.trim();
+                          if (nextName && nextName !== p && !profiles.includes(nextName)) {
+                            setProfiles((prev) => prev.map((x) => (x === p ? nextName : x)));
+                            setProfileSnapshots((prev) => {
+                              const copy = { ...prev };
+                              if (copy[p]) {
+                                copy[nextName] = copy[p];
+                                delete copy[p];
+                              }
+                              return copy;
+                            });
+                            if (activeProfile === p) setActiveProfile(nextName);
+                            triggerFlash(`Renamed profile: ${nextName}`);
+                          }
+                          setRenamingProfile(null);
+                        };
+
+                        return (
+                          <div
+                            key={p}
+                            className={`rounded-[4px] border px-2 py-1.5 flex items-center justify-between gap-1 transition-colors ${
+                              isActive
+                                ? 'bg-[#123332]/90 border-[#10C982]/75'
+                                : 'bg-transparent border-transparent hover:bg-[#18282E]/85 hover:border-[#7CA8B2]/25'
+                            }`}
+                          >
+                            {isRenaming ? (
+                              <input
+                                autoFocus
+                                value={renameValue}
+                                onChange={(e) => setRenameValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitRename();
+                                  else if (e.key === 'Escape') setRenamingProfile(null);
+                                }}
+                                onBlur={commitRename}
+                                className="w-full h-5 px-1.5 rounded bg-[#091216] border border-[#5AD7C5]/60 text-[10px] font-minecraft text-white outline-none"
+                              />
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => loadProfileByName(p)}
+                                  className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer"
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      isActive ? 'bg-[#10C982]' : 'bg-[#7CA8B2]/45'
+                                    }`}
+                                  />
+                                  <span
+                                    className={`font-minecraft text-[10px] truncate ${
+                                      isActive ? 'text-white' : 'text-[#C5D0D4]'
+                                    }`}
+                                  >
+                                    {p}
+                                  </span>
+                                </button>
+                                {!isDefault && (
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      title={`Rename ${p}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRenamingProfile(p);
+                                        setRenameValue(p);
+                                      }}
+                                      className="w-5 h-5 rounded flex items-center justify-center text-[#8C9AA0] hover:text-white hover:bg-white/10 cursor-pointer"
+                                    >
+                                      <Pencil className="w-2.5 h-2.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title={`Delete ${p}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setProfiles((prev) => prev.filter((x) => x !== p));
+                                        if (activeProfile === p) loadProfileByName('Default');
+                                        triggerFlash(`Deleted profile: ${p}`);
+                                      }}
+                                      className="w-5 h-5 rounded flex items-center justify-center text-[#8C9AA0] hover:text-[#FCA5A5] hover:bg-[#B82043]/60 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-2.5 h-2.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom Sidebar Actions */}
+                <div className="space-y-2">
+                  {creatingProfile && (
+                    <div className="flex items-center gap-1">
+                      <input
+                        autoFocus
+                        value={newProfileName}
+                        onChange={(e) => setNewProfileName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') createProfile();
+                          else if (e.key === 'Escape') {
+                            setCreatingProfile(false);
+                            setNewProfileName('');
+                          }
+                        }}
+                        placeholder="Profile name..."
+                        className="flex-1 min-w-0 h-7 px-2 rounded-[4px] bg-[#0B1317]/90 border border-[#5AD7C5]/60 text-[10px] font-minecraft text-white placeholder-[#8C9AA0] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={createProfile}
+                        className="h-7 px-2 rounded-[4px] bg-[#0FA874] hover:bg-[#14C287] text-[9.5px] font-minecraft text-white cursor-pointer shrink-0"
+                      >
+                        OK
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileDropdownOpen(false);
+                      setCreatingProfile((v) => !v);
+                    }}
+                    className="w-full h-8 rounded-[5px] bg-[#122126]/80 hover:bg-[#192E35]/90 border border-[#7CA8B2]/35 hover:border-[#A0D4DC]/60 flex items-center justify-center gap-1.5 text-[10px] font-minecraft tracking-wider text-white transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    NEW PROFILE
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setView('hud')}
+                    className="w-full h-9 rounded-[5px] bg-[#2A5C64]/80 hover:bg-[#3B7D85]/90 border border-[#7ADAD6]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] text-[10px] font-minecraft tracking-wider text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.65)] transition-colors cursor-pointer"
+                  >
+                    EDIT HUD LAYOUT
+                  </button>
+                </div>
+              </aside>
+
+              {/* Main Content Viewport */}
+              <div className="flex-1 min-w-0 min-h-0 flex flex-col p-3 sm:p-3.5 overflow-hidden relative">
                 {selectedMod ? (
                   <div className="flex flex-col h-full min-h-0 gap-2.5 overflow-hidden">
                     {/* Selected Module Top Bar */}
@@ -1375,189 +1547,143 @@ export default function SkyClientPreview() {
                       )}
                     </div>
                   </div>
-                ) : topTab === 'PROFILES' ? (
-                  <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 pr-1">
-                    {/* Launcher-style Separate Profile Cards */}
-                    <section className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h3 className="font-minecraft text-[11px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)]">
-                            PROFILES
-                          </h3>
-                          <p className="text-[10px] text-zinc-400">
-                            Click a profile card to switch setups.
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            value={newProfileName}
-                            onChange={(e) => setNewProfileName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') createProfile();
-                            }}
-                            placeholder="New profile name..."
-                            className="w-36 h-6 px-2 rounded bg-black/45 border border-white/[0.14] focus:border-[#08B860] text-[10px] font-minecraft text-white placeholder-zinc-500 outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={createProfile}
-                            className="h-6 px-2.5 rounded bg-[#08B860] hover:bg-[#0FD170] text-[9.5px] font-minecraft text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)] cursor-pointer whitespace-nowrap"
-                          >
-                            + CREATE
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {profiles.map((p, idx) => {
-                          const isActive = activeProfile === p;
-                          const isDefault = p === 'Default';
-                          const isRenaming = renamingProfile === p;
-                          const bannerTints = ['#13221C', '#151C2B', '#211722', '#1C2026'];
-                          const bannerBg = isActive ? '#102A1F' : bannerTints[idx % bannerTints.length];
-
-                          const commitRename = () => {
-                            const nextName = renameValue.trim();
-                            if (nextName && nextName !== p && !profiles.includes(nextName)) {
-                              setProfiles((prev) => prev.map((x) => (x === p ? nextName : x)));
-                              setProfileSnapshots((prev) => {
-                                const copy = { ...prev };
-                                if (copy[p]) {
-                                  copy[nextName] = copy[p];
-                                  delete copy[p];
-                                }
-                                return copy;
-                              });
-                              if (activeProfile === p) setActiveProfile(nextName);
-                              triggerFlash(`Renamed profile: ${nextName}`);
-                            }
-                            setRenamingProfile(null);
-                          };
-
-                          return (
-                            <div
-                              key={p}
-                              className={`rounded-[6px] border overflow-hidden flex flex-col transition-colors ${
-                                isActive
-                                  ? 'bg-[#17191E]/92 border-[#08B860]/80'
-                                  : 'bg-[#17191E]/72 border-white/[0.12] hover:border-white/[0.24]'
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!isActive && !isRenaming) loadProfileByName(p);
-                                }}
-                                className="text-left flex flex-col cursor-pointer"
-                              >
-                                <div
-                                  className="h-10 w-full border-b border-white/[0.10] flex items-center justify-center"
-                                  style={{ backgroundColor: bannerBg }}
-                                >
-                                  <img
-                                    src="/sky-crest.png?v=3"
-                                    alt=""
-                                    className="w-5 h-5 object-contain opacity-90"
-                                  />
-                                </div>
-                                <div className="px-2.5 pt-2 pb-1.5 min-w-0">
-                                  {isRenaming ? (
-                                    <input
-                                      autoFocus
-                                      value={renameValue}
-                                      onClick={(e) => e.stopPropagation()}
-                                      onChange={(e) => setRenameValue(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') commitRename();
-                                        else if (e.key === 'Escape') setRenamingProfile(null);
-                                      }}
-                                      className="w-full h-5 px-1.5 rounded bg-black/55 border border-white/30 text-[10px] font-minecraft text-white outline-none"
-                                    />
-                                  ) : (
-                                    <div
-                                      className={`font-minecraft text-[10.5px] truncate ${
-                                        isActive
-                                          ? 'text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)]'
-                                          : 'text-zinc-200'
-                                      }`}
-                                    >
-                                      {p}
-                                    </div>
-                                  )}
-                                  <div
-                                    className={`mt-0.5 text-[9.5px] font-minecraft ${
-                                      isRenaming
-                                        ? 'text-zinc-400'
-                                        : isActive
-                                          ? 'text-[#4ADE80]'
-                                          : 'text-zinc-500'
-                                    }`}
-                                  >
-                                    {isRenaming
-                                      ? 'Editing name...'
-                                      : isActive
-                                        ? isDefault
-                                          ? 'Active · Built-in'
-                                          : 'Active'
-                                        : isDefault
-                                          ? 'Built-in'
-                                          : 'Saved'}
-                                  </div>
-                                </div>
-                              </button>
-
-                              {!isDefault ? (
-                                <div className="px-2 pb-2 pt-1 flex items-center gap-1.5 mt-auto">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (isRenaming) {
-                                        commitRename();
-                                      } else {
-                                        setRenamingProfile(p);
-                                        setRenameValue(p);
-                                      }
-                                    }}
-                                    className="flex-1 h-6 rounded bg-[#2B2D34] hover:bg-[#3A3D47] border border-white/[0.12] text-[9.5px] font-minecraft text-zinc-100 cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1"
-                                  >
-                                    <Pencil className="w-2.5 h-2.5" />
-                                    {isRenaming ? 'Save' : 'Rename'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setProfiles((prev) => prev.filter((x) => x !== p));
-                                      if (activeProfile === p) loadProfileByName('Default');
-                                      triggerFlash(`Deleted profile: ${p}`);
-                                    }}
-                                    className="flex-1 h-6 rounded bg-white/[0.06] hover:bg-[#C92A3E] border border-white/[0.12] hover:border-[#E1354B] text-[9.5px] font-minecraft text-[#FCA5A5] hover:text-white cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" />
-                                    Delete
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="border-t border-white/[0.08] py-1.5 text-center text-[9.5px] font-minecraft text-zinc-400 mt-auto">
-                                  {isActive ? 'In use' : 'Click to switch'}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-
-                    {/* Global HUD Style Presets Editor */}
-                    <section className="pt-2 border-t border-white/[0.10] space-y-2">
+                ) : topTab === 'WAYPOINTS' ? (
+                  <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[#7CA8B2]/20">
                       <div>
                         <h3 className="font-minecraft text-[12px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)]">
-                          HUD STYLE PRESETS
+                          WAYPOINTS · {activeServer.label}
                         </h3>
-                        <p className="text-[10.5px] text-zinc-400">
-                          Customize global HUD presets and apply across every HUD module in one click.
+                        <p className="text-[10.5px] text-[#8C9AA0]">
+                          Saved strictly per server so markers never leak across worlds.
                         </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nm = newWpName.trim();
+                          if (!nm) return;
+                          setWaypoints((prev) => [
+                            ...prev,
+                            {
+                              id: `wp_${Date.now()}`,
+                              serverId: activeServerId,
+                              name: nm,
+                              initial: nm.slice(0, 1).toUpperCase(),
+                              x: Number(newWpX) || 0,
+                              y: Number(newWpY) || 64,
+                              z: Number(newWpZ) || 0,
+                              dimension: 'overworld',
+                              color: newWpColor,
+                              enabled: true,
+                            },
+                          ]);
+                          setNewWpName('');
+                          triggerFlash(`Added waypoint: ${nm}`);
+                        }}
+                        className="h-7 px-3 rounded-[5px] bg-[#0FA874] hover:bg-[#14C287] border border-[#6EE7B7]/35 text-[9.5px] font-minecraft text-white cursor-pointer"
+                      >
+                        + ADD
+                      </button>
+                    </div>
 
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                      <input
+                        value={newWpName}
+                        onChange={(e) => setNewWpName(e.target.value)}
+                        placeholder="Waypoint name..."
+                        className="col-span-2 h-7 px-2 rounded-[4px] bg-[#0B1317]/80 border border-[#7CA8B2]/30 text-[10px] font-minecraft text-white placeholder-[#8C9AA0] outline-none"
+                      />
+                      <input
+                        value={newWpX}
+                        onChange={(e) => setNewWpX(e.target.value)}
+                        placeholder="X"
+                        className="h-7 px-2 rounded-[4px] bg-[#0B1317]/80 border border-[#7CA8B2]/30 text-[10px] font-minecraft text-white outline-none"
+                      />
+                      <input
+                        value={newWpY}
+                        onChange={(e) => setNewWpY(e.target.value)}
+                        placeholder="Y"
+                        className="h-7 px-2 rounded-[4px] bg-[#0B1317]/80 border border-[#7CA8B2]/30 text-[10px] font-minecraft text-white outline-none"
+                      />
+                      <input
+                        value={newWpZ}
+                        onChange={(e) => setNewWpZ(e.target.value)}
+                        placeholder="Z"
+                        className="h-7 px-2 rounded-[4px] bg-[#0B1317]/80 border border-[#7CA8B2]/30 text-[10px] font-minecraft text-white outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {serverWaypoints.map((wp) => (
+                        <div
+                          key={wp.id}
+                          className="rounded-[6px] border border-[#7CA8B2]/25 bg-[#182226]/75 px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: wp.color }}
+                            />
+                            <span className="font-minecraft text-[11px] text-white truncate">
+                              {wp.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#8C9AA0] shrink-0">
+                              {wp.x}, {wp.y}, {wp.z}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWaypoints((prev) =>
+                                  prev.map((x) => (x.id === wp.id ? { ...x, enabled: !x.enabled } : x)),
+                                )
+                              }
+                              className={`h-6 px-2.5 rounded-[4px] text-[9px] font-minecraft cursor-pointer ${
+                                wp.enabled
+                                  ? 'bg-[#0FA874] hover:bg-[#14C287] text-white'
+                                  : 'bg-[#B82043] hover:bg-[#D42C52] text-white'
+                              }`}
+                            >
+                              {wp.enabled ? 'SHOWN' : 'HIDDEN'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWaypoints((prev) => prev.filter((x) => x.id !== wp.id))
+                              }
+                              className="w-6 h-6 rounded-[4px] bg-[#122126]/85 hover:bg-[#B82043] border border-[#7CA8B2]/25 flex items-center justify-center text-[#8C9AA0] hover:text-white cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {serverWaypoints.length === 0 && (
+                        <div className="rounded-[6px] border border-[#7CA8B2]/20 bg-[#122126]/45 p-4 text-center text-[11px] text-[#8C9AA0]">
+                          No waypoints saved for {activeServer.label}.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : topTab === 'SETTINGS' ? (
+                  <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
+                    <div className="font-minecraft text-[12px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] pb-0.5">
+                      Client &amp; Editor Settings
+                    </div>
+                    <SwatchRow label="Accent Highlight" activeColor={accentColor} presets={SWATCHES} onSelect={setAccentColor} />
+                    <SliderRow label="Menu Opacity" value={Math.round(panelOpacity * 100)} min={20} max={95} step={1} suffix="%" accent={accentColor} onChange={(v) => setPanelOpacity(v / 100)} />
+                    <ToggleRow label="Compact Single-Row Mod Tiles" value={compactView} onToggle={() => setCompactView((v) => !v)} />
+                    <ToggleRow label="Performance Mode" value={perfMode} onToggle={() => setPerfMode((v) => !v)} />
+                    <ToggleRow label="HUD Editor Grid Snap" value={gridSnap} onToggle={() => setGridSnap((v) => !v)} />
+                    <ToggleRow label="HUD Editor Edge Guides" value={edgeSnap} onToggle={() => setEdgeSnap((v) => !v)} />
+
+                    {/* Global HUD Style Presets */}
+                    <div className="pt-2.5 border-t border-[#7CA8B2]/20 space-y-2">
+                      <div className="font-minecraft text-[11px] text-[#5AD7C5]">
+                        HUD Style Presets
+                      </div>
                       <div className="grid grid-cols-4 gap-1.5">
                         {(['GLASS', 'SOLID', 'MINIMAL', 'OUTLINE'] as PresetKey[]).map((key) => {
                           const selected = selectedPresetKey === key;
@@ -1566,10 +1692,10 @@ export default function SkyClientPreview() {
                               key={key}
                               type="button"
                               onClick={() => setSelectedPresetKey(key)}
-                              className={`h-7 rounded border font-minecraft text-[10px] transition-colors cursor-pointer ${
+                              className={`h-7 rounded-[4px] border font-minecraft text-[9.5px] transition-colors cursor-pointer ${
                                 selected
-                                  ? 'bg-[#08B860] border-[#34D399] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)]'
-                                  : 'bg-[#1A1B1F]/70 border-white/[0.12] text-zinc-300 hover:text-white hover:bg-[#24262C]'
+                                  ? 'bg-[#2A5C64] border-[#7ADAD6] text-white'
+                                  : 'bg-[#182226]/75 border-[#7CA8B2]/28 text-[#C5D0D4] hover:text-white hover:bg-[#212E34]'
                               }`}
                             >
                               {key}
@@ -1577,70 +1703,11 @@ export default function SkyClientPreview() {
                           );
                         })}
                       </div>
-
-                      <div className="space-y-1.5">
-                        <ToggleRow
-                          label="Show Background"
-                          value={activePreset.showBackground}
-                          onToggle={() => updateActivePreset({ showBackground: !activePreset.showBackground })}
-                        />
-                        {activePreset.showBackground && (
-                          <>
-                            <SwatchRow
-                              label="Background Color"
-                              activeColor={activePreset.bgColor}
-                              presets={BG_SWATCHES}
-                              allowCustomPicker
-                              onSelect={(c) => updateActivePreset({ bgColor: c })}
-                            />
-                            <SliderRow
-                              label="Background Opacity"
-                              value={Math.round(activePreset.bgOpacity * 100)}
-                              min={0}
-                              max={100}
-                              step={5}
-                              suffix="%"
-                              accent={accentColor}
-                              onChange={(v) => updateActivePreset({ bgOpacity: v / 100 })}
-                            />
-                            <SliderRow
-                              label="Corner Radius"
-                              value={activePreset.cornerRadius}
-                              min={0}
-                              max={8}
-                              step={1}
-                              suffix="px"
-                              accent={accentColor}
-                              onChange={(v) => updateActivePreset({ cornerRadius: v })}
-                            />
-                          </>
-                        )}
-                        <ToggleRow
-                          label="Show Border"
-                          value={activePreset.showBorder}
-                          onToggle={() => updateActivePreset({ showBorder: !activePreset.showBorder })}
-                        />
-                        {activePreset.showBorder && (
-                          <SwatchRow
-                            label="Border Color"
-                            activeColor={activePreset.borderColor}
-                            presets={SWATCHES}
-                            allowCustomPicker
-                            onSelect={(c) => updateActivePreset({ borderColor: c })}
-                          />
-                        )}
-                        <ToggleRow
-                          label="Text Drop Shadow"
-                          value={activePreset.textShadow}
-                          onToggle={() => updateActivePreset({ textShadow: !activePreset.textShadow })}
-                        />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => applyPresetToAllHud(activePreset)}
-                          className="h-7 px-3 rounded bg-[#08B860] hover:bg-[#0FD170] text-[10px] font-minecraft text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)] cursor-pointer whitespace-nowrap"
+                          className="h-7 px-3 rounded-[5px] bg-[#0FA874] hover:bg-[#14C287] border border-[#6EE7B7]/35 text-[9.5px] font-minecraft text-white cursor-pointer"
                         >
                           APPLY TO ALL HUD
                         </button>
@@ -1653,39 +1720,18 @@ export default function SkyClientPreview() {
                             }));
                             triggerFlash(`Reset ${selectedPresetKey} preset`);
                           }}
-                          className="h-7 px-3 rounded bg-[#35353B] hover:bg-[#464650] border border-white/[0.12] text-[10px] font-minecraft text-zinc-200 cursor-pointer whitespace-nowrap"
+                          className="h-7 px-3 rounded-[5px] bg-[#182226]/80 hover:bg-[#212E34] border border-[#7CA8B2]/30 text-[9.5px] font-minecraft text-[#C5D0D4] cursor-pointer"
                         >
                           RESET PRESET
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            saveCurrentToProfile(activeProfile);
-                            triggerFlash(`Saved to profile: ${activeProfile}`);
-                          }}
-                          className="h-7 px-3 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.14] text-[10px] font-minecraft text-zinc-100 cursor-pointer whitespace-nowrap"
-                        >
-                          SAVE TO PROFILE
-                        </button>
                       </div>
-                    </section>
-                  </div>
-                ) : topTab === 'SETTINGS' ? (
-                  <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
-                    <div className="font-minecraft text-[12px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] pb-0.5">
-                      Client &amp; Editor Settings
                     </div>
-                    <SwatchRow label="Accent Highlight" activeColor={accentColor} presets={SWATCHES} onSelect={setAccentColor} />
-                    <SliderRow label="Menu Opacity" value={Math.round(panelOpacity * 100)} min={20} max={95} step={1} suffix="%" accent={accentColor} onChange={(v) => setPanelOpacity(v / 100)} />
-                    <ToggleRow label="Compact Single-Row Mod Tiles" value={compactView} onToggle={() => setCompactView((v) => !v)} />
-                    <ToggleRow label="Performance Mode" value={perfMode} onToggle={() => setPerfMode((v) => !v)} />
-                    <ToggleRow label="HUD Editor Grid Snap" value={gridSnap} onToggle={() => setGridSnap((v) => !v)} />
-                    <ToggleRow label="HUD Editor Edge Guides" value={edgeSnap} onToggle={() => setEdgeSnap((v) => !v)} />
+
                     <div className="flex flex-wrap items-center gap-2 pt-2">
                       <button
                         type="button"
                         onClick={() => setView('hud')}
-                        className="h-7 px-3 rounded bg-[#35353B] hover:bg-[#464650] border border-white/[0.14] text-[10px] font-minecraft text-zinc-100 cursor-pointer"
+                        className="h-7 px-3 rounded-[5px] bg-[#2A5C64]/80 hover:bg-[#3B7D85]/90 border border-[#7ADAD6]/75 text-[10px] font-minecraft text-white cursor-pointer"
                       >
                         OPEN HUD EDITOR
                       </button>
@@ -1695,7 +1741,7 @@ export default function SkyClientPreview() {
                           saveCurrentToProfile(activeProfile);
                           triggerFlash('Config saved');
                         }}
-                        className="h-7 px-3 rounded bg-[#08B860] hover:bg-[#0FD170] text-[10px] font-minecraft text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)] cursor-pointer"
+                        className="h-7 px-3 rounded-[5px] bg-[#0FA874] hover:bg-[#14C287] border border-[#6EE7B7]/35 text-[10px] font-minecraft text-white cursor-pointer"
                       >
                         SAVE CONFIG
                       </button>
@@ -1703,9 +1749,9 @@ export default function SkyClientPreview() {
                   </div>
                 ) : (
                   <>
-                    {/* Filter Bar + Sort + Search */}
+                    {/* Classic Filter Bar + Grid/Sort + Search */}
                     <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-2.5">
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {(['ALL', 'NEW', 'HUD', 'PVP', 'VISUALS', 'PERF', 'GENERAL'] as FilterTab[]).map((f) => {
                           const active = filter === f;
                           return (
@@ -1713,12 +1759,12 @@ export default function SkyClientPreview() {
                               key={f}
                               type="button"
                               onClick={() => setFilter(f)}
-                              className={`h-6 px-2.5 rounded text-[9.5px] font-minecraft tracking-wider border transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`h-6.5 px-2.5 rounded-[5px] text-[9.5px] font-minecraft tracking-wider border transition-colors cursor-pointer whitespace-nowrap ${
                                 active
-                                  ? 'bg-[#08B860] border-[#34D399]/70 text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.7)]'
+                                  ? 'bg-[#263C42]/85 border-white/85 text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.75)]'
                                   : f === 'NEW'
-                                    ? 'bg-[#08B860]/15 border-[#08B860]/40 text-[#4ADE80] hover:bg-[#08B860]/25'
-                                    : 'bg-white/[0.05] border-white/[0.10] text-zinc-300 hover:text-white hover:bg-white/[0.11]'
+                                    ? 'bg-[#0A241E]/75 border-[#10C982]/80 text-[#14B881] hover:bg-[#0D3228]'
+                                    : 'bg-[#122126]/65 border-[#7CA8B2]/28 text-[#C5D0D4] hover:text-white hover:bg-[#1C2E35]'
                               }`}
                             >
                               {f}
@@ -1732,13 +1778,13 @@ export default function SkyClientPreview() {
                           type="button"
                           onClick={() => setCompactView((v) => !v)}
                           title={compactView ? 'Switch to cards' : 'Switch to compact tiles'}
-                          className={`w-6 h-6 rounded border flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`w-6.5 h-6.5 rounded-[4px] border flex items-center justify-center transition-colors cursor-pointer ${
                             compactView
-                              ? 'text-white bg-white/[0.12] border-white/20'
-                              : 'text-slate-400 bg-white/[0.03] border-white/[0.08] hover:text-white'
+                              ? 'text-white bg-[#223B40]/80 border-[#A0D4DC]/55'
+                              : 'text-[#C5D0D4] bg-transparent border-transparent hover:text-white hover:bg-[#18282E]/70'
                           }`}
                         >
-                          <Grid3x3 className="w-3 h-3" />
+                          <Grid3x3 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
@@ -1748,31 +1794,31 @@ export default function SkyClientPreview() {
                             triggerFlash(`Sort: ${next}`);
                           }}
                           title={`Sort: ${sortMode}`}
-                          className={`w-6 h-6 rounded border flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`w-6.5 h-6.5 rounded-[4px] border flex items-center justify-center transition-colors cursor-pointer ${
                             sortMode !== 'DEFAULT'
-                              ? 'text-white bg-white/[0.12] border-white/20'
-                              : 'text-slate-400 bg-white/[0.03] border-white/[0.08] hover:text-white'
+                              ? 'text-white bg-[#223B40]/80 border-[#A0D4DC]/55'
+                              : 'text-[#C5D0D4] bg-transparent border-transparent hover:text-white hover:bg-[#18282E]/70'
                           }`}
                         >
-                          <ArrowUpDown className="w-3 h-3" />
+                          <ArrowUpDown className="w-3.5 h-3.5" />
                         </button>
-                        <div className="flex-1 sm:flex-none sm:w-[144px] min-w-[116px] h-6 px-2 rounded bg-black/35 border border-white/[0.11] focus-within:border-white/30 flex items-center gap-1.5">
-                          <Search className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                        <div className="flex-1 sm:flex-none sm:w-[148px] min-w-[116px] h-6.5 px-2.5 rounded-[5px] bg-[#0B1317]/75 border border-[#7CA8B2]/32 focus-within:border-[#A0D4DC]/65 flex items-center gap-1.5">
+                          <Search className="w-3 h-3 text-[#8C9AA0] shrink-0" />
                           <input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search..."
-                            className="w-full bg-transparent text-[10px] font-minecraft text-white placeholder-slate-500 outline-none"
+                            className="w-full bg-transparent text-[10px] font-minecraft text-white placeholder-[#8C9AA0] outline-none"
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Compact 3-Column Module Cards */}
+                    {/* Classic 3-Column Frosted Teal-Slate Module Cards */}
                     <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                       <div
                         className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-max ${
-                          compactView ? 'gap-1.5' : 'gap-2'
+                          compactView ? 'gap-2' : 'gap-2.5'
                         }`}
                       >
                         {filteredModules.map((m) => {
@@ -1780,24 +1826,35 @@ export default function SkyClientPreview() {
                           return compactView ? (
                             <div
                               key={m.id}
-                              className="h-[32px] shrink-0 rounded-[5px] border border-white/[0.13] bg-[#17191E]/85 hover:border-white/[0.26] flex items-center overflow-hidden transition-colors"
+                              className={`h-[34px] shrink-0 rounded-[6px] border flex items-center overflow-hidden transition-colors ${
+                                m.enabled
+                                  ? 'bg-[#123332]/78 hover:bg-[#18403D]/85 border-[#10C982]/80'
+                                  : 'bg-[#182226]/75 hover:bg-[#212E34]/85 border-[#7CA8B2]/28'
+                              }`}
                             >
                               <button
                                 type="button"
                                 onClick={() => toggleModule(m.id)}
-                                className="flex-1 min-w-0 h-full px-2 flex items-center gap-1.5 text-left cursor-pointer"
+                                className="flex-1 min-w-0 h-full px-2.5 flex items-center gap-1.5 text-left cursor-pointer"
                               >
                                 <span
                                   className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: m.enabled ? '#08B860' : '#C92A3E' }}
+                                  style={{ backgroundColor: m.enabled ? '#0FA874' : '#B82043' }}
                                 />
-                                <Icon className="w-3 h-3 shrink-0 text-white" strokeWidth={1.8} />
-                                <span className="font-minecraft text-[10px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] truncate">
+                                <Icon
+                                  className={`w-3.5 h-3.5 shrink-0 ${m.enabled ? 'text-white' : 'text-[#8C9AA0]'}`}
+                                  strokeWidth={1.85}
+                                />
+                                <span
+                                  className={`font-minecraft text-[10px] truncate ${
+                                    m.enabled ? 'text-white' : 'text-[#C5D0D4]'
+                                  }`}
+                                >
                                   {m.name}
                                 </span>
                                 <span
                                   className={`ml-auto text-[8.5px] font-minecraft shrink-0 ${
-                                    m.enabled ? 'text-[#4ADE80]' : 'text-[#F87171]'
+                                    m.enabled ? 'text-[#14C287]' : 'text-[#F87171]'
                                   }`}
                                 >
                                   {m.enabled ? 'ON' : 'OFF'}
@@ -1807,7 +1864,11 @@ export default function SkyClientPreview() {
                                 type="button"
                                 onClick={() => openOptions(m, 'OPTIONS')}
                                 title={`${m.name} settings`}
-                                className="w-7 h-full border-l border-black/50 bg-[#2B2D34] hover:bg-[#3A3D47] flex items-center justify-center text-zinc-100 hover:text-white transition-colors cursor-pointer shrink-0"
+                                className={`w-7 h-full border-l border-[#7CA8B2]/20 flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                                  m.enabled
+                                    ? 'text-white hover:bg-white/10'
+                                    : 'text-[#8C9AA0] hover:text-white hover:bg-white/10'
+                                }`}
                               >
                                 <Settings className="w-3.5 h-3.5" strokeWidth={2} />
                               </button>
@@ -1815,47 +1876,68 @@ export default function SkyClientPreview() {
                           ) : (
                             <div
                               key={m.id}
-                              className="relative h-[100px] shrink-0 rounded-[6px] border border-white/[0.14] bg-[#17191E]/85 hover:bg-[#1F2229]/92 hover:border-white/[0.24] flex flex-col overflow-hidden transition-colors"
+                              className={`relative h-[124px] shrink-0 rounded-[8px] border p-2.5 flex flex-col justify-between transition-colors ${
+                                m.enabled
+                                  ? 'bg-[#123332]/78 hover:bg-[#18403D]/85 border-[#10C982]/85'
+                                  : 'bg-[#182226]/75 hover:bg-[#212E34]/85 border-[#7CA8B2]/28'
+                              }`}
                             >
                               {m.isNew && (
-                                <span className="absolute top-1.5 left-2 text-[8px] font-minecraft text-[#4ADE80] pointer-events-none">
+                                <span className="absolute top-2 left-2 px-1.5 py-[1px] rounded-[4px] border border-[#10C982]/80 bg-[#0A241E]/80 text-[8.5px] font-minecraft text-[#14B881] pointer-events-none leading-tight">
                                   NEW
                                 </span>
                               )}
                               <button
                                 type="button"
-                                onClick={() => toggleModule(m.id)}
-                                className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1.5 px-2.5 cursor-pointer"
+                                onClick={() => openOptions(m, 'OPTIONS')}
+                                title={`${m.name} settings`}
+                                className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-[4px] flex items-center justify-center transition-colors cursor-pointer ${
+                                  m.enabled
+                                    ? 'text-white hover:bg-white/12'
+                                    : 'text-[#8C9AA0] hover:text-white hover:bg-white/10'
+                                }`}
                               >
-                                <Icon className="w-5.5 h-5.5 text-white" strokeWidth={1.85} />
-                                <span className="font-minecraft text-[11px] text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.85)] truncate max-w-full">
+                                <Settings className="w-3.5 h-3.5" strokeWidth={2} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleModule(m.id)}
+                                className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1.5 pt-1 cursor-pointer"
+                              >
+                                <span
+                                  className={`w-10 h-10 rounded-[9px] flex items-center justify-center transition-colors ${
+                                    m.enabled ? 'bg-white/[0.12]' : 'bg-transparent'
+                                  }`}
+                                >
+                                  <Icon
+                                    className={`w-6.5 h-6.5 ${m.enabled ? 'text-white' : 'text-[#8C9AA0]'}`}
+                                    strokeWidth={1.75}
+                                  />
+                                </span>
+                                <span
+                                  className={`font-minecraft text-[11px] truncate max-w-full ${
+                                    m.enabled
+                                      ? 'text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.8)]'
+                                      : 'text-[#8C9AA0]'
+                                  }`}
+                                >
                                   {m.name}
                                 </span>
                               </button>
 
-                              {/* Flush Bottom Split Bar: [ ENABLED / DISABLED | crisp gear ] */}
-                              <div className="h-[24px] shrink-0 flex border-t border-black/45">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleModule(m.id)}
-                                  className={`flex-1 h-full text-[9px] font-minecraft tracking-[0.12em] [text-shadow:1px_1px_0_rgba(0,0,0,0.75)] transition-colors cursor-pointer ${
-                                    m.enabled
-                                      ? 'bg-[#08B860] hover:bg-[#0FD170] text-white'
-                                      : 'bg-[#C92A3E] hover:bg-[#DF374C] text-white'
-                                  }`}
-                                >
-                                  {m.enabled ? 'ENABLED' : 'DISABLED'}
-                                </button>
-                                <div className="w-px bg-black/50" />
-                                <button
-                                  type="button"
-                                  onClick={() => openOptions(m, 'OPTIONS')}
-                                  title={`${m.name} settings`}
-                                  className="w-[32px] h-full shrink-0 bg-[#2B2D34] hover:bg-[#3A3D47] flex items-center justify-center text-zinc-100 hover:text-white transition-colors cursor-pointer"
-                                >
-                                  <Settings className="w-3.5 h-3.5" strokeWidth={2} />
-                                </button>
-                              </div>
+                              {/* Inset Rounded ENABLED / DISABLED Pill Button */}
+                              <button
+                                type="button"
+                                onClick={() => toggleModule(m.id)}
+                                className={`w-full h-[24px] shrink-0 rounded-[5px] border text-[9.5px] font-minecraft tracking-[0.12em] [text-shadow:1px_1px_0_rgba(0,0,0,0.65)] transition-colors cursor-pointer ${
+                                  m.enabled
+                                    ? 'bg-[#0FA874] hover:bg-[#14C287] border-[#6EE7B7]/35 text-white'
+                                    : 'bg-[#B82043] hover:bg-[#D42C52] border-[#FB7185]/30 text-white'
+                                }`}
+                              >
+                                {m.enabled ? 'ENABLED' : 'DISABLED'}
+                              </button>
                             </div>
                           );
                         })}
@@ -1865,10 +1947,11 @@ export default function SkyClientPreview() {
                 )}
 
                 {flash && (
-                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded bg-[#111114]/92 border border-white/[0.18] text-[10px] font-minecraft text-zinc-100 [text-shadow:1px_1px_0_rgba(0,0,0,0.8)]">
+                  <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-[5px] bg-[#0C181C]/95 border border-[#7CA8B2]/45 text-[10px] font-minecraft text-white [text-shadow:1px_1px_0_rgba(0,0,0,0.8)]">
                     {flash}
                   </div>
                 )}
+              </div>
             </div>
           </div>
         </div>
